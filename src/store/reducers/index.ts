@@ -44,6 +44,7 @@ import { holidayReducer } from "@/app/holiday/holidaySlice";
 import { timeCardReducer } from "@/app/timeCard/timeCardSlice";
 import { timeCardImportReducer } from "@/app/timeCard/import/timeCardImportSlice";
 import { timeCardPayrollReducer } from "@/app/timeCard/payroll/timeCardPayrollSlice";
+import { timeCardReportsReducer } from "@/app/timeCard/reports/timeCardReportsSlice";
 import { customerValueFilterReducer } from "@/app/bizPlan/customerValue/customerValueFilterSlice";
 import { productivityReducer } from "@/app/productivity/productivitySlice";
 import { flagRuleReducer } from "@/app/flagRule/flagRuleSlice";
@@ -55,6 +56,7 @@ import priceIncreaseConfigReducer from "@/app/priceIncrease/config/_lib/priceInc
 import { topicReducer } from "@/app/knowledgeBase/topic/topicSlice";
 import { topicDetailReducer } from "@/app/knowledgeBase/topicDetail/topicDetailSlice";
 import { topicEditorReducer } from "@/app/knowledgeBase/editor/topicEditorSlice";
+import { knowledgeBaseWorkspaceReducer } from "@/app/knowledgeBase/workspace/knowledgeBaseWorkspaceSlice";
 import { knowledgeBaseSettingsReducer } from "@/app/knowledgeBase/knowledgeBaseSettings/knowledgeBaseSettingsSlice";
 import { claudeSessionReducer } from "@/app/claudeSession/claudeSessionSlice";
 import { askAwayReducer } from "@/app/askAway/askAwaySlice";
@@ -86,6 +88,8 @@ import { importCCTxnMappingReducer } from "@/app/qbo/importCCTxn/importCCTxnMapp
 import { importRowReducer } from "@/app/qbo/importCCTxn/rows/importRowSlice";
 import { importPostReducer } from "@/app/qbo/importCCTxn/post/importPostSlice";
 import { importDecisionReducer } from "@/app/qbo/importCCTxn/decisions/importDecisionSlice";
+import { studyReducer } from "@/app/study/studySlice";
+import { studyCardReducer } from "@/app/study/studyCardSlice";
 
 const rootReducer = combineReducers({
   globalSettings: globalSettingsReducer,
@@ -133,6 +137,7 @@ const rootReducer = combineReducers({
   timeCard: timeCardReducer,
   timeCardImport: timeCardImportReducer,
   timeCardPayroll: timeCardPayrollReducer,
+  timeCardReports: timeCardReportsReducer,
   customerValueFilter: customerValueFilterReducer,
   productivity: productivityReducer,
   flagRule: flagRuleReducer,
@@ -170,8 +175,11 @@ const rootReducer = combineReducers({
   topic: topicReducer,
   topicDetail: topicDetailReducer,
   topicEditor: topicEditorReducer,
+  knowledgeBaseWorkspace: knowledgeBaseWorkspaceReducer,
   knowledgeBaseSettings: knowledgeBaseSettingsReducer,
   claudeSession: claudeSessionReducer,
+  study: studyReducer,
+  studyCard: studyCardReducer,
   askAway: askAwayReducer,
   capabilityBundle: capabilityBundleReducer,
   userCapabilities: userCapabilitiesReducer,
