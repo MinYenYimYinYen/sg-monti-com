@@ -51,6 +51,8 @@ import { flagRuleReducer } from "@/app/flagRule/flagRuleSlice";
 import { employeeAvailabilityReducer } from "@/app/employeeAvailability/employeeAvailabilitySlice";
 import { sanityReducer } from "@/app/sanity/sanitySlice";
 import seasonIncreasesReducer from "@/app/priceIncrease/seasonIncreases/seasonIncreasesSlice";
+import storedImageReducer from "@/app/storedImage/storedImageSlice";
+import pastedImageReducer from "@/app/storedImage/pastedImage/pastedImageSlice";
 import priceIncreaseSettingsReducer from "@/app/priceIncrease/settings/settingsSlice";
 import priceIncreaseConfigReducer from "@/app/priceIncrease/config/_lib/priceIncreaseConfigSlice";
 import { topicReducer } from "@/app/knowledgeBase/topic/topicSlice";
@@ -178,8 +180,10 @@ const rootReducer = combineReducers({
   knowledgeBaseWorkspace: knowledgeBaseWorkspaceReducer,
   knowledgeBaseSettings: knowledgeBaseSettingsReducer,
   claudeSession: claudeSessionReducer,
-  study: studyReducer,
-  studyCard: studyCardReducer,
+  storedImage: storedImageReducer,
+  pastedImage: pastedImageReducer,
+  study_DEP: studyReducer,
+  studyCard_DEP: studyCardReducer,
   askAway: askAwayReducer,
   capabilityBundle: capabilityBundleReducer,
   userCapabilities: userCapabilitiesReducer,

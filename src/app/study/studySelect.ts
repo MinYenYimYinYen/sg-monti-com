@@ -2,9 +2,9 @@ import { createSelector } from "@reduxjs/toolkit";
 import type { AppState } from "@/store";
 import { summarizeImport } from "@/app/study/studyImportLogic";
 
-const selectDeckDocs = (state: AppState) => state.study.deckDocs;
-const selectImportDocs = (state: AppState) => state.study.importDocs;
-const selectImportRun = (state: AppState) => state.study.importRun;
+const selectDeckDocs = (state: AppState) => state.study_DEP.deckDocs;
+const selectImportDocs = (state: AppState) => state.study_DEP.importDocs;
+const selectImportRun = (state: AppState) => state.study_DEP.importRun;
 
 const selectDecks = createSelector([selectDeckDocs], (deckDocs) =>
   [...deckDocs].sort((a, b) => a.title.localeCompare(b.title)),

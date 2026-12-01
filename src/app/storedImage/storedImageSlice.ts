@@ -1,0 +1,109 @@
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { createStandardThunk } from "@/store/reduxUtil/thunkFactories";
+import type { DeletionAssessment } from "@/lib/relationalDelete/relationalDeleteTypes";
+import type { StoredImageContract } from "@/app/storedImage/api/StoredImageContract";
+import type { StoredImageDoc } from "@/app/storedImage/StoredImageTypes";
+
+/**
+ * A delete the user has started and not yet confirmed. `assessment` is null while the server is
+ * still working out what the delete would do. Held here, not in the component, so the dialog never
+ * has to read a thunk's result.
+ */
+type RemovalReview = {
+  imageKey: string;
+  assessment: DeletionAssessment | null;
+};
+
+// Metadata only: the bytes are never in the store.
+type StoredImageState = {
+  docs: StoredImageDoc[];
+  removalReview: RemovalReview | null;
+};
+
+const initialState: StoredImageState = {
+  docs: [],
+  removalReview: null,
+};
+
+const API_PATH = "/storedImage/api";
+
+export const getAllStoredImages = createStandardThunk<StoredImageContract, "getAll">({
+  typePrefix: "storedImage/getAll",
+  apiPath: API_PATH,
+  opName: "getAll",
+});
+
+export const createStoredImage = createStandardThunk<StoredImageContract, "create">({
+  typePrefix: "storedImage/create",
+  apiPath: API_PATH,
+  opName: "create",
+});
+
+export const assessRemoveStoredImage = createStandardThunk<StoredImageContract, "assessRemove">({
+  typePrefix: "storedImage/assessRemove",
+  apiPath: API_PATH,
+  opName: "assessRemove",
+});
+
+export const removeStoredImage = createStandardThunk<StoredImageContract, "remove">({
+  typePrefix: "storedImage/remove",
+  apiPath: API_PATH,
+  opName: "remove",
+});
+
+const storedImageSlice = createSlice({
+  name: "storedImage",
+  initialState,
+  reducers: {
+    removalStarted(state, action: PayloadAction<string>) {
+      state.removalReview = { imageKey: action.payload, assessment: null };
+    },
+    removalCancelled(state) {
+      state.removalReview = null;
+    },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(getAllStoredImages.fulfilled, (state, action) => {
+      state.docs = action.payload;
+    });
+    builder.addCase(createStoredImage.fulfilled, (state, action) => {
+      const saved = action.payload;
+      const index = state.docs.findIndex((doc) => doc.imageKey === saved.imageKey);
+      if (index >= 0) {
+        state.docs[index] = saved;
+      } else {
+        state.docs.push(saved);
+      }
+    });
+    builder.addCase(assessRemoveStoredImage.fulfilled, (state, action) => {
+      // Ignored if the user has already cancelled, or started on another picture.
+      if (state.removalReview?.imageKey !== action.meta.arg.params.imageKey) return;
+      state.removalReview.assessment = action.payload;
+    });
+    builder.addCase(assessRemoveStoredImage.rejected, (state, action) => {
+      // The thunk has already told the user why (a toast), so there is nothing to confirm.
+      if (state.removalReview?.imageKey === action.meta.arg.params.imageKey) state.removalReview = null;
+    });
+    builder.addCase(removeStoredImage.fulfilled, (state, action) => {
+      const removedKeys = new Set(
+        action.payload.removed.filter((removal) => removal.entity === "storedImage").flatMap((removal) => removal.keys),
+      );
+      state.docs = state.docs.filter((doc) => !removedKeys.has(doc.imageKey));
+      state.removalReview = null;
+    });
+    builder.addCase(removeStoredImage.rejected, (state) => {
+      // Refused, for example because a card started using the picture after the warning. The thunk has toasted why.
+      state.removalReview = null;
+    });
+  },
+});
+
+export const storedImageActions = {
+  ...storedImageSlice.actions,
+  getAllStoredImages,
+  createStoredImage,
+  assessRemoveStoredImage,
+  removeStoredImage,
+};
+
+export default storedImageSlice.reducer;

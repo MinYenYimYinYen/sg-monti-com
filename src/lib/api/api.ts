@@ -30,6 +30,13 @@ function decodeJwtExpiration(token: string): number | null {
 /**
  * Gets the access token from document.cookie.
  * Returns null if not found.
+ *
+ * TODO(review): this can never find the token. The auth route and proxy.ts both set the access
+ * cookie with `httpOnly: true`, which JavaScript cannot read, so this always returns null and
+ * `ensureValidToken` always returns early. Only the reactive 401 retry in `fetchWithRetry` runs.
+ * Decide whether to drop the proactive path or expose the expiry another way (for example a
+ * separate non-httpOnly cookie holding only `exp`). Deliberately left alone: out of scope for the
+ * storedImage work.
  */
 function getAccessTokenFromCookie(): string | null {
   if (typeof document === "undefined") return null;
@@ -44,6 +51,35 @@ function getAccessTokenFromCookie(): string | null {
 // --- MUTEX FOR REFRESH ---
 let isRefreshing = false;
 let refreshPromise: Promise<boolean> | null = null;
+
+/**
+ * Refreshes the access token through the auth route and resolves true when it worked. One refresh
+ * runs at a time: a caller that arrives while one is under way waits for it instead of starting
+ * another. Exported for requests the browser makes itself, such as an <img> that gets a 401, where
+ * api()'s own retry never runs.
+ */
+export async function refreshSession(): Promise<boolean> {
+  if (!isRefreshing) {
+    isRefreshing = true;
+    refreshPromise = (async () => {
+      try {
+        const refreshBody: OpMap<AuthContract> = { op: "refresh" };
+        const refreshRes = await fetch("/auth/api", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(refreshBody),
+        });
+        return refreshRes.ok;
+      } catch {
+        return false;
+      } finally {
+        isRefreshing = false;
+        refreshPromise = null;
+      }
+    })();
+  }
+  return (await refreshPromise) ?? false;
+}
 
 /**
  * Proactively refreshes the access token if it's expiring within the threshold.
@@ -69,27 +105,7 @@ async function ensureValidToken(thresholdSeconds: number = 120): Promise<void> {
 
   // If token is expiring soon (or already expired), refresh it
   if (timeUntilExpiry < thresholdSeconds) {
-    if (!isRefreshing) {
-      isRefreshing = true;
-      refreshPromise = (async () => {
-        try {
-          const refreshBody: OpMap<AuthContract> = { op: "refresh" };
-          const refreshRes = await fetch("/auth/api", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(refreshBody),
-          });
-          return refreshRes.ok;
-        } catch (e) {
-          return false;
-        } finally {
-          isRefreshing = false;
-          refreshPromise = null;
-        }
-      })();
-    }
-
-    await refreshPromise;
+    await refreshSession();
   }
 }
 
@@ -118,28 +134,8 @@ async function handleRefreshAndRetry(
     }
   }
 
-  if (!isRefreshing) {
-    isRefreshing = true;
-    refreshPromise = (async () => {
-      try {
-        const refreshBody: OpMap<AuthContract> = { op: "refresh" };
-        const refreshRes = await fetch("/auth/api", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(refreshBody),
-        });
-        return refreshRes.ok;
-      } catch (e) {
-        return false;
-      } finally {
-        isRefreshing = false;
-        refreshPromise = null;
-      }
-    })();
-  }
-
   // Wait for the refresh to finish (whether we started it or someone else did)
-  const refreshSuccess = await refreshPromise;
+  const refreshSuccess = await refreshSession();
 
   if (refreshSuccess) {
     // Retry the original request

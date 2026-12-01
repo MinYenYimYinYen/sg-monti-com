@@ -4,11 +4,11 @@ import type { StudyCardDoc } from "@/app/study/StudyTypes";
 import { countDeckCards } from "@/app/study/studyCardState";
 import { needsImage } from "@/app/study/studyCardLogic";
 
-const selectCardDocs = (state: AppState) => state.studyCard.cardDocs;
-const selectPublishedCardDocs = (state: AppState) => state.studyCard.publishedCardDocs;
-const selectScheduleDocs = (state: AppState) => state.studyCard.scheduleDocs;
-const selectRecentReviewLogs = (state: AppState) => state.studyCard.recentReviewLogs;
-const selectDeckSummaries = (state: AppState) => state.studyCard.deckSummaries;
+const selectCardDocs = (state: AppState) => state.studyCard_DEP.cardDocs;
+const selectPublishedCardDocs = (state: AppState) => state.studyCard_DEP.publishedCardDocs;
+const selectScheduleDocs = (state: AppState) => state.studyCard_DEP.scheduleDocs;
+const selectRecentReviewLogs = (state: AppState) => state.studyCard_DEP.recentReviewLogs;
+const selectDeckSummaries = (state: AppState) => state.studyCard_DEP.deckSummaries;
 
 function groupByDeckKey(cards: StudyCardDoc[]): Map<string, StudyCardDoc[]> {
   const cardsByDeckKey = new Map<string, StudyCardDoc[]>();

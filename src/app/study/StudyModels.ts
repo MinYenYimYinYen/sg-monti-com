@@ -23,7 +23,7 @@ const StudyDeckSchema = new Schema<StudyDeckDoc>(
   { timestamps: true },
 );
 
-export const StudyDeckModel = createModel<StudyDeckDoc>("StudyDeck", StudyDeckSchema);
+export const StudyDeckModel = createModel<StudyDeckDoc>("StudyDeck_DEP", StudyDeckSchema);
 
 const StudyCardSchema = new Schema<StudyCardDoc>(
   {
@@ -55,7 +55,7 @@ StudyCardSchema.index({ importId: 1, importChunkIndex: 1 });
 // Deleting a picture only when no other card still uses it.
 StudyCardSchema.index({ imageKey: 1 });
 
-export const StudyCardModel = createModel<StudyCardDoc>("StudyCard", StudyCardSchema);
+export const StudyCardModel = createModel<StudyCardDoc>("StudyCard_DEP", StudyCardSchema);
 
 const StudyImageSchema = new Schema<StudyImageStoredDoc>(
   {
@@ -74,7 +74,7 @@ const StudyImageSchema = new Schema<StudyImageStoredDoc>(
 // The same picture on several cards of one deck is stored once.
 StudyImageSchema.index({ deckKey: 1, contentHash: 1 }, { unique: true });
 
-export const StudyImageModel = createModel<StudyImageStoredDoc>("StudyImage", StudyImageSchema);
+export const StudyImageModel = createModel<StudyImageStoredDoc>("StudyImage_DEP", StudyImageSchema);
 
 const ImportChunkSchema = new Schema<ImportChunkDoc>(
   {
@@ -113,7 +113,7 @@ const StudyImportSchema = new Schema<StudyImportDoc>(
 
 StudyImportSchema.index({ deckKey: 1, createdAt: -1 });
 
-export const StudyImportModel = createModel<StudyImportDoc>("StudyImport", StudyImportSchema);
+export const StudyImportModel = createModel<StudyImportDoc>("StudyImport_DEP", StudyImportSchema);
 
 // Deleted with the user: a schedule only means something to the person who is studying.
 const CardScheduleSchema = new Schema<CardScheduleDoc>(
@@ -137,7 +137,7 @@ CardScheduleSchema.index({ userName: 1, cardKey: 1 }, { unique: true });
 // What is due now, for one user in one deck.
 CardScheduleSchema.index({ userName: 1, deckKey: 1, dueAt: 1 });
 
-export const CardScheduleModel = createModel<CardScheduleDoc>("CardSchedule", CardScheduleSchema);
+export const CardScheduleModel = createModel<CardScheduleDoc>("CardSchedule_DEP", CardScheduleSchema);
 
 // Deleted with the user, as decided: review history is keyed by `userName`.
 const ReviewLogSchema = new Schema<ReviewLogDoc>(
@@ -159,4 +159,4 @@ ReviewLogSchema.index({ userName: 1, reviewedAt: -1 });
 ReviewLogSchema.index({ userName: 1, deckKey: 1, reviewedAt: -1 });
 ReviewLogSchema.index({ cardKey: 1 });
 
-export const ReviewLogModel = createModel<ReviewLogDoc>("ReviewLog", ReviewLogSchema);
+export const ReviewLogModel = createModel<ReviewLogDoc>("ReviewLog_DEP", ReviewLogSchema);
