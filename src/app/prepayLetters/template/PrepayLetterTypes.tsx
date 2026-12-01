@@ -473,7 +473,7 @@ export const prepayLetterContract = {
       { fontSize, textAlign }: TextOptions,
     ) => (
       <Text style={{ fontSize, textAlign, fontWeight: "bold" }}>
-        {config.stdPrepayDiscPercent}%
+        {`${config.stdPrepayDiscPercent}%`}
       </Text>
     ),
     previewRender: (
