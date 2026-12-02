@@ -17,5 +17,15 @@ export const studyDecksGroup = defineGroup({
     // and edits cards and attaches pictures. `delete` removes a card with every user's schedule and
     // review history on it, and its picture too when no other card shows it.
     studyCards: { name: "Study cards", verbs: ["read", "write", "delete"] },
+    // `read` lists every user's assignments, which is the manager's view. `write` assigns a deck to
+    // a user, sets its goal date and replaces an existing assignment. `delete` unassigns and also
+    // deletes the user's progress on that attempt, so treat it as an administrator's permission.
+    deckAssignments: { name: "Deck assignments", verbs: ["read", "write", "delete"] },
+    // What the studying user's own screen calls. It grants the use of those handlers and nothing
+    // about anyone else: each handler takes the caller from the session and never from the
+    // request, so a student can only ever reach their own assignments. Not every handler needs its
+    // own verb, so this resource has only the ones some handler checks. `read` loads the caller's
+    // assignments and their own review history. `write` records the caller's own answers.
+    studySession: { name: "Study session (own decks)", verbs: ["read", "write"] },
   },
 });

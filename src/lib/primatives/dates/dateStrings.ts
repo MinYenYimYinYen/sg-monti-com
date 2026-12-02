@@ -222,6 +222,17 @@ function countWeekdays(
   return fullWeeks * 5 + partialWeekdays;
 }
 
+/**
+ * True for a real calendar day written exactly `yyyy-MM-dd`. Parsing and formatting back catches
+ * a date that only looks right ("2026-02-31"), and the pattern stops `parseISO` from accepting a
+ * timestamp or a short form.
+ */
+function isDateString(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = parseISO(value);
+  return !isNaN(parsed.getTime()) && format(parsed, "yyyy-MM-dd") === value;
+}
+
 /** Clamps a date string to [min, max] using lexicographic ISO comparison. */
 function clampDate(date: string, min: string, max: string): string {
   if (date < min) return min;
@@ -293,6 +304,7 @@ export const dateStrings = {
   nextWeekdayAfter,
   todayToWeekday,
   clampDate,
+  isDateString,
 };
 
 export const dateRanges = {

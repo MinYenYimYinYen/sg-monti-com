@@ -5,6 +5,8 @@ import { StoredPdfModel } from "@/app/storedPDF/StoredPdfModel";
 import { StoredPdfPageModel } from "@/app/storedPDF/StoredPdfPageModel";
 import { StudyDeckModel } from "@/app/studyDecks/StudyDeckModel";
 import { StudyCardModel } from "@/app/studyDecks/studyCards/StudyCardModel";
+import { DeckAssignmentModel } from "@/app/studyDecks/deckAssignments/DeckAssignmentModel";
+import { ReviewLogModel } from "@/app/studyDecks/studyCards/reviewLogs/ReviewLogModel";
 
 // Server only. The one place that knows how every study record relates to the others when
 // something is deleted. It sits above the study modules because it has to import all of their
@@ -15,7 +17,13 @@ import { StudyCardModel } from "@/app/studyDecks/studyCards/StudyCardModel";
 // Add each module here when it is built: its entity, then a `children` entry on whatever it points
 // at. A new module is not finished until its delete rules are in this file.
 
-export type StudyDeletionEntity = "storedImage" | "storedPdf" | "studyDeck" | "studyCard";
+export type StudyDeletionEntity =
+  | "storedImage"
+  | "storedPdf"
+  | "studyDeck"
+  | "studyCard"
+  | "deckAssignment"
+  | "reviewLog";
 
 const registry: DeletionRegistry<StudyDeletionEntity> = {
   storedImage: {
@@ -54,8 +62,7 @@ const registry: DeletionRegistry<StudyDeletionEntity> = {
     deleteKeys: async (deckKeys) => {
       await StudyDeckModel.deleteMany({ deckKey: { $in: deckKeys } });
     },
-    // Cards and assignments point at a deck and are deleted with it (`rule: "cascade"`). The
-    // assignments entry is added with the `deckAssignments` module, which does not exist yet.
+    // Cards and assignments point at a deck and are deleted with it (`rule: "cascade"`).
     children: [
       {
         entity: "studyCard",
@@ -65,16 +72,64 @@ const registry: DeletionRegistry<StudyDeletionEntity> = {
           return cardKeys;
         },
       },
+      {
+        entity: "deckAssignment",
+        rule: "cascade",
+        findKeys: async (deckKeys) => {
+          const assignmentKeys: string[] = await DeckAssignmentModel.distinct("assignmentKey", {
+            deckKey: { $in: deckKeys },
+          });
+          return assignmentKeys;
+        },
+      },
     ],
+  },
+  deckAssignment: {
+    label: { singular: "assignment", plural: "assignments" },
+    deleteKeys: async (assignmentKeys) => {
+      await DeckAssignmentModel.deleteMany({ assignmentKey: { $in: assignmentKeys } });
+    },
+    // Progress belongs to the assignment, so a replaced or removed assignment takes its reviews
+    // with it and a later one starts fresh. There is no stored schedule to delete: it is derived
+    // from the reviews.
+    children: [
+      {
+        entity: "reviewLog",
+        rule: "cascade",
+        findKeys: async (assignmentKeys) => {
+          const reviewKeys: string[] = await ReviewLogModel.distinct("reviewKey", {
+            assignmentKey: { $in: assignmentKeys },
+          });
+          return reviewKeys;
+        },
+      },
+    ],
+  },
+  reviewLog: {
+    label: { singular: "review", plural: "reviews" },
+    deleteKeys: async (reviewKeys) => {
+      await ReviewLogModel.deleteMany({ reviewKey: { $in: reviewKeys } });
+    },
+    // Nothing points at a review.
+    children: [],
   },
   studyCard: {
     label: { singular: "card", plural: "cards" },
     deleteKeys: async (cardKeys) => {
       await StudyCardModel.deleteMany({ cardKey: { $in: cardKeys } });
     },
-    // The schedules and review logs that point at a card are added with `cardSchedules` and
-    // `reviewLogs`, as cascades, which do not exist yet.
-    children: [],
+    // A card's reviews go with it: they mean nothing without the card. A deck delete reaches the
+    // same reviews through its assignments as well, and the engine plans each key once.
+    children: [
+      {
+        entity: "reviewLog",
+        rule: "cascade",
+        findKeys: async (cardKeys) => {
+          const reviewKeys: string[] = await ReviewLogModel.distinct("reviewKey", { cardKey: { $in: cardKeys } });
+          return reviewKeys;
+        },
+      },
+    ],
     // A picture is shared by whichever cards show it, so it goes with a card only when no other card
     // still does. A deck delete sweeps once for all of its cards, so a picture used only inside the
     // deck goes and one that also appears on a card outside the deck stays.

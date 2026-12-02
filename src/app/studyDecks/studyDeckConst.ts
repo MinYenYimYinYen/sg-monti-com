@@ -1,5 +1,3 @@
-export const STUDY_DECK_STATUSES = ["draft", "published"] as const;
-
 export const STUDY_DECK_TITLE_MAX_LENGTH = 120;
 export const STUDY_DECK_DESCRIPTION_MAX_LENGTH = 2000;
 

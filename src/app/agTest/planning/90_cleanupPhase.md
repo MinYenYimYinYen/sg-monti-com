@@ -25,7 +25,7 @@ The old models were renamed with a `_DEP` suffix in `src/app/study/StudyModels.t
 
 ## `deleteUserReferences`
 
-- [ ] `src/app/auth/_lib/deleteUserReferences.ts` still imports `CardScheduleModel` and `ReviewLogModel` from `@/app/study/StudyModels`. Replace them with the new `cardSchedules` and `reviewLogs` models (added with those modules) and update the comment above the function.
+- [ ] `src/app/auth/_lib/deleteUserReferences.ts` still imports `CardScheduleModel` and `ReviewLogModel` from `@/app/study/StudyModels`. Delete those two imports and their two lines. The new review log is already there (as `AssignmentReviewLogModel`), and there is no new schedule model, because schedules are derived. Update the comment above the function.
 
 ## Permissions
 
@@ -56,3 +56,9 @@ The old models were renamed with a `_DEP` suffix in `src/app/study/StudyModels.t
 - [ ] The old `study` module's `StudyDeck` and `StudyCard` in `StudyTypes.ts` share TypeScript names with the new ones. That is fine until the old folder is deleted.
 - [ ] `studyCards` `save` imports `StudyDeckModel` and `StoredImageModel` for existence checks (a child reading its parent's model, see the nesting rule in `01_dataRequirements.md`). If more modules need it, consider a small shared "exists" helper.
 - [ ] The old `study` group (`studyCardAdmin`, `studyCardStudent`) and the new `studyDecks` group both appear in Users and Bundles until the old one is removed. Bundles need the new `studyDecks` capabilities added by hand.
+- [ ] Two modules read `StudyDeckModel` and the user model for existence checks only: `studyCards` `save` (deck, picture) and `deckAssignments` `save` (deck, user). That is now three or four copies of "does this key exist". If it grows again, add the small shared "exists" helper noted above.
+- [ ] `deckAssignments` `save` replaces an assignment by deleting the old one first, then inserting (not a transaction). If the insert fails the user is left with no assignment. Accepted on purpose over two live ones; revisit if it ever bites.
+- [x] `deckAssignments` `assessRemove` was added with `reviewLogs`, so unassigning and replacing can warn with the review count.
+- [ ] `deleteUserReferences` now imports both the old `ReviewLogModel` and the new one (aliased `AssignmentReviewLogModel`). When the old `study` module goes, drop the old import and its two lines (`CardScheduleModel`, `ReviewLogModel`), and un-alias the new one back to `ReviewLogModel`.
+- [ ] The old `study` module's `CardScheduleModel` and `ReviewLogModel` are keyed on `userName` alone. The new design has no stored schedule and keys the log on the assignment; the old collections are dropped under "Mongo".
+- [ ] Old review history is not migrated: the old module kept it per user and the new one per assignment, and nothing in the new module reads the old collections. Decide before the old module is deleted whether any real history needs carrying over.

@@ -8,10 +8,8 @@ export function isSameDeckContent({
   stored,
   incoming,
 }: {
-  stored: Pick<StudyDeckDoc, "title" | "description" | "status">;
+  stored: Pick<StudyDeckDoc, "title" | "description">;
   incoming: SaveStudyDeckParams;
 }): boolean {
-  return (
-    stored.title === incoming.title && stored.description === incoming.description && stored.status === incoming.status
-  );
+  return stored.title === incoming.title && stored.description === incoming.description;
 }

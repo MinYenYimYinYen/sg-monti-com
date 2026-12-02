@@ -4,7 +4,7 @@ import type { DeletionAssessment, DeletionResult } from "@/lib/relationalDelete/
 import type { SaveStudyDeckParams, StudyDeckDoc } from "@/app/studyDecks/StudyDeckTypes";
 
 export interface StudyDeckContract extends ApiContract {
-  /** Every deck, in every status. This is the author's view: the student view filters by assignment and arrives with `deckAssignments`. */
+  /** Every deck. This is the author's view: a student reaches decks through `studySession.getMyAssignments`, never this op. */
   getAll: {
     params: Record<string, never>;
     result: DataResponse<StudyDeckDoc[]>;

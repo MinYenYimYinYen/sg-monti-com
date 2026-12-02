@@ -31,7 +31,7 @@ const handlers: HandlerMap<StudyDeckContract> = {
     handler: async (rawParams) => {
       const parsed = parseSaveParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
-      const { deckKey, title, description, status } = parsed.params;
+      const { deckKey, title, description } = parsed.params;
 
       await connectToMongoDB();
 
@@ -45,7 +45,7 @@ const handlers: HandlerMap<StudyDeckContract> = {
       const createdBySaId = stored ? stored.createdBySaId : await getCurrentUserSaId();
       await StudyDeckModel.updateOne(
         { deckKey },
-        { $set: { title, description, status }, $setOnInsert: { createdBySaId } },
+        { $set: { title, description }, $setOnInsert: { createdBySaId } },
         { upsert: true },
       );
 

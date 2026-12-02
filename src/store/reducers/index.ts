@@ -54,6 +54,8 @@ import seasonIncreasesReducer from "@/app/priceIncrease/seasonIncreases/seasonIn
 import storedImageReducer from "@/app/storedImage/storedImageSlice";
 import studyDeckReducer from "@/app/studyDecks/studyDeckSlice";
 import deckCardReducer from "@/app/studyDecks/studyCards/studyCardSlice";
+import deckAssignmentReducer from "@/app/studyDecks/deckAssignments/deckAssignmentSlice";
+import studySessionReducer from "@/app/studyDecks/studySession/studySessionSlice";
 import storedPdfReducer from "@/app/storedPDF/storedPdfSlice";
 import storedPdfPageCacheReducer from "@/app/storedPDF/pageCache/pageCacheSlice";
 import pastedImageReducer from "@/app/storedImage/pastedImage/pastedImageSlice";
@@ -187,6 +189,8 @@ const rootReducer = combineReducers({
   storedImage: storedImageReducer,
   studyDeck: studyDeckReducer,
   studyCard: deckCardReducer,
+  deckAssignment: deckAssignmentReducer,
+  studySession: studySessionReducer,
   storedPdf: storedPdfReducer,
   storedPdfPageCache: storedPdfPageCacheReducer,
   pastedImage: pastedImageReducer,
