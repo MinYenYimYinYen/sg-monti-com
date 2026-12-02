@@ -18,8 +18,8 @@ export const MODEL_OPTIONS: readonly { modelId: AnthropicModelId; label: string 
  * Thinking is on by default and its tokens count toward `max_tokens`, so a small limit can be spent
  * before any answer text appears. Hence the generous default.
  */
-export const DEFAULT_MAX_TOKENS = 2048;
-export const MAX_TOKENS_CAP = 8192;
+export const DEFAULT_MAX_TOKENS = 8192 // originally 2048;
+export const MAX_TOKENS_CAP = 32768  // originall 8192;
 
 /**
  * What a feature that builds its own request on the server may ask for, such as one that turns a PDF

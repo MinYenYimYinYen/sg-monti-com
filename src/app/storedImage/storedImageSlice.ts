@@ -1,5 +1,6 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { createStandardThunk } from "@/store/reduxUtil/thunkFactories";
+import { isDeletionResultAction, removedKeysFor } from "@/lib/relationalDelete/deletionResultMatcher";
 import type { DeletionAssessment } from "@/lib/relationalDelete/relationalDeleteTypes";
 import type { StoredImageContract } from "@/app/storedImage/api/StoredImageContract";
 import type { StoredImageDoc } from "@/app/storedImage/StoredImageTypes";
@@ -84,16 +85,20 @@ const storedImageSlice = createSlice({
       // The thunk has already told the user why (a toast), so there is nothing to confirm.
       if (state.removalReview?.imageKey === action.meta.arg.params.imageKey) state.removalReview = null;
     });
-    builder.addCase(removeStoredImage.fulfilled, (state, action) => {
-      const removedKeys = new Set(
-        action.payload.removed.filter((removal) => removal.entity === "storedImage").flatMap((removal) => removal.keys),
-      );
-      state.docs = state.docs.filter((doc) => !removedKeys.has(doc.imageKey));
+    builder.addCase(removeStoredImage.fulfilled, (state) => {
+      // The picture itself leaves `docs` through the matcher below, like one swept by a card delete.
       state.removalReview = null;
     });
     builder.addCase(removeStoredImage.rejected, (state) => {
       // Refused, for example because a card started using the picture after the warning. The thunk has toasted why.
       state.removalReview = null;
+    });
+    // Deleting a card can sweep the pictures nothing else uses. Matching any delete result keeps
+    // this module independent of the cards: it never imports their thunks.
+    builder.addMatcher(isDeletionResultAction, (state, action) => {
+      const removedKeys = removedKeysFor({ result: action.payload, entity: "storedImage" });
+      if (removedKeys.size === 0) return;
+      state.docs = state.docs.filter((doc) => !removedKeys.has(doc.imageKey));
     });
   },
 });

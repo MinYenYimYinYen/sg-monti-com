@@ -12,6 +12,22 @@ export type DeletionChild<Name extends string> = {
   findKeys: (parentKeys: string[]) => Promise<string[]>;
 };
 
+/**
+ * A kind of record that the deleted one points at, and that goes with it only when nothing else
+ * uses it. This is the opposite direction to a child: a card points at a picture, and deleting the
+ * card deletes the picture unless another card still shows it. It is never a blocker.
+ */
+export type DeletionSweep<Name extends string> = {
+  entity: Name;
+  /** The keys of `entity` records that any of `keys` point at. */
+  findReferencedKeys: (keys: string[]) => Promise<string[]>;
+  /**
+   * Of `candidateKeys`, the ones that a record outside `deletingKeys` still points at. The records
+   * being deleted do not count as uses, because they are going.
+   */
+  findStillUsedKeys: (params: { candidateKeys: string[]; deletingKeys: string[] }) => Promise<string[]>;
+};
+
 export type DeletionEntity<Name extends string> = {
   label: { singular: string; plural: string };
   /**
@@ -21,6 +37,8 @@ export type DeletionEntity<Name extends string> = {
   deleteKeys: (keys: string[]) => Promise<void>;
   /** The records that point at this one. Empty when nothing references it yet. */
   children: DeletionChild<Name>[];
+  /** The records this one points at that are deleted with it once nothing else uses them. */
+  orphanSweeps?: DeletionSweep<Name>[];
 };
 
 /** Every entity in one deletion graph, keyed by name. The registry is server only; it holds the models. */

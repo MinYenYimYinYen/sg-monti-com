@@ -23,6 +23,43 @@ function addKeys({ keysByEntity, entity, keys }: { keysByEntity: KeysByEntity; e
   keysByEntity.set(entity, existing);
 }
 
+/**
+ * Finds the records that the planned deletes leave unused, and plans them last (they are pointed at
+ * by the records being deleted, so they go after them). It reads `planned` as it stood when the
+ * collecting finished, so a record that two deleted parents share is judged against all of them.
+ * A swept record is not swept further: it is unused by definition, so nothing points at it.
+ */
+async function sweepOrphans<Name extends string>({
+  registry,
+  planned,
+  cascades,
+  steps,
+}: {
+  registry: DeletionRegistry<Name>;
+  planned: Map<string, Set<string>>;
+  cascades: KeysByEntity;
+  steps: DeletionRemoved[];
+}) {
+  for (const [entityName, deletingSet] of [...planned]) {
+    const deletingKeys = [...deletingSet];
+
+    for (const sweep of registry[entityName as Name].orphanSweeps ?? []) {
+      const alreadyPlanned = planned.get(sweep.entity) ?? new Set<string>();
+      const referencedKeys = [...new Set(await sweep.findReferencedKeys(deletingKeys))];
+      const candidateKeys = referencedKeys.filter((key) => !alreadyPlanned.has(key));
+      if (candidateKeys.length === 0) continue;
+
+      const stillUsed = new Set(await sweep.findStillUsedKeys({ candidateKeys, deletingKeys }));
+      const orphanKeys = candidateKeys.filter((key) => !stillUsed.has(key));
+      if (orphanKeys.length === 0) continue;
+
+      planned.set(sweep.entity, new Set([...alreadyPlanned, ...orphanKeys]));
+      addKeys({ keysByEntity: cascades, entity: sweep.entity, keys: orphanKeys });
+      steps.push({ entity: sweep.entity, keys: orphanKeys });
+    }
+  }
+}
+
 async function planDeletion<Name extends string>({
   registry,
   entity,
@@ -60,6 +97,8 @@ async function planDeletion<Name extends string>({
   }
 
   await collect({ entityName: entity, entityKeys: keys });
+  // Only for a delete that will happen: a blocked one deletes nothing, so nothing becomes unused.
+  if (blockers.size === 0) await sweepOrphans({ registry, planned, cascades, steps });
   return { steps, cascades, blockers };
 }
 

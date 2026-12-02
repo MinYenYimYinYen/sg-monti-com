@@ -52,6 +52,10 @@ import { employeeAvailabilityReducer } from "@/app/employeeAvailability/employee
 import { sanityReducer } from "@/app/sanity/sanitySlice";
 import seasonIncreasesReducer from "@/app/priceIncrease/seasonIncreases/seasonIncreasesSlice";
 import storedImageReducer from "@/app/storedImage/storedImageSlice";
+import studyDeckReducer from "@/app/studyDecks/studyDeckSlice";
+import deckCardReducer from "@/app/studyDecks/studyCards/studyCardSlice";
+import storedPdfReducer from "@/app/storedPDF/storedPdfSlice";
+import storedPdfPageCacheReducer from "@/app/storedPDF/pageCache/pageCacheSlice";
 import pastedImageReducer from "@/app/storedImage/pastedImage/pastedImageSlice";
 import priceIncreaseSettingsReducer from "@/app/priceIncrease/settings/settingsSlice";
 import priceIncreaseConfigReducer from "@/app/priceIncrease/config/_lib/priceIncreaseConfigSlice";
@@ -181,6 +185,10 @@ const rootReducer = combineReducers({
   knowledgeBaseSettings: knowledgeBaseSettingsReducer,
   claudeSession: claudeSessionReducer,
   storedImage: storedImageReducer,
+  studyDeck: studyDeckReducer,
+  studyCard: deckCardReducer,
+  storedPdf: storedPdfReducer,
+  storedPdfPageCache: storedPdfPageCacheReducer,
   pastedImage: pastedImageReducer,
   study_DEP: studyReducer,
   studyCard_DEP: studyCardReducer,

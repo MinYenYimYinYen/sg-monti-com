@@ -1,0 +1,11 @@
+// Limits are for storage safety. In practice they leave plenty of headroom for a flash card.
+
+export const CARD_ANSWER_FORMATS = ["text", "points", "steps"] as const;
+
+export const CARD_PROMPT_MAX_CHARS = 300;
+export const CARD_NOTE_MAX_CHARS = 600;
+export const CARD_ANSWER_TEXT_MAX_CHARS = 1500;
+export const CARD_LIST_MAX_ENTRIES = 30;
+export const CARD_LIST_ENTRY_MAX_CHARS = 400;
+export const CARD_TAG_MAX_COUNT = 6;
+export const CARD_TAG_MAX_CHARS = 40;

@@ -10,6 +10,7 @@ import { schedulingGroup } from "@/permission/groups/scheduling";
 import { siteAdminGroup } from "@/permission/groups/siteAdmin";
 import { studyGroup } from "@/permission/groups/study";
 import { studyDecksGroup } from "@/permission/groups/studyDecks";
+import { storedDocumentsGroup } from "@/permission/groups/storedDocuments";
 
 // The permission tree: every group, in the order the admin screens list them. Each group lives in
 // its own file in this folder (defineGroup, see ../groupTypes.ts) and is added to this list.
@@ -24,6 +25,7 @@ export const permissionGroups = [
   knowledgeBaseTopicsGroup,
   studyGroup,
   studyDecksGroup,
+  storedDocumentsGroup,
   aiAssistantGroup,
   siteAdminGroup,
 ] as const satisfies readonly GroupDefinition[];

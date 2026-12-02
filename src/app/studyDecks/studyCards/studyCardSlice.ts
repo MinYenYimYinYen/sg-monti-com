@@ -1,0 +1,136 @@
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { createStandardThunk } from "@/store/reduxUtil/thunkFactories";
+import type { AppState } from "@/store";
+import { isDeletionResultAction, removedKeysFor } from "@/lib/relationalDelete/deletionResultMatcher";
+import type { DeletionAssessment } from "@/lib/relationalDelete/relationalDeleteTypes";
+import type { StudyCardContract } from "@/app/studyDecks/studyCards/api/StudyCardContract";
+import type { StudyCardDoc } from "@/app/studyDecks/studyCards/StudyCardTypes";
+
+/**
+ * A delete the user has started and not yet confirmed. `assessment` is null while the server is
+ * still working out what the delete would do. Held here, not in the component, so the dialog never
+ * has to read a thunk's result.
+ */
+type RemovalReview = {
+  cardKey: string;
+  assessment: DeletionAssessment | null;
+};
+
+type StudyCardState = {
+  docs: StudyCardDoc[];
+  /** Decks whose cards have all been loaded, so a repeat load of them is skipped. */
+  loadedDeckKeys: string[];
+  removalReview: RemovalReview | null;
+};
+
+const initialState: StudyCardState = {
+  docs: [],
+  loadedDeckKeys: [],
+  removalReview: null,
+};
+
+const API_PATH = "/studyDecks/studyCards/api";
+
+export const getStudyCardsByDeck = createStandardThunk<StudyCardContract, "getByDeck">({
+  typePrefix: "studyCard/getByDeck",
+  apiPath: API_PATH,
+  opName: "getByDeck",
+  // Filters out decks that are already loaded before the params are hashed, so a screen that asks
+  // for the same deck twice makes one request.
+  transformParams: (params, getState) => {
+    const loaded = new Set((getState() as AppState).studyCard.loadedDeckKeys);
+    return { deckKeys: params.deckKeys.filter((deckKey) => !loaded.has(deckKey)) };
+  },
+  customCondition: (arg) => {
+    const params = arg.__transformedParams ?? arg.params;
+    // The server refuses an empty list, and there is nothing to fetch.
+    return params.deckKeys.length !== 0;
+  },
+});
+
+export const saveStudyCard = createStandardThunk<StudyCardContract, "save">({
+  typePrefix: "studyCard/save",
+  apiPath: API_PATH,
+  opName: "save",
+});
+
+export const assessRemoveStudyCard = createStandardThunk<StudyCardContract, "assessRemove">({
+  typePrefix: "studyCard/assessRemove",
+  apiPath: API_PATH,
+  opName: "assessRemove",
+});
+
+export const removeStudyCard = createStandardThunk<StudyCardContract, "remove">({
+  typePrefix: "studyCard/remove",
+  apiPath: API_PATH,
+  opName: "remove",
+});
+
+const studyCardSlice = createSlice({
+  name: "studyCard",
+  initialState,
+  reducers: {
+    removalStarted(state, action: PayloadAction<string>) {
+      state.removalReview = { cardKey: action.payload, assessment: null };
+    },
+    removalCancelled(state) {
+      state.removalReview = null;
+    },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(getStudyCardsByDeck.fulfilled, (state, action) => {
+      // The decks this request was for, after the already-loaded ones were filtered out.
+      const requestedDeckKeys = new Set((action.meta.arg.__transformedParams ?? action.meta.arg.params).deckKeys);
+      state.docs = [...state.docs.filter((doc) => !requestedDeckKeys.has(doc.deckKey)), ...action.payload];
+      state.loadedDeckKeys = [...new Set([...state.loadedDeckKeys, ...requestedDeckKeys])];
+    });
+    builder.addCase(saveStudyCard.fulfilled, (state, action) => {
+      const saved = action.payload;
+      const index = state.docs.findIndex((doc) => doc.cardKey === saved.cardKey);
+      if (index >= 0) {
+        state.docs[index] = saved;
+      } else {
+        state.docs.push(saved);
+      }
+    });
+    builder.addCase(assessRemoveStudyCard.fulfilled, (state, action) => {
+      // Ignored if the user has already cancelled, or started on another card.
+      if (state.removalReview?.cardKey !== action.meta.arg.params.cardKey) return;
+      state.removalReview.assessment = action.payload;
+    });
+    builder.addCase(assessRemoveStudyCard.rejected, (state, action) => {
+      // The thunk has already told the user why (a toast), so there is nothing to confirm.
+      if (state.removalReview?.cardKey === action.meta.arg.params.cardKey) state.removalReview = null;
+    });
+    builder.addCase(removeStudyCard.fulfilled, (state) => {
+      // The card itself leaves `docs` through the matcher below, like one removed with its deck.
+      state.removalReview = null;
+    });
+    builder.addCase(removeStudyCard.rejected, (state) => {
+      // Refused, or failed part way. The thunk has toasted why.
+      state.removalReview = null;
+    });
+    // A deck delete takes its cards with it, and the result lists them under this entity. Matching
+    // any delete result keeps this module from importing the deck's thunks.
+    builder.addMatcher(isDeletionResultAction, (state, action) => {
+      const removedCardKeys = removedKeysFor({ result: action.payload, entity: "studyCard" });
+      if (removedCardKeys.size > 0) state.docs = state.docs.filter((doc) => !removedCardKeys.has(doc.cardKey));
+
+      // A removed deck has no cards left to load, and its key may never be used again.
+      const removedDeckKeys = removedKeysFor({ result: action.payload, entity: "studyDeck" });
+      if (removedDeckKeys.size > 0) {
+        state.loadedDeckKeys = state.loadedDeckKeys.filter((deckKey) => !removedDeckKeys.has(deckKey));
+      }
+    });
+  },
+});
+
+export const studyCardActions = {
+  ...studyCardSlice.actions,
+  getStudyCardsByDeck,
+  saveStudyCard,
+  assessRemoveStudyCard,
+  removeStudyCard,
+};
+
+export default studyCardSlice.reducer;
