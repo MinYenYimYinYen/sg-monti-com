@@ -28,7 +28,7 @@ export function useStudyCardRemoval() {
     dispatch(
       studyCardActions.removeStudyCard({
         params: { cardKey },
-        config: { force: true, loadingMsg: "Deleting card...", successMsg: "Card deleted." },
+        config: { force: true, loadingMsg: "Deleting card..." },
       }),
     );
   }

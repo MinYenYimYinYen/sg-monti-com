@@ -15,7 +15,7 @@ The checklist for removing the old code once agTest replaces it. Add a line here
 
 ## Test surface
 
-- [ ] `src/app/storedImage/page.tsx` and `_components/StoredImageWorkspace.tsx` exist to try the module end to end (paste, save, view). Decide whether to keep them as an admin tool, fold them into the `agTest/admin` deck-creation UX (step 3), or delete them. They are in no nav menu.
+- [ ] `src/app/storedImage/page.tsx` and `_components/StoredImageWorkspace.tsx` exist to try the module end to end (paste, save, view). Decide whether to keep them as an admin tool, fold them into the `learn/admin` deck-creation UX (step 3), or delete them. They are in no nav menu.
 
 ## Mongo
 
@@ -43,7 +43,7 @@ The old models were renamed with a `_DEP` suffix in `src/app/study/StudyModels.t
 - [ ] Optional tests: the pure image and paste logic (`pastedImageSqueeze.ts` including the tall-image width cap, `shouldCapturePaste`, `findClipboardImage`, `detectImageMimeType`, `maxBase64Length`). Only the deletion engine has tests so far.
 - [ ] Test pictures: the meaningless pictures stored while trying `/storedImage` are deleted by hand through the page.
 - [ ] `src/app/study/pdfChunker.ts` and `studyChunkPlan.ts` (multi-page chunks for Claude) are not reused by `storedPDF`, which cuts one page at a time in `src/app/storedPDF/_lib/pdfPageSplitter.ts`. They go with the `study` folder.
-- [ ] `src/app/storedPDF/page.tsx` and `_components/StoredPdfWorkspace.tsx` are a test surface like `/storedImage`: decide whether to keep, fold into `agTest/admin`, or delete. In no nav menu.
+- [ ] `src/app/storedPDF/page.tsx` and `_components/StoredPdfWorkspace.tsx` are a test surface like `/storedImage`: decide whether to keep, fold into `learn/admin`, or delete. In no nav menu.
 - [ ] `react-pdf` is in `package.json` but nothing in the code imports it. If the `StoredPdf` component ends up using a plain `<iframe>` or link, decide whether to keep the dependency.
 - [ ] `storedPdfClient.ts` and `storedPdfUploadThunk.ts` call the route without `createStandardThunk`, because a request's pages (about 4 MB of base64) would sit in an action's `meta.arg`. This is the second use of that pattern (the old `study` import is the first). If it appears again, consider a thunk factory option that keeps the params out of the action.
 - [ ] `storedPDF` has a second route outside `createRpcHandler` (`src/app/storedPDF/api/[pdfKey]/route.ts`, after the picture route). Both repeat the same pattern: check the capability, parse, answer with plain HTTP statuses, cache immutably. If the pattern is kept, document it in `src/lib/api/api.readme.md` and consider a shared helper for the `failure` response and the capability check.
@@ -62,3 +62,7 @@ The old models were renamed with a `_DEP` suffix in `src/app/study/StudyModels.t
 - [ ] `deleteUserReferences` now imports both the old `ReviewLogModel` and the new one (aliased `AssignmentReviewLogModel`). When the old `study` module goes, drop the old import and its two lines (`CardScheduleModel`, `ReviewLogModel`), and un-alias the new one back to `ReviewLogModel`.
 - [ ] The old `study` module's `CardScheduleModel` and `ReviewLogModel` are keyed on `userName` alone. The new design has no stored schedule and keys the log on the assignment; the old collections are dropped under "Mongo".
 - [ ] Old review history is not migrated: the old module kept it per user and the new one per assignment, and nothing in the new module reads the old collections. Decide before the old module is deleted whether any real history needs carrying over.
+- [ ] The planning docs live in `src/app/agTest/planning/` but the UI is in `src/app/learn/`. When they move (to `src/app/learn/planning/` or similar), update every path in them and the comment at the top of `src/permission/groups/studyDecks.ts`, which still points at `src/app/agTest/planning`. The folder `src/app/agTest/ignoreThis/` is listed under "Old `study` module" above.
+- [ ] `usePasteCapture` (the Ctrl+V listener in `src/app/storedImage/pastedImage/`) is used only by the `/storedImage` test page since the card editor chose a Paste picture button. If that page is deleted, decide whether to keep the hook. The `/storedImage` and `/storedPDF` test pages were **kept on purpose** at the end of step 4.
+- [ ] `src/app/study/review/_components/AnswerField.tsx` and `EditCardDialog.tsx` (old module) were the model for the new answer editor and card form, which were rewritten in `src/app/learn/admin/_components/` (`AnswerEditor`, `LineListEditor`, `CardFormDialog`). Nothing to port; they go with the `study` folder.
+- [ ] `StudyCardDoc.tags`, `CARD_TAG_MAX_COUNT` and `CARD_TAG_MAX_CHARS` are carried in the model, the schema and `isSameCardContent` but have **no UI by decision**. If tags are still unused when the old module is removed, decide whether to drop them (a small change to a shared type, so run `npx tsc --noEmit` after).

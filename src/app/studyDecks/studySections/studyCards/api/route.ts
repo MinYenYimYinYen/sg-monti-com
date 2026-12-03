@@ -9,7 +9,8 @@ import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDeletion/s
 import { findReorderProblem, keysNeedingNewPosition } from "@/lib/primatives/typeUtils/reorderKeys";
 import { StoredImageModel } from "@/app/storedImage/StoredImageModel";
 import { StudySectionModel } from "@/app/studyDecks/studySections/StudySectionModel";
-import { isSameCardContent } from "@/app/studyDecks/studySections/studyCards/studyCardLogic";
+import { findReplacedImageKey, isSameCardContent } from "@/app/studyDecks/studySections/studyCards/studyCardLogic";
+import { sweepReplacedCardImage } from "@/app/studyDecks/studySections/studyCards/_lib/sweepReplacedCardImage";
 import {
   parseCardKeyParams,
   parseDeckKeysParams,
@@ -38,6 +39,25 @@ const handlers: HandlerMap<StudyCardContract> = {
     },
   },
 
+  getCounts: {
+    capability: can.studyCards.read,
+    handler: async () => {
+      await connectToMongoDB();
+      const groups = await StudyCardModel.aggregate<{
+        _id: { deckKey: string; sectionKey: string };
+        cardCount: number;
+      }>([{ $group: { _id: { deckKey: "$deckKey", sectionKey: "$sectionKey" }, cardCount: { $sum: 1 } } }]);
+      return {
+        success: true,
+        payload: groups.map((group) => ({
+          deckKey: group._id.deckKey,
+          sectionKey: group._id.sectionKey,
+          cardCount: group.cardCount,
+        })),
+      };
+    },
+  },
+
   save: {
     capability: can.studyCards.write,
     handler: async (rawParams) => {
@@ -52,7 +72,7 @@ const handlers: HandlerMap<StudyCardContract> = {
         throw validationError("A card stays in its deck. Make a copy in the other deck instead.");
       }
       if (stored && isSameCardContent({ stored, incoming: parsed.params })) {
-        return { success: true, payload: cleanMongoObject(stored) };
+        return { success: true, payload: { card: cleanMongoObject(stored), removed: [] } };
       }
 
       // A card must not point at nothing, and its section must be in its own deck. Checked on insert
@@ -80,7 +100,11 @@ const handlers: HandlerMap<StudyCardContract> = {
 
       const saved = await StudyCardModel.findOne({ cardKey }).lean();
       if (!saved) throw validationError("The card could not be saved. Try again.");
-      return { success: true, payload: cleanMongoObject(saved) };
+
+      // After the write, so this card no longer counts as showing the picture it dropped.
+      const replacedImageKey = findReplacedImageKey({ stored, incoming: parsed.params });
+      const removed = replacedImageKey === null ? [] : await sweepReplacedCardImage(replacedImageKey);
+      return { success: true, payload: { card: cleanMongoObject(saved), removed } };
     },
   },
 

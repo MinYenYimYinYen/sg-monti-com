@@ -29,7 +29,7 @@ export function useStudySectionRemoval() {
     dispatch(
       studySectionActions.removeStudySection({
         params: { sectionKey },
-        config: { force: true, loadingMsg: "Deleting section...", successMsg: "Section deleted." },
+        config: { force: true, loadingMsg: "Deleting section..." },
       }),
     );
   }

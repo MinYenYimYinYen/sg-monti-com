@@ -28,7 +28,7 @@ export function useStoredImageRemoval() {
     dispatch(
       storedImageActions.removeStoredImage({
         params: { imageKey },
-        config: { force: true, loadingMsg: "Deleting picture...", successMsg: "Picture deleted." },
+        config: { force: true, loadingMsg: "Deleting picture..." },
       }),
     );
   }

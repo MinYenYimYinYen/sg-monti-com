@@ -23,13 +23,15 @@ export function useStudyDecks() {
   /**
    * Saves one deck under the key in `params`. Safe to repeat: a save with unchanged content writes
    * nothing. `force` is because a save is something the user asked for, and a failed one must be
-   * able to run again.
+   * able to run again. It resolves when the request has finished, whether it worked or not (the
+   * thunk has already toasted a failure), so a caller can wait for it, such as a dialog that closes
+   * once the save is done. A successful save shows no toast.
    */
-  function saveDeck(params: SaveStudyDeckParams) {
-    dispatch(
+  async function saveDeck(params: SaveStudyDeckParams) {
+    await dispatch(
       studyDeckActions.saveStudyDeck({
         params,
-        config: { force: true, loadingMsg: "Saving deck...", successMsg: "Deck saved." },
+        config: { force: true, loadingMsg: "Saving deck..." },
       }),
     );
   }

@@ -1,4 +1,5 @@
 import { CreatedUpdated } from "@/lib/mongoose/mongooseTypes";
+import type { DeletionResult } from "@/lib/relationalDelete/relationalDeleteTypes";
 
 /**
  * What a card's answer is, and how it is shown: a sentence, an unordered list, or steps in order.
@@ -46,6 +47,24 @@ export type StudyCardDoc = CreatedUpdated & {
 
 /** What the client sends to save a card. The key is minted client-side when the card is first made. */
 export type SaveStudyCardParams = Omit<StudyCardDoc, keyof CreatedUpdated>;
+
+/**
+ * What a card save returns: the card as stored, and what the save deleted. The only thing it can
+ * delete is the card's old picture, when the save replaced or removed it and no other card shows it.
+ * It has the shape of a `DeletionResult` on purpose, so the picture slice drops that picture through
+ * the same matcher a card delete uses, with no new wiring.
+ */
+export type SaveStudyCardResult = DeletionResult & { card: StudyCardDoc };
+
+/**
+ * How many cards one section holds, for the deck and section lists. A section with no cards has no
+ * row, so a missing count means 0. `deckKey` is carried so a deck's total is a sum over its rows.
+ */
+export type SectionCardCount = {
+  deckKey: string;
+  sectionKey: string;
+  cardCount: number;
+};
 
 /** The complete list of a section's card keys in their new order (see `findReorderProblem`). */
 export type ReorderStudyCardsParams = {

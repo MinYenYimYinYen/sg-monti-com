@@ -29,7 +29,7 @@ export function useStoredPdfRemoval() {
     await dispatch(
       storedPdfActions.removeStoredPdf({
         params: { pdfKey },
-        config: { force: true, loadingMsg: "Deleting PDF...", successMsg: "PDF deleted." },
+        config: { force: true, loadingMsg: "Deleting PDF..." },
       }),
     );
     // The store drops the PDF's pages itself (pageCacheSlice). The cached bytes are outside the store,

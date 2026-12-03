@@ -28,7 +28,7 @@ export function useStudyDeckRemoval() {
     dispatch(
       studyDeckActions.removeStudyDeck({
         params: { deckKey },
-        config: { force: true, loadingMsg: "Deleting deck...", successMsg: "Deck deleted." },
+        config: { force: true, loadingMsg: "Deleting deck..." },
       }),
     );
   }

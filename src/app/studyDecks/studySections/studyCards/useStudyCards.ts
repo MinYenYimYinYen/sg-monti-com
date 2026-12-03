@@ -26,13 +26,27 @@ export function useStudyCards(deckKeys: string[]) {
   /**
    * Saves one card under the key in `params`. Safe to repeat: a save with unchanged content writes
    * nothing. `force` is because a save is something the user asked for, and a failed one must be
-   * able to run again.
+   * able to run again. It resolves when the request has finished, whether it worked or not (the
+   * thunk has already toasted a failure), so a dialog can close once the save is done.
    */
-  function saveCard(params: SaveStudyCardParams) {
-    dispatch(
+  async function saveCard(params: SaveStudyCardParams) {
+    await dispatch(
       studyCardActions.saveStudyCard({
         params,
-        config: { force: true, loadingMsg: "Saving card...", successMsg: "Card saved." },
+        config: { force: true, loadingMsg: "Saving card..." },
+      }),
+    );
+  }
+
+  /**
+   * Loads one deck's cards again from the server, even though they were loaded before.
+   */
+  function reloadCards(deckKey: string) {
+    dispatch(studyCardActions.deckMarkedStale(deckKey));
+    dispatch(
+      studyCardActions.getStudyCardsByDeck({
+        params: { deckKeys: [deckKey] },
+        config: { force: true, loadingMsg: "Reloading cards..." },
       }),
     );
   }
@@ -40,16 +54,20 @@ export function useStudyCards(deckKeys: string[]) {
   /**
    * Puts a section's cards in a new order. `params.cardKeys` must be the section's complete list.
    * `force` for the same reason as a save, and no success toast: moving a card is a small action
-   * that repeats.
+   * that repeats. A refused reorder means the list on screen is out of date, so the cards of this
+   * hook's decks are loaded again (the thunk has already toasted why).
    */
-  function reorderCards(params: ReorderStudyCardsParams) {
-    dispatch(
+  async function reorderCards(params: ReorderStudyCardsParams) {
+    const result = await dispatch(
       studyCardActions.reorderStudyCards({
         params,
         config: { force: true, showLoading: false },
       }),
     );
+    if (result.meta.requestStatus === "rejected") {
+      for (const deckKey of deckKeys) reloadCards(deckKey);
+    }
   }
 
-  return { saveCard, reorderCards };
+  return { saveCard, reorderCards, reloadCards };
 }

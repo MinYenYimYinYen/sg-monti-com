@@ -1,10 +1,11 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { createStandardThunk } from "@/store/reduxUtil/thunkFactories";
 import type { AppState } from "@/store";
+import { optimisticPositions } from "@/lib/primatives/typeUtils/reorderKeys";
 import { isDeletionResultAction, removedKeysFor } from "@/lib/relationalDelete/deletionResultMatcher";
 import type { DeletionAssessment } from "@/lib/relationalDelete/relationalDeleteTypes";
 import type { StudyCardContract } from "@/app/studyDecks/studySections/studyCards/api/StudyCardContract";
-import type { StudyCardDoc } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
+import type { SectionCardCount, StudyCardDoc } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
 
 /**
  * A delete the user has started and not yet confirmed. `assessment` is null while the server is
@@ -20,12 +21,18 @@ type StudyCardState = {
   docs: StudyCardDoc[];
   /** Decks whose cards have all been loaded, so a repeat load of them is skipped. */
   loadedDeckKeys: string[];
+  /**
+   * A snapshot of how many cards each section held when it was loaded. It is not adjusted when a
+   * card is saved or deleted (it may go stale, by decision), only when a deck or section is removed.
+   */
+  sectionCardCounts: SectionCardCount[];
   removalReview: RemovalReview | null;
 };
 
 const initialState: StudyCardState = {
   docs: [],
   loadedDeckKeys: [],
+  sectionCardCounts: [],
   removalReview: null,
 };
 
@@ -46,6 +53,13 @@ export const getStudyCardsByDeck = createStandardThunk<StudyCardContract, "getBy
     // The server refuses an empty list, and there is nothing to fetch.
     return params.deckKeys.length !== 0;
   },
+});
+
+// No `transformParams`: it takes no params, and the screen's `staleTime` is what stops a repeat.
+export const getStudyCardCounts = createStandardThunk<StudyCardContract, "getCounts">({
+  typePrefix: "studyCard/getCounts",
+  apiPath: API_PATH,
+  opName: "getCounts",
 });
 
 export const saveStudyCard = createStandardThunk<StudyCardContract, "save">({
@@ -82,6 +96,13 @@ const studyCardSlice = createSlice({
     removalCancelled(state) {
       state.removalReview = null;
     },
+    /**
+     * Forgets that a deck's cards were loaded, so the next load asks the server again instead of
+     * being filtered out. A refused reorder means the list on screen is out of date.
+     */
+    deckMarkedStale(state, action: PayloadAction<string>) {
+      state.loadedDeckKeys = state.loadedDeckKeys.filter((deckKey) => deckKey !== action.payload);
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(getStudyCardsByDeck.fulfilled, (state, action) => {
@@ -90,13 +111,34 @@ const studyCardSlice = createSlice({
       state.docs = [...state.docs.filter((doc) => !requestedDeckKeys.has(doc.deckKey)), ...action.payload];
       state.loadedDeckKeys = [...new Set([...state.loadedDeckKeys, ...requestedDeckKeys])];
     });
+    builder.addCase(getStudyCardCounts.fulfilled, (state, action) => {
+      state.sectionCardCounts = action.payload;
+    });
     builder.addCase(saveStudyCard.fulfilled, (state, action) => {
-      const saved = action.payload;
+      // A save can also delete the card's old picture. That reaches the picture slice through the
+      // deletion matcher below and in `storedImageSlice`, because the result has a `removed` list.
+      const saved = action.payload.card;
       const index = state.docs.findIndex((doc) => doc.cardKey === saved.cardKey);
       if (index >= 0) {
         state.docs[index] = saved;
       } else {
         state.docs.push(saved);
+      }
+    });
+    // Optimistic: the order shows the moment a reorder is sent, so a drop does not snap back while
+    // the server works. Only when the request holds exactly this section's cards, as the server
+    // requires; otherwise nothing changes and the server refuses it. Success replaces the section's
+    // cards with the server's copy (below), a refusal reloads them (see `useStudyCards`).
+    builder.addCase(reorderStudyCards.pending, (state, action) => {
+      const { sectionKey, cardKeys } = action.meta.arg.params;
+      const positions = optimisticPositions({
+        storedKeys: state.docs.filter((doc) => doc.sectionKey === sectionKey).map((doc) => doc.cardKey),
+        requestedKeys: cardKeys,
+      });
+      if (positions === null) return;
+      for (const doc of state.docs) {
+        const position = positions.get(doc.cardKey);
+        if (doc.sectionKey === sectionKey && position !== undefined) doc.sortOrder = position;
       }
     });
     builder.addCase(reorderStudyCards.fulfilled, (state, action) => {
@@ -132,6 +174,15 @@ const studyCardSlice = createSlice({
       if (removedDeckKeys.size > 0) {
         state.loadedDeckKeys = state.loadedDeckKeys.filter((deckKey) => !removedDeckKeys.has(deckKey));
       }
+
+      // The one place the count snapshot is adjusted: a list must not show a number for a section
+      // or deck that is gone. Edits to a surviving section are left stale on purpose.
+      const removedSectionKeys = removedKeysFor({ result: action.payload, entity: "studySection" });
+      if (removedSectionKeys.size > 0 || removedDeckKeys.size > 0) {
+        state.sectionCardCounts = state.sectionCardCounts.filter(
+          (sectionCount) => !removedSectionKeys.has(sectionCount.sectionKey) && !removedDeckKeys.has(sectionCount.deckKey),
+        );
+      }
     });
   },
 });
@@ -139,6 +190,7 @@ const studyCardSlice = createSlice({
 export const studyCardActions = {
   ...studyCardSlice.actions,
   getStudyCardsByDeck,
+  getStudyCardCounts,
   saveStudyCard,
   reorderStudyCards,
   assessRemoveStudyCard,

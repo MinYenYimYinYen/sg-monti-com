@@ -30,7 +30,7 @@ export function useDeckAssignments() {
     dispatch(
       deckAssignmentActions.saveDeckAssignment({
         params,
-        config: { force: true, loadingMsg: "Saving assignment...", successMsg: "Assignment saved." },
+        config: { force: true, loadingMsg: "Saving assignment..." },
       }),
     );
   }
@@ -43,7 +43,7 @@ export function useDeckAssignments() {
     dispatch(
       deckAssignmentActions.removeDeckAssignment({
         params: { assignmentKey },
-        config: { force: true, loadingMsg: "Removing assignment...", successMsg: "Assignment removed." },
+        config: { force: true, loadingMsg: "Removing assignment..." },
       }),
     );
   }

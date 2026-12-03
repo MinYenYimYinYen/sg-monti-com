@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { createStandardThunk } from "@/store/reduxUtil/thunkFactories";
 import type { AppState } from "@/store";
+import { optimisticPositions } from "@/lib/primatives/typeUtils/reorderKeys";
 import { isDeletionResultAction, removedKeysFor } from "@/lib/relationalDelete/deletionResultMatcher";
 import type { DeletionAssessment } from "@/lib/relationalDelete/relationalDeleteTypes";
 import type { StudySectionContract } from "@/app/studyDecks/studySections/api/StudySectionContract";
@@ -82,6 +83,13 @@ const studySectionSlice = createSlice({
     removalCancelled(state) {
       state.removalReview = null;
     },
+    /**
+     * Forgets that a deck's sections were loaded, so the next load asks the server again instead of
+     * being filtered out. A refused reorder means the list on screen is out of date.
+     */
+    deckMarkedStale(state, action: PayloadAction<string>) {
+      state.loadedDeckKeys = state.loadedDeckKeys.filter((deckKey) => deckKey !== action.payload);
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(getStudySectionsByDeck.fulfilled, (state, action) => {
@@ -97,6 +105,22 @@ const studySectionSlice = createSlice({
         state.docs[index] = saved;
       } else {
         state.docs.push(saved);
+      }
+    });
+    // Optimistic: the order shows the moment a reorder is sent, so a drop does not snap back while
+    // the server works. Only when the request holds exactly this deck's sections, as the server
+    // requires; otherwise nothing changes and the server refuses it. Success replaces the deck's
+    // sections with the server's copy (below), a refusal reloads them (see `useStudySections`).
+    builder.addCase(reorderStudySections.pending, (state, action) => {
+      const { deckKey, sectionKeys } = action.meta.arg.params;
+      const positions = optimisticPositions({
+        storedKeys: state.docs.filter((doc) => doc.deckKey === deckKey).map((doc) => doc.sectionKey),
+        requestedKeys: sectionKeys,
+      });
+      if (positions === null) return;
+      for (const doc of state.docs) {
+        const position = positions.get(doc.sectionKey);
+        if (doc.deckKey === deckKey && position !== undefined) doc.sortOrder = position;
       }
     });
     builder.addCase(reorderStudySections.fulfilled, (state, action) => {

@@ -2,16 +2,52 @@ import type {
   CardAnswer,
   CardImage,
   SaveStudyCardParams,
+  SectionCardCount,
   StudyCardDoc,
 } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
+
+/**
+ * The key of the picture a save takes off the card, or null. It is the stored card's picture when
+ * the incoming one is another picture or none. A card that is new, had no picture, or keeps the same
+ * picture (a crop change alone) frees nothing. Whether anything else still shows the picture is not
+ * decided here: the delete engine refuses to delete a picture a card shows.
+ */
+export function findReplacedImageKey({
+  stored,
+  incoming,
+}: {
+  stored: Pick<StudyCardDoc, "image"> | null;
+  incoming: Pick<SaveStudyCardParams, "image">;
+}): string | null {
+  const storedImageKey = stored?.image?.imageKey ?? null;
+  if (storedImageKey === null) return null;
+  return storedImageKey === (incoming.image?.imageKey ?? null) ? null : storedImageKey;
+}
+
+/** Each section's card count by `sectionKey`. A section with no cards is absent: read it with `?? 0`. */
+export function cardCountBySectionKey(sectionCardCounts: SectionCardCount[]): Map<string, number> {
+  return new Map(sectionCardCounts.map((sectionCount) => [sectionCount.sectionKey, sectionCount.cardCount] as const));
+}
+
+/** Each deck's card count by `deckKey`, the sum of its sections. A deck with no cards is absent: read it with `?? 0`. */
+export function cardCountByDeckKey(sectionCardCounts: SectionCardCount[]): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const sectionCount of sectionCardCounts) {
+    totals.set(sectionCount.deckKey, (totals.get(sectionCount.deckKey) ?? 0) + sectionCount.cardCount);
+  }
+  return totals;
+}
 
 function sameList(first: string[], second: string[]): boolean {
   return first.length === second.length && first.every((entry, index) => entry === second[index]);
 }
 
-// Compared field by field, not through JSON text: the answer is stored as Mixed, and two writers
-// could produce the same content with the keys in a different order.
-function sameAnswer(first: CardAnswer, second: CardAnswer): boolean {
+/**
+ * True when two answers hold the same format and content. Compared field by field, not through JSON
+ * text: the answer is stored as Mixed, and two writers could produce the same content with the keys
+ * in a different order. The card editor uses it too, to tell whether an edit changed the answer.
+ */
+export function isSameCardAnswer(first: CardAnswer, second: CardAnswer): boolean {
   switch (first.format) {
     case "text":
       return second.format === "text" && first.text === second.text;
@@ -22,7 +58,11 @@ function sameAnswer(first: CardAnswer, second: CardAnswer): boolean {
   }
 }
 
-function sameImage(first: CardImage | null, second: CardImage | null): boolean {
+/**
+ * True when two card pictures are the same picture with the same crop (or both none). The card
+ * editor uses it for its dirty check, so it agrees with the server's "unchanged save" check.
+ */
+export function isSameCardImage(first: CardImage | null, second: CardImage | null): boolean {
   if (first === null || second === null) return first === second;
   if (first.imageKey !== second.imageKey) return false;
   if (first.crop === null || second.crop === null) return first.crop === second.crop;
@@ -53,7 +93,7 @@ export function isSameCardContent({
     stored.prompt === incoming.prompt &&
     stored.note === incoming.note &&
     sameList(stored.tags, incoming.tags) &&
-    sameAnswer(stored.answer, incoming.answer) &&
-    sameImage(stored.image, incoming.image)
+    isSameCardAnswer(stored.answer, incoming.answer) &&
+    isSameCardImage(stored.image, incoming.image)
   );
 }

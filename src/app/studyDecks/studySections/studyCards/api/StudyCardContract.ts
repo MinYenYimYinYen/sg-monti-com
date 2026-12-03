@@ -4,6 +4,8 @@ import type { DeletionAssessment, DeletionResult } from "@/lib/relationalDelete/
 import type {
   ReorderStudyCardsParams,
   SaveStudyCardParams,
+  SaveStudyCardResult,
+  SectionCardCount,
   StudyCardDoc,
 } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
 
@@ -18,14 +20,25 @@ export interface StudyCardContract extends ApiContract {
     result: DataResponse<StudyCardDoc[]>;
   };
   /**
+   * How many cards each section holds, across every deck, in one query. It is for the deck and
+   * section lists, which show a count without loading the cards. A section with no cards has no
+   * row. It is a snapshot: the screen lets it go stale while a deck is edited.
+   */
+  getCounts: {
+    params: Record<string, never>;
+    result: DataResponse<SectionCardCount[]>;
+  };
+  /**
    * Upsert on `cardKey`. A save whose content matches what is stored writes nothing and leaves
    * `updatedAt` alone. The section must exist and be in the card's own deck, a picture must exist,
    * and a card stays in the deck it was made in: a different `deckKey` on an existing card is
    * refused. A different `sectionKey` on an existing card moves it to that section of its deck.
+   * A save that replaces or removes the card's picture deletes the old one when no other card shows
+   * it, through the delete engine, and says so in `removed` (empty otherwise).
    */
   save: {
     params: SaveStudyCardParams;
-    result: DataResponse<StudyCardDoc>;
+    result: DataResponse<SaveStudyCardResult>;
   };
   /**
    * Puts a section's cards in a new order. `cardKeys` must be exactly the section's stored cards,

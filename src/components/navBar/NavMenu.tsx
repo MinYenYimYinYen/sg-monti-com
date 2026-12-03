@@ -81,10 +81,29 @@ const customerContactSection: NavSection = {
       href: "/formTemplate",
       capability: can.formTemplates.read,
     },
+  ],
+};
+
+const knowledgeSection: NavSection = {
+  title: "Knowledge",
+  navItems: [
     {
       title: "Knowledge Base",
       href: "/knowledgeBase",
       capability: can.knowledgeTopics.read,
+    },
+    // The studying user's own screen: it reads only their own assignments (`studySession`), so it is
+    // gated on that and not on the manager's `studyDecks.read`. The screen itself is step 7 of
+    // src/app/agTest/planning/00_overview.md and is not built yet.
+    {
+      title: "Flash Cards",
+      href: "/learn",
+      capability: can.studySession.read,
+    },
+    {
+      title: "Flash Cards Admin",
+      href: "/learn/admin",
+      capability: can.studyDecks.read,
     },
   ],
 };
@@ -188,6 +207,7 @@ const permissionSection: NavSection = {
 const menuSections = [
   schedulingSection,
   customerContactSection,
+  knowledgeSection,
   realGreenParams,
   bizPlanSection,
   quickBooksSection,

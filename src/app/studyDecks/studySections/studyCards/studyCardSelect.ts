@@ -1,6 +1,8 @@
 import { createSelector } from "@reduxjs/toolkit";
 import type { AppState } from "@/store";
+import { cardCountByDeckKey, cardCountBySectionKey } from "@/app/studyDecks/studySections/studyCards/studyCardLogic";
 
+const selectSectionCardCounts = (state: AppState) => state.studyCard.sectionCardCounts;
 const selectDocs = (state: AppState) => state.studyCard.docs;
 const selectLoadedDeckKeys = (state: AppState) => state.studyCard.loadedDeckKeys;
 const selectRemovalReview = (state: AppState) => state.studyCard.removalReview;
@@ -23,7 +25,15 @@ const selectDocsBySectionKey = createSelector([selectDocs], (docs) => {
   return cardsBySectionKey;
 });
 
+/** Each section's card count from the last load. A section with no cards is absent: read it with `?? 0`. */
+const selectCardCountBySectionKey = createSelector([selectSectionCardCounts], cardCountBySectionKey);
+
+/** Each deck's card count from the last load. A deck with no cards is absent: read it with `?? 0`. */
+const selectCardCountByDeckKey = createSelector([selectSectionCardCounts], cardCountByDeckKey);
+
 export const studyCardSelect = {
+  cardCountBySectionKey: selectCardCountBySectionKey,
+  cardCountByDeckKey: selectCardCountByDeckKey,
   docs: selectDocs,
   docByKey: selectDocByKey,
   docsBySectionKey: selectDocsBySectionKey,
