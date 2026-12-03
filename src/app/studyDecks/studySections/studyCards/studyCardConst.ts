@@ -9,3 +9,6 @@ export const CARD_LIST_MAX_ENTRIES = 30;
 export const CARD_LIST_ENTRY_MAX_CHARS = 400;
 export const CARD_TAG_MAX_COUNT = 6;
 export const CARD_TAG_MAX_CHARS = 40;
+
+/** Bounds the size of one reorder request. It is not a limit on how many cards a section may have. */
+export const CARD_REORDER_MAX_KEYS = 1000;

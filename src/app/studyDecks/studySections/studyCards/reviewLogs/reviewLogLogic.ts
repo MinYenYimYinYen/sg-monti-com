@@ -1,4 +1,4 @@
-import type { NewReviewParams, ReviewLogDoc } from "@/app/studyDecks/studyCards/reviewLogs/ReviewLogTypes";
+import type { NewReviewParams, ReviewLogDoc } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogTypes";
 
 export type RepeatJudgment = { kind: "new" } | { kind: "repeat" } | { kind: "conflict" };
 

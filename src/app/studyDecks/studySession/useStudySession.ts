@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useAppDispatch } from "@/lib/hooks/redux";
 import { STUDY_SESSION_STALE_MS } from "@/app/studyDecks/studySession/studySessionConst";
 import { studySessionActions } from "@/app/studyDecks/studySession/studySessionSlice";
-import type { NewReviewParams } from "@/app/studyDecks/studyCards/reviewLogs/ReviewLogTypes";
+import type { NewReviewParams } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogTypes";
 
 /**
  * Loads the decks assigned to the signed-in user. Call it from a component inside the

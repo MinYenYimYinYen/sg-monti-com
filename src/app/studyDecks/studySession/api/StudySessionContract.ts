@@ -1,6 +1,6 @@
 import { ApiContract } from "@/lib/api/types/ApiContract";
 import { DataResponse } from "@/lib/api/types/responses";
-import type { NewReviewParams } from "@/app/studyDecks/studyCards/reviewLogs/ReviewLogTypes";
+import type { NewReviewParams } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogTypes";
 import type { MyDeckAssignment, MyReview } from "@/app/studyDecks/studySession/StudySessionTypes";
 
 export interface StudySessionContract extends ApiContract {

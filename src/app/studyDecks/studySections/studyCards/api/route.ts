@@ -6,12 +6,18 @@ import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
 import { describeBlockers } from "@/lib/relationalDelete/relationalDelete";
 import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDeletion/studyDeletionRegistry";
+import { findReorderProblem, keysNeedingNewPosition } from "@/lib/primatives/typeUtils/reorderKeys";
 import { StoredImageModel } from "@/app/storedImage/StoredImageModel";
-import { StudyDeckModel } from "@/app/studyDecks/StudyDeckModel";
-import { isSameCardContent } from "@/app/studyDecks/studyCards/studyCardLogic";
-import { parseCardKeyParams, parseDeckKeysParams, parseSaveParams } from "@/app/studyDecks/studyCards/studyCardSchema";
-import { StudyCardModel } from "@/app/studyDecks/studyCards/StudyCardModel";
-import type { StudyCardContract } from "@/app/studyDecks/studyCards/api/StudyCardContract";
+import { StudySectionModel } from "@/app/studyDecks/studySections/StudySectionModel";
+import { isSameCardContent } from "@/app/studyDecks/studySections/studyCards/studyCardLogic";
+import {
+  parseCardKeyParams,
+  parseDeckKeysParams,
+  parseReorderParams,
+  parseSaveParams,
+} from "@/app/studyDecks/studySections/studyCards/studyCardSchema";
+import { StudyCardModel } from "@/app/studyDecks/studySections/studyCards/StudyCardModel";
+import type { StudyCardContract } from "@/app/studyDecks/studySections/studyCards/api/StudyCardContract";
 
 function validationError(message: string): AppError {
   return new AppError({ message, type: "VALIDATION_ERROR", statusCode: 400 });
@@ -37,7 +43,7 @@ const handlers: HandlerMap<StudyCardContract> = {
     handler: async (rawParams) => {
       const parsed = parseSaveParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
-      const { cardKey, deckKey, sortOrder, prompt, answer, note, tags, image } = parsed.params;
+      const { cardKey, deckKey, sectionKey, sortOrder, prompt, answer, note, tags, image } = parsed.params;
 
       await connectToMongoDB();
 
@@ -49,27 +55,66 @@ const handlers: HandlerMap<StudyCardContract> = {
         return { success: true, payload: cleanMongoObject(stored) };
       }
 
-      // A card must not point at nothing. The deck is checked only on insert, because deleting a
-      // deck deletes its cards, so a stored card always has its deck. This imports the deck model,
-      // which a child normally does not: it is a read-only existence check, the same one a foreign
-      // key would make (see 01_dataRequirements.md, "Layout and nesting rule").
-      if (!stored && !(await StudyDeckModel.exists({ deckKey }))) {
-        throw validationError("That deck no longer exists, so the card cannot be saved.");
+      // A card must not point at nothing, and its section must be in its own deck. Checked on insert
+      // and whenever the card changes section. A section exists only while its deck does, so this is
+      // also the check that the deck still exists. It imports the section model, which a child does
+      // not normally do: it is a read-only existence check, the same one a foreign key would make
+      // (see 01_dataRequirements.md, "Layout and nesting rule").
+      if (!stored || stored.sectionKey !== sectionKey) {
+        const section = await StudySectionModel.findOne({ sectionKey }, { deckKey: 1 }).lean();
+        if (!section) throw validationError("That section no longer exists, so the card cannot be saved there.");
+        if (section.deckKey !== deckKey) {
+          throw validationError("A card can only be in a section of its own deck.");
+        }
       }
       if (image && !(await StoredImageModel.exists({ imageKey: image.imageKey }))) {
         throw validationError("That picture is not stored, so it cannot be put on a card.");
       }
 
-      // `deckKey` is only written on insert, so an edit can never move the card.
+      // `deckKey` is only written on insert, so an edit can never move the card to another deck.
       await StudyCardModel.updateOne(
         { cardKey },
-        { $set: { sortOrder, prompt, answer, note, tags, image }, $setOnInsert: { deckKey } },
+        { $set: { sectionKey, sortOrder, prompt, answer, note, tags, image }, $setOnInsert: { deckKey } },
         { upsert: true },
       );
 
       const saved = await StudyCardModel.findOne({ cardKey }).lean();
       if (!saved) throw validationError("The card could not be saved. Try again.");
       return { success: true, payload: cleanMongoObject(saved) };
+    },
+  },
+
+  reorder: {
+    capability: can.studyCards.write,
+    handler: async (rawParams) => {
+      const parsed = parseReorderParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      const { sectionKey, cardKeys } = parsed.params;
+
+      await connectToMongoDB();
+
+      const stored = await StudyCardModel.find({ sectionKey }).lean();
+      const problem = findReorderProblem({
+        storedKeys: stored.map((card) => card.cardKey),
+        requestedKeys: cardKeys,
+      });
+      if (problem) throw validationError(problem);
+
+      // Only the cards that actually move are written, and in one request.
+      const moves = keysNeedingNewPosition({
+        storedPositions: new Map(stored.map((card) => [card.cardKey, card.sortOrder] as const)),
+        requestedKeys: cardKeys,
+      });
+      if (moves.length > 0) {
+        await StudyCardModel.bulkWrite(
+          moves.map(({ key, position }) => ({
+            updateOne: { filter: { cardKey: key, sectionKey }, update: { $set: { sortOrder: position } } },
+          })),
+        );
+      }
+
+      const reordered = await StudyCardModel.find({ sectionKey }).sort({ sortOrder: 1 }).lean();
+      return { success: true, payload: cleanMongoArray(reordered) };
     },
   },
 

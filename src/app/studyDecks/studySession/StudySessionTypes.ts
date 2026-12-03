@@ -1,4 +1,4 @@
-import type { ReviewLogDoc } from "@/app/studyDecks/studyCards/reviewLogs/ReviewLogTypes";
+import type { ReviewLogDoc } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogTypes";
 
 /**
  * One of the caller's own answers on an assignment. It leaves out who and which deck, because the

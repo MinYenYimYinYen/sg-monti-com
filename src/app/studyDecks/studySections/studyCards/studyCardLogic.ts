@@ -3,7 +3,7 @@ import type {
   CardImage,
   SaveStudyCardParams,
   StudyCardDoc,
-} from "@/app/studyDecks/studyCards/StudyCardTypes";
+} from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
 
 function sameList(first: string[], second: string[]): boolean {
   return first.length === second.length && first.every((entry, index) => entry === second[index]);
@@ -37,16 +37,18 @@ function sameImage(first: CardImage | null, second: CardImage | null): boolean {
 /**
  * True when saving `incoming` would change nothing that is stored. The save op skips the write in
  * that case so `updatedAt` only moves when the content did. `deckKey` is not compared: a card never
- * changes deck, and the op refuses a save that tries to.
+ * changes deck, and the op refuses a save that tries to. `sectionKey` is compared, because moving a
+ * card to another section is a change that must be written.
  */
 export function isSameCardContent({
   stored,
   incoming,
 }: {
-  stored: Pick<StudyCardDoc, "sortOrder" | "prompt" | "answer" | "note" | "tags" | "image">;
+  stored: Pick<StudyCardDoc, "sectionKey" | "sortOrder" | "prompt" | "answer" | "note" | "tags" | "image">;
   incoming: SaveStudyCardParams;
 }): boolean {
   return (
+    stored.sectionKey === incoming.sectionKey &&
     stored.sortOrder === incoming.sortOrder &&
     stored.prompt === incoming.prompt &&
     stored.note === incoming.note &&

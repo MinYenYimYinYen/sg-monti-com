@@ -4,9 +4,10 @@ import { StoredImageModel } from "@/app/storedImage/StoredImageModel";
 import { StoredPdfModel } from "@/app/storedPDF/StoredPdfModel";
 import { StoredPdfPageModel } from "@/app/storedPDF/StoredPdfPageModel";
 import { StudyDeckModel } from "@/app/studyDecks/StudyDeckModel";
-import { StudyCardModel } from "@/app/studyDecks/studyCards/StudyCardModel";
+import { StudySectionModel } from "@/app/studyDecks/studySections/StudySectionModel";
+import { StudyCardModel } from "@/app/studyDecks/studySections/studyCards/StudyCardModel";
 import { DeckAssignmentModel } from "@/app/studyDecks/deckAssignments/DeckAssignmentModel";
-import { ReviewLogModel } from "@/app/studyDecks/studyCards/reviewLogs/ReviewLogModel";
+import { ReviewLogModel } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogModel";
 
 // Server only. The one place that knows how every study record relates to the others when
 // something is deleted. It sits above the study modules because it has to import all of their
@@ -21,6 +22,7 @@ export type StudyDeletionEntity =
   | "storedImage"
   | "storedPdf"
   | "studyDeck"
+  | "studySection"
   | "studyCard"
   | "deckAssignment"
   | "reviewLog";
@@ -62,14 +64,18 @@ const registry: DeletionRegistry<StudyDeletionEntity> = {
     deleteKeys: async (deckKeys) => {
       await StudyDeckModel.deleteMany({ deckKey: { $in: deckKeys } });
     },
-    // Cards and assignments point at a deck and are deleted with it (`rule: "cascade"`).
+    // Sections and assignments point at a deck and are deleted with it (`rule: "cascade"`). Cards
+    // are reached through their sections, so the deck has no direct card entry: a card is always in
+    // a section of its deck, and listing it twice would only make the engine plan it twice.
     children: [
       {
-        entity: "studyCard",
+        entity: "studySection",
         rule: "cascade",
         findKeys: async (deckKeys) => {
-          const cardKeys: string[] = await StudyCardModel.distinct("cardKey", { deckKey: { $in: deckKeys } });
-          return cardKeys;
+          const sectionKeys: string[] = await StudySectionModel.distinct("sectionKey", {
+            deckKey: { $in: deckKeys },
+          });
+          return sectionKeys;
         },
       },
       {
@@ -80,6 +86,25 @@ const registry: DeletionRegistry<StudyDeletionEntity> = {
             deckKey: { $in: deckKeys },
           });
           return assignmentKeys;
+        },
+      },
+    ],
+  },
+  studySection: {
+    label: { singular: "section", plural: "sections" },
+    deleteKeys: async (sectionKeys) => {
+      await StudySectionModel.deleteMany({ sectionKey: { $in: sectionKeys } });
+    },
+    // A card cannot exist outside a section, so a section's cards go with it, and through them their
+    // reviews and the pictures nothing else shows. Deleting a deck's last section is allowed on
+    // purpose: a new edition of the study material means re-creating its sections.
+    children: [
+      {
+        entity: "studyCard",
+        rule: "cascade",
+        findKeys: async (sectionKeys) => {
+          const cardKeys: string[] = await StudyCardModel.distinct("cardKey", { sectionKey: { $in: sectionKeys } });
+          return cardKeys;
         },
       },
     ],

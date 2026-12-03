@@ -8,10 +8,11 @@ export const studyDecksGroup = defineGroup({
   name: "Study decks",
   description: "Flash card decks that prepare employees for licensing exams",
   resources: {
-    // `read` lists every deck, drafts included, which is the author's view. A student sees decks
-    // through assignment, not through this capability. `write` creates and edits a deck and
-    // publishes it. `delete` removes a deck and, once cards exist, all of its cards with every
-    // user's schedules and review history on them, so treat it as an administrator's permission.
+    // `read` lists every deck and its sections, which is the author's view. A student sees decks
+    // through assignment, not through this capability. `write` creates and edits a deck and its
+    // sections, and orders the sections. Sections have no resource of their own: they are part of
+    // the deck's structure. `delete` removes a deck or a section and, with it, all of its cards and
+    // every user's review history on them, so treat it as an administrator's permission.
     studyDecks: { name: "Study decks", verbs: ["read", "write", "delete"] },
     // `read` lists the cards of a deck in every status, which is the author's view. `write` creates
     // and edits cards and attaches pictures. `delete` removes a card with every user's schedule and

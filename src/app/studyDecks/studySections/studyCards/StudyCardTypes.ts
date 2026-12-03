@@ -21,14 +21,20 @@ export type CardImage = { imageKey: string; crop: CardImageCrop | null };
 
 /**
  * One flash card. It stays in the deck it was made in: `deckKey` never changes after insert, because
- * schedules and review logs denormalize it. A card is never "waiting for a picture": one with an
- * image is created with it.
+ * review logs denormalize it. It belongs to exactly one section of that deck, and may move to
+ * another section of the same deck (reviews do not denormalize the section, so a move loses nothing).
+ * A card is never "waiting for a picture": one with an image is created with it.
  *
- * Nothing here names a person. Who studied the card lives in `cardSchedules` and `reviewLogs`.
+ * `deckKey` is kept beside `sectionKey` on purpose: reviews and `submitReview` depend on it, and
+ * `getByDeck` is one query. The invariant, checked by `save`, is that the section's deck is this deck.
+ *
+ * Nothing here names a person. Who studied the card lives in `reviewLogs`.
  */
 export type StudyCardDoc = CreatedUpdated & {
   cardKey: string;
   deckKey: string;
+  sectionKey: string;
+  /** Position within the section. Gaps are fine: only the order matters. */
   sortOrder: number;
   prompt: string;
   answer: CardAnswer;
@@ -40,3 +46,9 @@ export type StudyCardDoc = CreatedUpdated & {
 
 /** What the client sends to save a card. The key is minted client-side when the card is first made. */
 export type SaveStudyCardParams = Omit<StudyCardDoc, keyof CreatedUpdated>;
+
+/** The complete list of a section's card keys in their new order (see `findReorderProblem`). */
+export type ReorderStudyCardsParams = {
+  sectionKey: string;
+  cardKeys: string[];
+};

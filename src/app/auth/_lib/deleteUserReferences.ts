@@ -4,7 +4,7 @@ import { loadApproverUserNames } from "@/app/knowledgeBase/knowledgeBaseSettings
 import { completePendingApprovals } from "@/app/knowledgeBase/topicDetail/_lib/completePendingApprovals";
 import { CardScheduleModel, ReviewLogModel } from "@/app/study/StudyModels";
 import { DeckAssignmentModel } from "@/app/studyDecks/deckAssignments/DeckAssignmentModel";
-import { ReviewLogModel as AssignmentReviewLogModel } from "@/app/studyDecks/studyCards/reviewLogs/ReviewLogModel";
+import { ReviewLogModel as AssignmentReviewLogModel } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogModel";
 
 /**
  * Removes the records that exist only to point at one user, so nothing is left referring to a

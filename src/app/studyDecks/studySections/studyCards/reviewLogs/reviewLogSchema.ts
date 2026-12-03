@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { REVIEW_OUTCOMES } from "@/app/studyDecks/studyCards/reviewLogs/reviewLogConst";
-import type { NewReviewParams } from "@/app/studyDecks/studyCards/reviewLogs/ReviewLogTypes";
+import { REVIEW_OUTCOMES } from "@/app/studyDecks/studySections/studyCards/reviewLogs/reviewLogConst";
+import type { NewReviewParams } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogTypes";
 
 // Pure and free of server imports, so the route and, later, anything else that records an answer
 // share it. The route trusts nothing in the body.

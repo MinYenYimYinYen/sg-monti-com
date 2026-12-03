@@ -3,8 +3,8 @@ import { createStandardThunk } from "@/store/reduxUtil/thunkFactories";
 import type { AppState } from "@/store";
 import { isDeletionResultAction, removedKeysFor } from "@/lib/relationalDelete/deletionResultMatcher";
 import type { DeletionAssessment } from "@/lib/relationalDelete/relationalDeleteTypes";
-import type { StudyCardContract } from "@/app/studyDecks/studyCards/api/StudyCardContract";
-import type { StudyCardDoc } from "@/app/studyDecks/studyCards/StudyCardTypes";
+import type { StudyCardContract } from "@/app/studyDecks/studySections/studyCards/api/StudyCardContract";
+import type { StudyCardDoc } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
 
 /**
  * A delete the user has started and not yet confirmed. `assessment` is null while the server is
@@ -29,7 +29,7 @@ const initialState: StudyCardState = {
   removalReview: null,
 };
 
-const API_PATH = "/studyDecks/studyCards/api";
+const API_PATH = "/studyDecks/studySections/studyCards/api";
 
 export const getStudyCardsByDeck = createStandardThunk<StudyCardContract, "getByDeck">({
   typePrefix: "studyCard/getByDeck",
@@ -52,6 +52,12 @@ export const saveStudyCard = createStandardThunk<StudyCardContract, "save">({
   typePrefix: "studyCard/save",
   apiPath: API_PATH,
   opName: "save",
+});
+
+export const reorderStudyCards = createStandardThunk<StudyCardContract, "reorder">({
+  typePrefix: "studyCard/reorder",
+  apiPath: API_PATH,
+  opName: "reorder",
 });
 
 export const assessRemoveStudyCard = createStandardThunk<StudyCardContract, "assessRemove">({
@@ -93,6 +99,11 @@ const studyCardSlice = createSlice({
         state.docs.push(saved);
       }
     });
+    builder.addCase(reorderStudyCards.fulfilled, (state, action) => {
+      // The server returns every card of the section, so the section's old ones are replaced whole.
+      const { sectionKey } = action.meta.arg.params;
+      state.docs = [...state.docs.filter((doc) => doc.sectionKey !== sectionKey), ...action.payload];
+    });
     builder.addCase(assessRemoveStudyCard.fulfilled, (state, action) => {
       // Ignored if the user has already cancelled, or started on another card.
       if (state.removalReview?.cardKey !== action.meta.arg.params.cardKey) return;
@@ -129,6 +140,7 @@ export const studyCardActions = {
   ...studyCardSlice.actions,
   getStudyCardsByDeck,
   saveStudyCard,
+  reorderStudyCards,
   assessRemoveStudyCard,
   removeStudyCard,
 };

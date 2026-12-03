@@ -53,7 +53,8 @@ import { sanityReducer } from "@/app/sanity/sanitySlice";
 import seasonIncreasesReducer from "@/app/priceIncrease/seasonIncreases/seasonIncreasesSlice";
 import storedImageReducer from "@/app/storedImage/storedImageSlice";
 import studyDeckReducer from "@/app/studyDecks/studyDeckSlice";
-import deckCardReducer from "@/app/studyDecks/studyCards/studyCardSlice";
+import studySectionReducer from "@/app/studyDecks/studySections/studySectionSlice";
+import deckCardReducer from "@/app/studyDecks/studySections/studyCards/studyCardSlice";
 import deckAssignmentReducer from "@/app/studyDecks/deckAssignments/deckAssignmentSlice";
 import studySessionReducer from "@/app/studyDecks/studySession/studySessionSlice";
 import storedPdfReducer from "@/app/storedPDF/storedPdfSlice";
@@ -188,6 +189,7 @@ const rootReducer = combineReducers({
   claudeSession: claudeSessionReducer,
   storedImage: storedImageReducer,
   studyDeck: studyDeckReducer,
+  studySection: studySectionReducer,
   studyCard: deckCardReducer,
   deckAssignment: deckAssignmentReducer,
   studySession: studySessionReducer,

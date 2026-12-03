@@ -1,7 +1,7 @@
 import { Schema } from "mongoose";
 import { createModel } from "@/lib/mongoose/createModel";
-import { REVIEW_OUTCOMES } from "@/app/studyDecks/studyCards/reviewLogs/reviewLogConst";
-import type { ReviewLogDoc } from "@/app/studyDecks/studyCards/reviewLogs/ReviewLogTypes";
+import { REVIEW_OUTCOMES } from "@/app/studyDecks/studySections/studyCards/reviewLogs/reviewLogConst";
+import type { ReviewLogDoc } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogTypes";
 
 // Types live in ReviewLogTypes.ts, which also records why there is no stored schedule.
 // The old `study` module's model of the same purpose is named ReviewLog_DEP, so this name is free.

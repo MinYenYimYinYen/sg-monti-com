@@ -5,10 +5,15 @@ import {
   CARD_LIST_MAX_ENTRIES,
   CARD_NOTE_MAX_CHARS,
   CARD_PROMPT_MAX_CHARS,
+  CARD_REORDER_MAX_KEYS,
   CARD_TAG_MAX_CHARS,
   CARD_TAG_MAX_COUNT,
-} from "@/app/studyDecks/studyCards/studyCardConst";
-import type { CardAnswer, SaveStudyCardParams } from "@/app/studyDecks/studyCards/StudyCardTypes";
+} from "@/app/studyDecks/studySections/studyCards/studyCardConst";
+import type {
+  CardAnswer,
+  ReorderStudyCardsParams,
+  SaveStudyCardParams,
+} from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
 
 // Pure and free of server imports, so the route and, later, an AI tool's server function share it.
 // The answer is stored as Mixed, which makes this the only check on its shape.
@@ -43,6 +48,7 @@ const cropSchema = z
 const saveParamsSchema = z.object({
   cardKey: z.uuid(),
   deckKey: z.uuid(),
+  sectionKey: z.uuid(),
   sortOrder: z.number().int().min(0),
   prompt: text(CARD_PROMPT_MAX_CHARS),
   answer: answerSchema,
@@ -64,6 +70,19 @@ export type ParsedSaveParams = { ok: true; params: SaveStudyCardParams } | { ok:
 
 export function parseSaveParams(raw: unknown): ParsedSaveParams {
   const parsed = saveParamsSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: `Invalid request. ${z.prettifyError(parsed.error)}` };
+  return { ok: true, params: parsed.data };
+}
+
+const reorderParamsSchema = z.object({
+  sectionKey: z.uuid(),
+  cardKeys: z.array(z.uuid()).min(1).max(CARD_REORDER_MAX_KEYS),
+});
+
+export type ParsedReorderParams = { ok: true; params: ReorderStudyCardsParams } | { ok: false; message: string };
+
+export function parseReorderParams(raw: unknown): ParsedReorderParams {
+  const parsed = reorderParamsSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: `Invalid request. ${z.prettifyError(parsed.error)}` };
   return { ok: true, params: parsed.data };
 }

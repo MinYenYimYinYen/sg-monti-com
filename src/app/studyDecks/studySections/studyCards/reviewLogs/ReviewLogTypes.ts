@@ -1,4 +1,4 @@
-import { REVIEW_OUTCOMES } from "@/app/studyDecks/studyCards/reviewLogs/reviewLogConst";
+import { REVIEW_OUTCOMES } from "@/app/studyDecks/studySections/studyCards/reviewLogs/reviewLogConst";
 
 export type ReviewOutcome = (typeof REVIEW_OUTCOMES)[number];
 

@@ -1,5 +1,5 @@
 import { useAppDispatch } from "@/lib/hooks/redux";
-import { studyCardActions } from "@/app/studyDecks/studyCards/studyCardSlice";
+import { studyCardActions } from "@/app/studyDecks/studySections/studyCards/studyCardSlice";
 
 /**
  * The steps of deleting a card: start (the server works out what it would affect), then confirm
