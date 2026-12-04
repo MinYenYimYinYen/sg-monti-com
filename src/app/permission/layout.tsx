@@ -2,7 +2,7 @@
 
 import { useSelector } from "react-redux";
 import { Boxes, Users } from "lucide-react";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { can } from "@/permission/can";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { usePermissionDeps } from "@/app/permission/usePermissionDeps";

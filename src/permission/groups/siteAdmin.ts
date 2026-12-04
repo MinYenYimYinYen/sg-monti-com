@@ -15,6 +15,9 @@ export const siteAdminGroup = defineGroup({
     // Editing bundles is gated by 'superUser', which cannot be granted, so there is only `read`.
     bundles: { name: "Capability bundles", verbs: ["read"] },
     userCapabilities: { name: "User capabilities", verbs: ["read", "write"] },
+    // `read` lists every user with their name, email and employee id (never the password hash).
+    // It is what a screen needs to choose or name a person, such as assigning a study deck.
+    users: { name: "Users", verbs: ["read"] },
 
     // Manual syncs of the RealGreen mirror. The scheduled sync is a cron job, so running one by
     // hand is its own permission, separate from access to the data it copies.

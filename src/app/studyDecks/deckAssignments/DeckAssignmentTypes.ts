@@ -1,5 +1,5 @@
 import { CreatedUpdated } from "@/lib/mongoose/mongooseTypes";
-import type { DeletionResult } from "@/lib/relationalDelete/relationalDeleteTypes";
+import type { DeletionAssessment, DeletionResult } from "@/lib/relationalDelete/relationalDeleteTypes";
 
 /**
  * One user's attempt at one deck. Progress (the `reviewLogs`, and the schedule derived from them)
@@ -39,7 +39,34 @@ export type SaveDeckAssignmentParams = {
  * The saved assignment, plus whatever a replacement deleted. Shaped as a `DeletionResult` on
  * purpose, so any slice that holds records of a replaced assignment drops them through
  * `isDeletionResultAction`, the same as after a `remove`.
+ *
+ * `grantedCapabilities` is what the learner was newly given so they can study (empty when they
+ * already could), so the screen can say so.
  */
 export type SaveDeckAssignmentResult = DeletionResult & {
   assignment: DeckAssignmentDoc;
+  grantedCapabilities: string[];
+};
+/**
+ * The new assignment that takes the place of an existing one ("start fresh"). The old assignment and
+ * its progress are deleted when the manager confirms, so this waits in the removal review until then.
+ */
+export type AssignmentReplacement = Pick<SaveDeckAssignmentParams, "assignmentKey" | "userName" | "deckKey" | "goalDate">;
+
+/**
+ * A delete the manager has started and not yet confirmed: an unassign (`replacement` is null), or the
+ * old assignment a new one would replace. `assessment` is null while the server is still working out
+ * what would go with it (the reviews). Held in the slice, not the component, so the dialog never has
+ * to read a thunk's result.
+ */
+export type DeckAssignmentRemovalReview = {
+  assignmentKey: string;
+  replacement: AssignmentReplacement | null;
+  assessment: DeletionAssessment | null;
+};
+
+/** Shown after a save that gave the learner study access, so the manager knows it happened. */
+export type DeckAssignmentSaveNotice = {
+  userName: string;
+  grantedCapabilities: string[];
 };

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSelector } from "react-redux";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { Button } from "@/style/components/button";
 import NavMenu from "./NavMenu";
 import { NotificationsPopover } from "./notifications/NotificationsPopover";

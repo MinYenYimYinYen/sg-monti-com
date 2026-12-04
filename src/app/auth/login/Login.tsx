@@ -1,7 +1,7 @@
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/auth/_hooks/useAuth";
 import { useSelector } from "react-redux";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { useEffect, useState } from "react";
 import { LoginForm } from "@/app/auth/_types/authTypes";
 import { AuthCard } from "@/app/auth/_components/AuthCard";

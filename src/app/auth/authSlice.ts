@@ -26,6 +26,8 @@ type AuthState = {
 
   // Admin State
   pendingAdminActions: PendingAdminActions;
+  /** Every user, loaded by `useUsers` for screens that need to name or choose people. */
+  users: User[];
 
   // Transient state for the Registration Flow
   registrationEligibility: CheckedId;
@@ -45,6 +47,7 @@ const initialState: AuthState = {
     pendingUsers: [],
     pendingResets: [],
   },
+  users: [],
   registrationEligibility: null,
   checkedIds: {},
 };
@@ -158,6 +161,13 @@ const deleteUser = createStandardThunk<AuthContract, "deleteUser">({
   opName: "deleteUser",
 });
 
+// N. Get All Users (users.read)
+const getAllUsers = createStandardThunk<AuthContract, "getAllUsers">({
+  typePrefix: "auth/getAllUsers",
+  apiPath: "/auth/api",
+  opName: "getAllUsers",
+});
+
 // 3. SLICE
 const authSlice = createSlice({
   name: "auth",
@@ -221,6 +231,8 @@ const authSlice = createSlice({
     builder.addCase(logout.fulfilled, (state) => {
       state.user = null;
       state.isAuthenticated = false;
+      // Everyone's name and email must not stay in memory for the next person on a shared device.
+      state.users = [];
       state.pendingAdminActions.pendingUsers = [];
       state.pendingAdminActions.pendingResets = [];
     });
@@ -278,8 +290,11 @@ const authSlice = createSlice({
     builder.addCase(createUser.pending, (state) => {
       state.createUserStatus = "pending";
     });
-    builder.addCase(createUser.fulfilled, (state) => {
+    builder.addCase(createUser.fulfilled, (state, action) => {
       state.createUserStatus = "success";
+      // A user made from the Users screen appears in a list that is already loaded without a refetch.
+      const created = action.payload;
+      if (!state.users.some((user) => user.userName === created.userName)) state.users.push(created);
     });
     builder.addCase(createUser.rejected, (state) => {
       state.createUserStatus = "error";
@@ -299,23 +314,16 @@ const authSlice = createSlice({
       state.pendingAdminActions.pendingResets = state.pendingAdminActions.pendingResets.filter(
         (request) => request.userName !== userName,
       );
+      state.users = state.users.filter((user) => user.userName !== userName);
     });
     builder.addCase(deleteUser.rejected, (state) => {
       state.deleteUserStatus = "error";
     });
-  },
-  selectors: {
-    user: (state) => state.user,
-    isAuthenticated: (state) => state.isAuthenticated,
-    isInitialized: (state) => state.isInitialized,
-    invalidCredentialsEntered: (state) => state.invalidCredentialsEntered,
-    passwordResetRequestStatus: (state) => state.passwordResetRequestStatus,
-    createUserStatus: (state) => state.createUserStatus,
-    deleteUserStatus: (state) => state.deleteUserStatus,
-    registrationEligibility: (state) => state.registrationEligibility,
-    checkedIds: (state) => state.checkedIds,
-    adminPendingUsers: (state) => state.pendingAdminActions.pendingUsers,
-    adminPendingResets: (state) => state.pendingAdminActions.pendingResets,
+
+    // Get All Users: the list a screen reads through `authSelect.users`.
+    builder.addCase(getAllUsers.fulfilled, (state, action) => {
+      state.users = action.payload;
+    });
   },
 });
 
@@ -334,6 +342,6 @@ export const authActions = {
   confirmPassword,
   createUser,
   deleteUser,
+  getAllUsers,
 };
-export const authSelect = { ...authSlice.selectors };
 export default authSlice.reducer;

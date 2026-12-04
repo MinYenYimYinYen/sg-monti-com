@@ -4,7 +4,7 @@ import { useSelector } from "react-redux";
 import { useAppDispatch } from "@/lib/hooks/redux";
 import { prepayConfigSelect, prepayLetterVarParsers } from "../prepayConfigSelect";
 import { prepayConfigActions } from "../prepayConfigSlice";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { RenewalFlagsDisplay } from "./RenewalFlagsDisplay";
 import { FormGroup } from "@/components/FormGroup";

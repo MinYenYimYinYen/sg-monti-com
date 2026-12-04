@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import { useAppDispatch } from "@/lib/hooks/redux";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { upsellPrioritiesSelect } from "../upsellPrioritiesSelect";
 import { upsellPrioritiesActions } from "../upsellPrioritiesSlice";
 import { useUpsellPriorities } from "../useUpsellPriorities";

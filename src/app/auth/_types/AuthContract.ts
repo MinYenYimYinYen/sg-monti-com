@@ -125,4 +125,13 @@ export interface AuthContract extends ApiContract {
     };
     result: DataResponse<{ userName: string }>;
   };
+
+  // 15. Get All Users (`users.read`)
+  // Every user as a `User` with no password hash. The fields are copied one by one on the server,
+  // so nothing else on the document can leak. It carries each person's email: that is why the
+  // right to it is its own capability and not part of any feature's.
+  getAllUsers: {
+    params: Record<string, never>;
+    result: DataResponse<User[]>;
+  };
 }

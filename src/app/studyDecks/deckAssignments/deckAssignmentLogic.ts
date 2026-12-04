@@ -15,6 +15,20 @@ export function isSameAssignmentContent({
   return stored.goalDate === incoming.goalDate;
 }
 
+/**
+ * The message for a manager who cannot hand out the study access a learner needs, because they do
+ * not hold it themselves. Names what is missing, so the fix (add it to the manager's bundle) is clear.
+ */
+export function describeMissingLearnerAccess({
+  userName,
+  missing,
+}: {
+  userName: string;
+  missing: readonly string[];
+}): string {
+  return `${userName} needs study access to use this deck, and you can only give access you hold yourself. Ask an administrator to add ${missing.join(", ")} to your permissions, or to give them to ${userName}.`;
+}
+
 export type DuplicateJudgment = { ok: true; keysToReplace: string[] } | { ok: false; message: string };
 
 /**

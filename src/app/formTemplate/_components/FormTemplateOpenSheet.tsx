@@ -5,7 +5,7 @@ import { useSelector } from "react-redux";
 import { useAppDispatch } from "@/lib/hooks/redux";
 import { formTemplateSelect } from "../formTemplateSelect";
 import { formTemplateActions } from "../formTemplateSlice";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/style/components/sheet";
 import { Input } from "@/style/components/input";
 import { Badge } from "@/style/components/badge";

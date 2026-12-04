@@ -10,7 +10,7 @@ import {
 } from "@/permission/logic/capabilitySelectorLogic";
 import { resolveEffective } from "@/permission/logic/resolveEffective";
 import { sortUserSummaries } from "@/permission/logic/userSummary";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { CapabilityRequirement } from "@/permission/PermissionTypes";
 import { isGateOpen } from "@/permission/logic/navGate";
 

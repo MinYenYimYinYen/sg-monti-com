@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import { Check, Circle } from "lucide-react";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { Notice } from "@/app/permission/_components/Notice";
 import { Badge } from "@/style/components/badge";
 import { Button } from "@/style/components/button";

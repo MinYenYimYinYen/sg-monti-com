@@ -19,6 +19,13 @@ export interface DeckAssignmentContract extends ApiContract {
    * live assignment of a deck: if there is one, the save is refused unless `replacesAssignmentKey`
    * names it, in which case it is deleted first (with its schedules and review logs) and this one
    * starts fresh. The result lists whatever the replacement removed, for the slices.
+   *
+   * Replacing also needs `deckAssignments.delete`, since it deletes the old progress.
+   *
+   * A new assignment also gives the learner the study access they lack
+   * (`STUDY_LEARNER_CAPABILITIES`), under the Users screen's no-escalation rule: a manager who does
+   * not hold them is refused before anything changes. `grantedCapabilities` lists what was newly
+   * given. Unassigning never takes access back.
    */
   save: {
     params: SaveDeckAssignmentParams;

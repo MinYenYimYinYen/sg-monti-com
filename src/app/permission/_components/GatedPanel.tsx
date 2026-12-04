@@ -1,7 +1,7 @@
 "use client";
 
 import { useSelector } from "react-redux";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { Notice } from "@/app/permission/_components/Notice";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import type { CapabilityRequirement } from "@/permission/PermissionTypes";

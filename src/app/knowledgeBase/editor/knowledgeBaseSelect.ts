@@ -1,5 +1,5 @@
 import { createSelector } from "@reduxjs/toolkit";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { topicSelect } from "@/app/knowledgeBase/topic/topicSelect";
 import { topicDetailSelect } from "@/app/knowledgeBase/topicDetail/topicDetailSelect";
 import { knowledgeBaseSettingsSelect } from "@/app/knowledgeBase/knowledgeBaseSettings/knowledgeBaseSettingsSelect";

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSelector } from "react-redux";
 import { inventorySelect, sumCountsToAppUnits } from "@/app/inventory/inventorySelect";
 import { productSelect } from "@/app/realGreen/product/_lib/selectors/productSelectors";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { can } from "@/permission/can";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { useInventory } from "@/app/inventory/useInventory";

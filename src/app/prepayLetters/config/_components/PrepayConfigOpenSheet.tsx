@@ -5,7 +5,7 @@ import { useSelector } from "react-redux";
 import { useAppDispatch } from "@/lib/hooks/redux";
 import { prepayConfigSelect } from "../prepayConfigSelect";
 import { prepayConfigActions } from "../prepayConfigSlice";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import {
   Sheet,
   SheetContent,

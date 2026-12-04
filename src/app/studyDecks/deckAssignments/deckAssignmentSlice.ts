@@ -1,29 +1,25 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { createStandardThunk } from "@/store/reduxUtil/thunkFactories";
 import { isDeletionResultAction, removedKeysFor } from "@/lib/relationalDelete/deletionResultMatcher";
-import type { DeletionAssessment } from "@/lib/relationalDelete/relationalDeleteTypes";
 import type { DeckAssignmentContract } from "@/app/studyDecks/deckAssignments/api/DeckAssignmentContract";
-import type { DeckAssignmentDoc } from "@/app/studyDecks/deckAssignments/DeckAssignmentTypes";
-
-/**
- * A delete the user has started and not yet confirmed: an unassign, or the old assignment a new one
- * would replace. `assessment` is null while the server is still working out what it would delete
- * (the reviews that go with it). Held here, not in the component, so the dialog never has to read a
- * thunk's result.
- */
-type RemovalReview = {
-  assignmentKey: string;
-  assessment: DeletionAssessment | null;
-};
+import type {
+  AssignmentReplacement,
+  DeckAssignmentDoc,
+  DeckAssignmentRemovalReview,
+  DeckAssignmentSaveNotice,
+} from "@/app/studyDecks/deckAssignments/DeckAssignmentTypes";
 
 type DeckAssignmentState = {
   docs: DeckAssignmentDoc[];
-  removalReview: RemovalReview | null;
+  removalReview: DeckAssignmentRemovalReview | null;
+  /** What the last save changed beyond the assignment itself, or null. Cleared when the manager dismisses it. */
+  saveNotice: DeckAssignmentSaveNotice | null;
 };
 
 const initialState: DeckAssignmentState = {
   docs: [],
   removalReview: null,
+  saveNotice: null,
 };
 
 const API_PATH = "/studyDecks/deckAssignments/api";
@@ -56,11 +52,18 @@ const deckAssignmentSlice = createSlice({
   name: "deckAssignment",
   initialState,
   reducers: {
-    removalStarted(state, action: PayloadAction<string>) {
-      state.removalReview = { assignmentKey: action.payload, assessment: null };
+    /** Starts an unassign (`replacement` null) or the first half of a "start fresh". */
+    removalStarted(
+      state,
+      action: PayloadAction<{ assignmentKey: string; replacement: AssignmentReplacement | null }>,
+    ) {
+      state.removalReview = { ...action.payload, assessment: null };
     },
     removalCancelled(state) {
       state.removalReview = null;
+    },
+    saveNoticeDismissed(state) {
+      state.saveNotice = null;
     },
   },
   extraReducers: (builder) => {
@@ -75,6 +78,11 @@ const deckAssignmentSlice = createSlice({
       } else {
         state.docs.push(saved);
       }
+      // Say so when access was handed out, since the manager did not ask for it by name.
+      state.saveNotice =
+        action.payload.grantedCapabilities.length > 0
+          ? { userName: saved.userName, grantedCapabilities: action.payload.grantedCapabilities }
+          : null;
     });
     builder.addCase(assessRemoveDeckAssignment.fulfilled, (state, action) => {
       // Ignored if the user has already cancelled, or started on another assignment.
@@ -87,6 +95,11 @@ const deckAssignmentSlice = createSlice({
     });
     builder.addCase(removeDeckAssignment.rejected, (state) => {
       // Refused, or failed part way. The thunk has toasted why.
+      state.removalReview = null;
+    });
+    builder.addCase(saveDeckAssignment.rejected, (state) => {
+      // A replacement that could not be saved (for example the manager cannot grant study access).
+      // The thunk has toasted why, and the warning for it is over.
       state.removalReview = null;
     });
     // Any delete that removes assignments lands here: an unassign, a replacement made by a save,

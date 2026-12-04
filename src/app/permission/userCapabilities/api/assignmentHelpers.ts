@@ -9,9 +9,18 @@ import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { AppError } from "@/lib/errors/AppError";
 import { canManageCapabilitiesOf } from "@/permission/logic/assignmentGuards";
 import type { BundleGrants } from "@/permission/logic/permissionLogicTypes";
+import type { Capability } from "@/permission/PermissionTypes";
 
 export function refusal(message: string): AppError {
   return new AppError({ message, type: "VALIDATION_ERROR", statusCode: 400 });
+}
+
+export function notPermitted(missing: Capability[]): AppError {
+  return new AppError({
+    message: `You can only assign capabilities you hold yourself. Missing: ${missing.join(", ")}`,
+    type: "AUTH_ERROR",
+    statusCode: 403,
+  });
 }
 
 export type AssignmentContext = {

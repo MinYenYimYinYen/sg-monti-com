@@ -2,7 +2,7 @@ import type { AppState } from "@/store";
 import { createSelector } from "@reduxjs/toolkit";
 import { Grouper } from "@/lib/primatives/typeUtils/Grouper";
 import { deepEqual } from "@/lib/primatives/typeUtils/deepEqual";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import type { FormTemplateDoc } from "./FormTemplateTypes";
 
 const selectTemplates = (state: AppState) => state.formTemplate.templates;

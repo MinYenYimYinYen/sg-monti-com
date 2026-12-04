@@ -7,7 +7,7 @@ import { formTemplateSelect } from "../formTemplateSelect";
 import { formTemplateActions } from "../formTemplateSlice";
 import { makeNewTemplate } from "../formTemplateFactory";
 import { useFormTemplate } from "../useFormTemplate";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { can } from "@/permission/can";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { FormTemplateOpenSheet } from "./FormTemplateOpenSheet";

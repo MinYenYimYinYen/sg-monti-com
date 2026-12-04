@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useSelector } from "react-redux";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { AUTH_CONST } from "@/app/auth/_lib/authConst";
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {

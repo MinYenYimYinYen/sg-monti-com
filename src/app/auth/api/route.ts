@@ -509,6 +509,27 @@ const handlers: HandlerMap<AuthContract> = {
       };
     },
   },
+  getAllUsers: {
+    capability: can.users.read,
+    handler: async () => {
+      await connectToMongoDB();
+      // An explicit field list on the way in and an explicit copy on the way out: the password
+      // hash must never reach the browser, whatever else is added to the document later.
+      const docs = await UserModel.find()
+        .select("userName firstName lastName email saId isSuperUser isKiosk")
+        .lean();
+      const payload: User[] = docs.map((doc) => ({
+        userName: doc.userName,
+        firstName: doc.firstName,
+        lastName: doc.lastName,
+        email: doc.email,
+        saId: doc.saId,
+        isSuperUser: !!doc.isSuperUser,
+        isKiosk: !!doc.isKiosk,
+      }));
+      return { success: true, payload };
+    },
+  },
   recheckAccess: {
     // Any signed-in user, pending ones included: it is how a pending user picks up an approval
     // without waiting for the token to expire. The handler verifies the cookie itself.

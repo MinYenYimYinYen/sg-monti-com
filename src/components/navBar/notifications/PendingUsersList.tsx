@@ -2,7 +2,7 @@
 
 import { useSelector } from "react-redux";
 import Link from "next/link";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { can } from "@/permission/can";
 import { Button } from "@/style/components/button";

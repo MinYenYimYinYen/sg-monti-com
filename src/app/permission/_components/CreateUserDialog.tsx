@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSelector } from "react-redux";
 import { UserPlus } from "lucide-react";
 import { useAuth } from "@/app/auth/_hooks/useAuth";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import {
   checkPasswordEntry,
   PASSWORD_RULE_MESSAGE,

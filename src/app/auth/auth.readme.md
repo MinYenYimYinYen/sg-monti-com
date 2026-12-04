@@ -101,7 +101,12 @@ export async function GET() {
 ### Accessing User Data (Client)
 ```tsx
 import { useSelector } from "react-redux";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 
 const user = useSelector(authSelect.user);
 ```
+
+Selectors live in `src/app/auth/authSelect.ts`, like every other feature, not in the slice.
+
+### Listing every user (Client)
+`getAllUsers` returns each user as a `User` with no password hash (it needs `users.read`, because the list carries emails). A screen that must name or choose people calls `useUsers()` (`_hooks/useUsers.ts`, inside its `users.read` gate) and reads `useSelector(authSelect.users)`. The list follows `createUser` and `deleteUser`, and is cleared on logout.

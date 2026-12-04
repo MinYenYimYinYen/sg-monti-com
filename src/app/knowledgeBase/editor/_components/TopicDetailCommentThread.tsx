@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSelector } from "react-redux";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { Button } from "@/style/components/button";
 import { cn } from "@/style/utils";
 import { MAX_COMMENT_CHARS } from "@/app/knowledgeBase/knowledgeBaseConst";

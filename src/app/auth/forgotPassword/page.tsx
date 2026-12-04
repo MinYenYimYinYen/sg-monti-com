@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/app/auth/_hooks/useAuth";
 import { Input } from "@/style/components/input";
 import { useSelector } from "react-redux";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { AuthCard } from "@/app/auth/_components/AuthCard";
 import { FormGroup } from "@/components/FormGroup";
 import { InfoBox } from "@/style/componentsLegacy/InfoBox";

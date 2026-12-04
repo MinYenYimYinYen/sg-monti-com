@@ -1,7 +1,7 @@
 "use client";
 
 import { useSelector } from "react-redux";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { useAuth } from "@/app/auth/_hooks/useAuth";
 import {
   DropdownMenu,

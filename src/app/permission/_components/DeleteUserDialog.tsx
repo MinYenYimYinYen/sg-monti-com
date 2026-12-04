@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useSelector } from "react-redux";
 import { Trash2 } from "lucide-react";
 import { useAuth } from "@/app/auth/_hooks/useAuth";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { FormGroup } from "@/components/FormGroup";
 import { Button } from "@/style/components/button";

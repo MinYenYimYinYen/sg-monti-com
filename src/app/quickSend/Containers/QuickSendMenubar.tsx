@@ -15,7 +15,7 @@ import {
   MenubarTrigger,
 } from "@/style/components/menubar";
 import { TooltipProvider } from "@/style/components/tooltip";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { can } from "@/permission/can";
 import { quickSendActions } from "../quickSendSlice";

@@ -6,7 +6,7 @@ import { useAuth } from "@/app/auth/_hooks/useAuth";
 import { RegisterForm } from "@/app/auth/_types/authTypes";
 import Link from "next/link";
 import { useSelector } from "react-redux";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { Input } from "@/style/components/input";
 import { toast } from "react-toastify";
 import { AuthCard } from "@/app/auth/_components/AuthCard";

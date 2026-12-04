@@ -10,7 +10,7 @@ import { makeNewTemplate } from "./formTemplateFactory";
 import { FormTemplateEditor } from "./_components/FormTemplateEditor";
 import { FormTemplateFileControls } from "./_components/FormTemplateFileControls";
 import { PageLayout } from "@/components/PageLayout/PageLayout";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { FORM_DATA_TYPE_REGISTRY } from "@/app/formDataTypes/formDataTypeRegistry";
 import { can } from "@/permission/can";
 import { GatedPanel } from "@/app/permission/_components/GatedPanel";

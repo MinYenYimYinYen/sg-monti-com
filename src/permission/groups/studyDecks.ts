@@ -19,9 +19,15 @@ export const studyDecksGroup = defineGroup({
     // review history on it, and its picture too when no other card shows it.
     studyCards: { name: "Study cards", verbs: ["read", "write", "delete"] },
     // `read` lists every user's assignments, which is the manager's view. `write` assigns a deck to
-    // a user, sets its goal date and replaces an existing assignment. `delete` unassigns and also
-    // deletes the user's progress on that attempt, so treat it as an administrator's permission.
+    // a user, sets its goal date and replaces an existing assignment. A new assignment also gives
+    // the learner the study access they lack (studySession.read and .write, storedImage.read), and
+    // only a manager who holds those can: keep them in the manager's bundle. `delete` unassigns and
+    // also deletes the user's progress on that attempt, so treat it as an administrator's permission.
     deckAssignments: { name: "Deck assignments", verbs: ["read", "write", "delete"] },
+    // `read` shows every learner's progress on a deck: who has answered, when, how much, and how
+    // often they knew it. That is a named person's study record, so give it to managers
+    // deliberately. It reports on assignments, so it is not a way to read a card or a deck.
+    studyProgress: { name: "Study progress report", verbs: ["read"] },
     // What the studying user's own screen calls. It grants the use of those handlers and nothing
     // about anyone else: each handler takes the caller from the session and never from the
     // request, so a student can only ever reach their own assignments. Not every handler needs its

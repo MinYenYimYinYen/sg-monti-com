@@ -2,7 +2,8 @@
 
 import { ReactNode, useEffect } from "react";
 import { useSelector } from "react-redux";
-import { authActions, authSelect } from "@/app/auth/authSlice";
+import { authActions } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { useAppDispatch } from "@/lib/hooks/redux";
 import { userCapabilitiesActions } from "@/app/permission/userCapabilities/userCapabilitiesSlice";
 import { PERMISSION_STALE_MS } from "@/app/permission/_lib/permissionConst";

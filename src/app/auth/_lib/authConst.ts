@@ -4,6 +4,9 @@ import { AppError } from "@/lib/errors/AppError";
 const ACCESS_TOKEN_MINUTES = 15;
 const REFRESH_TOKEN_DAYS = 7;
 
+/** How long a loaded list of every user counts as fresh. People are added or removed rarely. */
+export const USERS_LIST_STALE_MS = 15 * 60 * 1000;
+
 export const AUTH_CONST = {
   COOKIE: {
     ACCESS_TOKEN: "sg_access_token",

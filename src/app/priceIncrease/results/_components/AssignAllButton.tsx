@@ -17,7 +17,8 @@ import { CustomerIncreaseResult } from "@/app/priceIncrease/results/customerIncr
 import { customerIncreaseResultsSelect } from "@/app/priceIncrease/results/customerIncreaseResultsSelect";
 import { useCustFlag } from "@/app/realGreen/custFlag/_lib/useCustFlag";
 import { useAuth } from "@/app/auth/_hooks/useAuth";
-import { authActions, authSelect } from "@/app/auth/authSlice";
+import { authActions } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { globalSettingsSelect } from "@/app/globalSettings/_lib/globalSettingsSelect";
 import { CustFlagAdd } from "@/app/realGreen/custFlag/_lib/CustFlagTypes";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";

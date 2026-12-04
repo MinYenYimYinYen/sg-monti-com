@@ -3,6 +3,7 @@ import type { AppState } from "@/store";
 
 const selectDocs = (state: AppState) => state.deckAssignment.docs;
 const selectRemovalReview = (state: AppState) => state.deckAssignment.removalReview;
+const selectSaveNotice = (state: AppState) => state.deckAssignment.saveNotice;
 
 const selectDocByKey = createSelector(
   [selectDocs],
@@ -29,4 +30,5 @@ export const deckAssignmentSelect = {
   docByKey: selectDocByKey,
   docsByUserName: selectDocsByUserName,
   removalReview: selectRemovalReview,
+  saveNotice: selectSaveNotice,
 };

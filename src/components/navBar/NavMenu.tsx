@@ -16,7 +16,7 @@ import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCa
 import { isGateOpen } from "@/permission/logic/navGate";
 import { Menu } from "lucide-react";
 import { useSelector } from "react-redux";
-import { authSelect } from "@/app/auth/authSlice";
+import { authSelect } from "@/app/auth/authSelect";
 import { useIsClient } from "@/lib/hooks/useIsClient";
 
 // A nav entry carries the same gate as an RPC op: the capability it needs.

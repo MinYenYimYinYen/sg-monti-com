@@ -5,9 +5,11 @@ import { UserCapabilitiesModel } from "@/app/permission/userCapabilities/UserCap
 import UserModel from "@/app/auth/_models/UserModel";
 import {
   loadAssignmentContext,
+  notPermitted,
   refusal,
   saveHoldings,
 } from "@/app/permission/userCapabilities/api/assignmentHelpers";
+import { grantDirectCapabilities } from "@/app/permission/userCapabilities/api/grantDirectCapabilities";
 import { can } from "@/permission/can";
 import { loadActor } from "@/app/permission/_lib/capabilityLoaders";
 import { assertText, assertTextList } from "@/app/permission/_lib/assertText";
@@ -18,15 +20,7 @@ import { Capability } from "@/permission/PermissionTypes";
 import { capabilityRegistry } from "@/permission/capabilityRegistry";
 import { canAssign, canRemove } from "@/permission/logic/assignmentGuards";
 import { toUserSummary } from "@/permission/logic/userSummary";
-import { addDirectMany, assignBundle, removeBundle, removeDirectMany } from "@/permission/logic/userCapabilityLogic";
-
-function notPermitted(missing: Capability[]): AppError {
-  return new AppError({
-    message: `You can only assign capabilities you hold yourself. Missing: ${missing.join(", ")}`,
-    type: "AUTH_ERROR",
-    statusCode: 403,
-  });
-}
+import { assignBundle, removeBundle, removeDirectMany } from "@/permission/logic/userCapabilityLogic";
 
 function notPermittedToRemove(missing: Capability[]): AppError {
   return new AppError({
@@ -121,21 +115,9 @@ const handlers: HandlerMap<UserCapabilitiesContract> = {
     capability: can.userCapabilities.write,
     handler: async (params) => {
       const capabilities = assertTextList({ value: params.capabilities, label: "Capabilities" });
-      const { actor, userName, holdings, bundles } = await loadAssignmentContext({ userName: params.userName });
-
-      const result = addDirectMany({ user: holdings, capabilities, bundles, registry: capabilityRegistry });
-      if (!result.ok) throw refusal(`That capability does not exist: ${result.capability}.`);
-
-      // Only what is newly granted counts: a capability the user already holds gives them nothing new.
-      const allowed = canAssign({
-        actorIsSuperUser: actor.isSuperUser,
-        actorCapabilities: actor.capabilities,
-        granting: result.added,
-      });
-      if (!allowed.allowed) throw notPermitted(allowed.missing);
-
-      const doc = await saveHoldings({ userName, bundleKeys: holdings.bundleKeys, capabilities: result.capabilities });
-      return { success: true, payload: doc };
+      const granted = await grantDirectCapabilities({ userName: params.userName, capabilities });
+      if (!granted.ok) throw notPermitted(granted.missing);
+      return { success: true, payload: granted.doc };
     },
   },
 
