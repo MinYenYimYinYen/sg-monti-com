@@ -1,7 +1,12 @@
 import { ApiContract } from "@/lib/api/types/ApiContract";
 import { DataResponse } from "@/lib/api/types/responses";
 import type { NewReviewParams } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogTypes";
-import type { MyDeckAssignment, MyReview } from "@/app/studyDecks/studySession/StudySessionTypes";
+import type {
+  MyCard,
+  MyDeckAssignment,
+  MyDeckProgress,
+  MyReview,
+} from "@/app/studyDecks/studySession/StudySessionTypes";
 
 export interface StudySessionContract extends ApiContract {
   /**
@@ -12,6 +17,25 @@ export interface StudySessionContract extends ApiContract {
   getMyAssignments: {
     params: Record<string, never>;
     result: DataResponse<MyDeckAssignment[]>;
+  };
+  /**
+   * The cards of the deck on one assignment, already in the order a learner meets them (section
+   * order, then card order), with no section data: a learner never sees sections, and does not hold
+   * `studyCards.read`, which lists everyone's cards. Refused unless the assignment is the caller's.
+   */
+  getMyDeckCards: {
+    params: { assignmentKey: string };
+    result: DataResponse<MyCard[]>;
+  };
+  /**
+   * What the deck list needs for every one of the caller's assignments at once: the keys of the
+   * deck's cards (no content) and the caller's answers, oldest first. The browser derives the
+   * standing and today's counts from them, because the day logic must run in the browser's local
+   * time (see studyConfigConst.ts). It is the light alternative to loading every deck's cards.
+   */
+  getMyDeckProgress: {
+    params: Record<string, never>;
+    result: DataResponse<MyDeckProgress[]>;
   };
   /**
    * The caller's answers on one assignment, oldest first: the whole input the schedule is derived

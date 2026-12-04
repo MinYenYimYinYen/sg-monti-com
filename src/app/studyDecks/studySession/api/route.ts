@@ -6,11 +6,17 @@ import { can } from "@/permission/can";
 import { getCurrentUserName } from "@/app/auth/_lib/currentUserServer";
 import { StudyDeckModel } from "@/app/studyDecks/StudyDeckModel";
 import { StudyCardModel } from "@/app/studyDecks/studySections/studyCards/StudyCardModel";
+import { StudySectionModel } from "@/app/studyDecks/studySections/StudySectionModel";
+import { orderCardsForStudy } from "@/app/studyDecks/studySections/studySectionLogic";
 import { DeckAssignmentModel } from "@/app/studyDecks/deckAssignments/DeckAssignmentModel";
 import { ReviewLogModel } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogModel";
 import { judgeStoredReview } from "@/app/studyDecks/studySections/studyCards/reviewLogs/reviewLogLogic";
 import { parseNewReviewParams } from "@/app/studyDecks/studySections/studyCards/reviewLogs/reviewLogSchema";
-import { buildMyAssignments } from "@/app/studyDecks/studySession/studySessionLogic";
+import {
+  buildMyAssignments,
+  buildMyDeckProgress,
+  toMyCard,
+} from "@/app/studyDecks/studySession/studySessionLogic";
 import { parseAssignmentKeyParams } from "@/app/studyDecks/studySession/studySessionSchema";
 import type { StudySessionContract } from "@/app/studyDecks/studySession/api/StudySessionContract";
 import type { MyReview } from "@/app/studyDecks/studySession/StudySessionTypes";
@@ -52,6 +58,48 @@ const handlers: HandlerMap<StudySessionContract> = {
           decks,
         }),
       };
+    },
+  },
+
+  getMyDeckCards: {
+    capability: can.studySession.read,
+    handler: async (rawParams) => {
+      const parsed = parseAssignmentKeyParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      const { assignmentKey } = parsed.params;
+
+      await connectToMongoDB();
+      const userName = await getCurrentUserName();
+      const assignment = await DeckAssignmentModel.findOne({ assignmentKey, userName }, { deckKey: 1 }).lean();
+      if (!assignment) throw validationError("That deck is not assigned to you.");
+
+      // The sections are read only to put the cards in order: none of their data goes to the learner.
+      const [sections, cards] = await Promise.all([
+        StudySectionModel.find({ deckKey: assignment.deckKey }, { sectionKey: 1, sortOrder: 1 }).lean(),
+        StudyCardModel.find({ deckKey: assignment.deckKey }).lean(),
+      ]);
+      return { success: true, payload: orderCardsForStudy({ sections, cards }).map(toMyCard) };
+    },
+  },
+
+  getMyDeckProgress: {
+    capability: can.studySession.read,
+    handler: async () => {
+      await connectToMongoDB();
+      const userName = await getCurrentUserName();
+
+      const assignments = await DeckAssignmentModel.find({ userName }, { assignmentKey: 1, deckKey: 1 }).lean();
+      const deckKeys = [...new Set(assignments.map((assignment) => assignment.deckKey))];
+      const assignmentKeys = assignments.map((assignment) => assignment.assignmentKey);
+
+      // Card keys only, never their content: the list counts cards, and the study screen loads the content.
+      const [cards, reviews] = await Promise.all([
+        StudyCardModel.find({ deckKey: { $in: deckKeys } }, { cardKey: 1, deckKey: 1 }).lean(),
+        ReviewLogModel.find({ userName, assignmentKey: { $in: assignmentKeys } })
+          .sort({ reviewedAt: 1 })
+          .lean(),
+      ]);
+      return { success: true, payload: buildMyDeckProgress({ assignments, cards, reviews }) };
     },
   },
 
