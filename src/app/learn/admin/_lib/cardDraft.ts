@@ -14,6 +14,7 @@ import {
   type AnswerDraft,
   type CardAnswerFormat,
 } from "@/app/learn/admin/_lib/cardAnswerDraft";
+import type { StudyCardFace } from "@/app/learn/_lib/studyCardFace";
 
 /**
  * What the card editor holds while the manager types: the card's section, prompt, answer, note and
@@ -96,6 +97,24 @@ export function isDraftSavable(draft: CardDraft): boolean {
     hasAnswerContent(draft) &&
     findAnswerProblem(draft) === null
   );
+}
+
+/**
+ * True when the draft is worth previewing: a prompt and an answer. It does not need a section or to
+ * be within the limits, because a preview saves nothing.
+ */
+export function isDraftPreviewable(draft: CardDraft): boolean {
+  return draft.prompt.trim() !== "" && hasAnswerContent(draft);
+}
+
+/** The draft as the learner would see it if it were saved now. */
+export function faceFromDraft(draft: CardDraft): StudyCardFace {
+  return {
+    prompt: draft.prompt.trim(),
+    answer: draftAnswer(draft),
+    note: draft.note.trim(),
+    image: draftImage(draft),
+  };
 }
 
 /**

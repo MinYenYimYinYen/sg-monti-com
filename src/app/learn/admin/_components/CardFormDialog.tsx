@@ -20,7 +20,15 @@ import { usePastedImage } from "@/app/storedImage/pastedImage/usePastedImage";
 import { CardFormFields } from "@/app/learn/admin/_components/CardFormFields";
 import { useCardAuthoring } from "@/app/learn/admin/useCardAuthoring";
 import type { CardAnswerFormat } from "@/app/learn/admin/_lib/cardAnswerDraft";
-import { buildSaveParams, draftFromCard, isDraftDirty, isDraftSavable } from "@/app/learn/admin/_lib/cardDraft";
+import { CardPreviewDialog } from "@/app/learn/admin/_components/CardPreviewDialog";
+import {
+  buildSaveParams,
+  draftFromCard,
+  faceFromDraft,
+  isDraftDirty,
+  isDraftPreviewable,
+  isDraftSavable,
+} from "@/app/learn/admin/_lib/cardDraft";
 
 /** What "Save and add another" keeps for the next card, because a deck author enters many similar cards in a row. */
 export type CardCarryOver = { sectionKey: string; format: CardAnswerFormat };
@@ -59,6 +67,7 @@ export function CardFormDialog({
   const [newCardKey] = useState(() => crypto.randomUUID());
   const [isSaving, setIsSaving] = useState(false);
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
+  const [isPreviewing, setIsPreviewing] = useState(false);
 
   const isDirty = isDraftDirty({ draft, card });
   const canSubmit = isDraftSavable(draft) && !isSaving;
@@ -129,6 +138,15 @@ export function CardFormDialog({
             <CardFormFields deckKey={deckKey} card={card} draft={draft} onChangeAction={setDraft} />
 
             <DialogFooter>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!isDraftPreviewable(draft)}
+                onClick={() => setIsPreviewing(true)}
+              >
+                Preview
+              </Button>
               <Button type="button" size="sm" variant="outline" disabled={isSaving} onClick={requestClose}>
                 Cancel
               </Button>
@@ -151,6 +169,8 @@ export function CardFormDialog({
           </form>
         </DialogContent>
       </Dialog>
+
+      {isPreviewing && <CardPreviewDialog face={faceFromDraft(draft)} onCloseAction={() => setIsPreviewing(false)} />}
 
       <UnsavedChangesDialog
         open={isConfirmingDiscard}
