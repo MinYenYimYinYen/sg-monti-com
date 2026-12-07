@@ -2,6 +2,7 @@ import { MAX_TOOL_ITERATIONS } from "@/app/anthropic/anthropicConst";
 import {
   buildToolResultMessage,
   findToolUses,
+  splitToolOutput,
   trimToLastCompleteReply,
   truncateToolResult,
 } from "@/app/anthropic/anthropicLogic";
@@ -9,6 +10,7 @@ import type {
   AnthropicStopReason,
   AnthropicTool,
   ChatMessage,
+  ContentBlock,
   SendMessageParams,
   SendMessageResult,
   TokenUsage,
@@ -38,24 +40,33 @@ type RunToolLoopParams = {
   maxIterations?: number;
 };
 
+type ToolRun = { result: ToolResultBlock; attachments: ContentBlock[] };
+
 async function runOneTool({
   toolUse,
   toolsByName,
 }: {
   toolUse: ToolUseBlock;
   toolsByName: Map<string, AnthropicTool>;
-}): Promise<ToolResultBlock> {
+}): Promise<ToolRun> {
   const tool = toolsByName.get(toolUse.name);
   if (!tool) {
-    return { type: "tool_result", tool_use_id: toolUse.id, content: `Unknown tool '${toolUse.name}'.`, is_error: true };
+    return {
+      result: { type: "tool_result", tool_use_id: toolUse.id, content: `Unknown tool '${toolUse.name}'.`, is_error: true },
+      attachments: [],
+    };
   }
   try {
-    const output = await tool.run(toolUse.input);
-    return { type: "tool_result", tool_use_id: toolUse.id, content: truncateToolResult(output) };
+    const { text, attachments } = splitToolOutput(await tool.run(toolUse.input));
+    return { result: { type: "tool_result", tool_use_id: toolUse.id, content: truncateToolResult(text) }, attachments };
   } catch (e) {
     // The model sees the failure and can correct its input or explain, so one bad call never ends the loop.
+    // A failed tool attaches nothing, so a half-done call never leaves pages in the conversation.
     const message = e instanceof Error ? e.message : "The tool failed.";
-    return { type: "tool_result", tool_use_id: toolUse.id, content: truncateToolResult(message), is_error: true };
+    return {
+      result: { type: "tool_result", tool_use_id: toolUse.id, content: truncateToolResult(message), is_error: true },
+      attachments: [],
+    };
   }
 }
 
@@ -107,8 +118,13 @@ export async function runToolLoop({
       break;
     }
 
-    const toolResults = await Promise.all(toolUses.map((toolUse) => runOneTool({ toolUse, toolsByName })));
-    replies.push(buildToolResultMessage(toolResults));
+    const toolRuns = await Promise.all(toolUses.map((toolUse) => runOneTool({ toolUse, toolsByName })));
+    replies.push(
+      buildToolResultMessage({
+        results: toolRuns.map((toolRun) => toolRun.result),
+        attachments: toolRuns.flatMap((toolRun) => toolRun.attachments),
+      }),
+    );
   }
 
   return {

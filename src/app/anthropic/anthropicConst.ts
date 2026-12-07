@@ -50,7 +50,26 @@ export const MAX_REQUEST_CHARS = 200_000;
  * The page count (100 a request) is not checked here: Anthropic rejects a PDF over it.
  */
 export const MAX_DOCUMENT_BYTES = 10_000_000;
-export const MAX_DOCUMENTS_PER_REQUEST = 1;
+
+/**
+ * A chapter is sent as one document per stored page (20 to 40), so a request may carry many. Ours to
+ * raise: Anthropic's own limit is 600 pages when the context window is 1M tokens, and 100 under it.
+ */
+export const MAX_DOCUMENTS_PER_REQUEST = 100;
+
+/**
+ * Raw bytes of every document in one request together. Anthropic caps the whole request at 128 MB,
+ * and base64 adds a third, so this stays well under it while leaving the function room in memory.
+ * Ours to raise. Outgoing requests to Anthropic are not held to Vercel's 4.5 MB incoming-body limit.
+ */
+export const MAX_TOTAL_DOCUMENT_BYTES = 60_000_000;
+
+/**
+ * Explicit cache breakpoints placed on page documents. A request may have 4 in all, and the
+ * top-level one that `cacheTtl` adds uses a slot, so 3 are left. Only the previous request's
+ * positions matter for the lookback, which is why the most recent references are the ones marked.
+ */
+export const MAX_DOCUMENT_CACHE_BREAKPOINTS = 3;
 
 /** How many model calls one prompt may take when tools are involved. */
 export const MAX_TOOL_ITERATIONS = 6;

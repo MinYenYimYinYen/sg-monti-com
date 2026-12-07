@@ -6,7 +6,7 @@ import { sendViaApi } from "@/app/anthropic/anthropicClient";
 import { DEMO_TOOLS } from "@/app/anthropic/anthropicDemoTools";
 import { buildTurnNotice, buildTurnStats, flattenConversation } from "@/app/anthropic/anthropicLogic";
 import { runToolLoop } from "@/app/anthropic/anthropicToolLoop";
-import type { ChatMessage, ChatTurn } from "@/app/anthropic/AnthropicTypes";
+import type { CacheTtl, ChatMessage, ChatTurn } from "@/app/anthropic/AnthropicTypes";
 import { handleError } from "@/lib/errors/errorHandler";
 
 type SendPromptParams = {
@@ -14,6 +14,8 @@ type SendPromptParams = {
   model: AnthropicModelId;
   system: string;
   demoToolsEnabled: boolean;
+  /** Undefined means caching is off. */
+  cacheTtl: CacheTtl | undefined;
 };
 
 /**
@@ -24,7 +26,7 @@ export function useAnthropicChat() {
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [pendingText, setPendingText] = useState<string | null>(null);
 
-  async function sendPrompt({ text, model, system, demoToolsEnabled }: SendPromptParams) {
+  async function sendPrompt({ text, model, system, demoToolsEnabled, cacheTtl }: SendPromptParams) {
     const trimmedText = text.trim();
     if (trimmedText === "" || pendingText !== null) return;
 
@@ -38,6 +40,7 @@ export function useAnthropicChat() {
           model,
           system: system.trim() === "" ? undefined : system.trim(),
           messages: [...flattenConversation(turns), prompt],
+          cacheTtl,
         },
         tools: demoToolsEnabled ? DEMO_TOOLS : [],
       });

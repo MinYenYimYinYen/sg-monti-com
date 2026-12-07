@@ -1,9 +1,10 @@
 import { z } from "zod";
-import type { AnthropicTool, ToolInputSchema } from "@/app/anthropic/AnthropicTypes";
+import type { AnthropicTool, ToolInputSchema, ToolOutput } from "@/app/anthropic/AnthropicTypes";
 
 /**
  * Defines a tool once: the zod schema is both the JSON schema Claude sees and the check on what it
- * sends back. `run` only ever receives validated input, and returns the text Claude will read.
+ * sends back. `run` only ever receives validated input, and returns the text Claude will read, or the
+ * text plus blocks to attach to the conversation (a page reference, for one).
  */
 export function defineTool<Schema extends z.ZodType>({
   name,
@@ -14,7 +15,7 @@ export function defineTool<Schema extends z.ZodType>({
   name: string;
   description: string;
   input: Schema;
-  run: (validInput: z.infer<Schema>) => Promise<string> | string;
+  run: (validInput: z.infer<Schema>) => Promise<ToolOutput> | ToolOutput;
 }): AnthropicTool {
   // The `$schema` dialect marker is dropped: the API wants a plain schema object.
   const { $schema, ...jsonSchema } = z.toJSONSchema(input);

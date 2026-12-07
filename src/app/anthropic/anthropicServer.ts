@@ -18,9 +18,12 @@ import {
 } from "@/app/anthropic/anthropicConst";
 import type {
   AnthropicStopReason,
+  CacheTtl,
+  ChatMessage,
   ContentBlock,
   SendMessageParams,
   SendMessageResult,
+  TokenUsage,
 } from "@/app/anthropic/AnthropicTypes";
 import { AppError } from "@/lib/errors/AppError";
 
@@ -104,6 +107,60 @@ function mapResponseBlocks(blocks: Anthropic.ContentBlock[]): ContentBlock[] {
   return mapped;
 }
 
+/**
+ * Our messages as the SDK wants them. Two blocks are ours alone: a document's `cacheBreakpoint` becomes
+ * a real `cache_control` (only when the request has caching on, and with its lifetime, because a
+ * request that mixes lifetimes on its last blocks is rejected), and a page reference must already have
+ * been expanded into documents, since this file cannot read pages and a reference has no meaning to
+ * the API.
+ */
+function toSdkMessages({
+  messages,
+  cacheTtl,
+}: {
+  messages: ChatMessage[];
+  cacheTtl: CacheTtl | undefined;
+}): Anthropic.MessageParam[] {
+  return messages.map((message) => ({
+    role: message.role,
+    content: message.content.map((block): Anthropic.ContentBlockParam => {
+      if (block.type === "pageReference") {
+        throw new AppError({
+          message: "A page reference reached the Claude call without being expanded into pages.",
+          type: "SERVER_ERROR",
+          statusCode: 500,
+        });
+      }
+      if (block.type === "document") {
+        const { cacheBreakpoint, ...document } = block;
+        return cacheBreakpoint && cacheTtl
+          ? { ...document, cache_control: { type: "ephemeral", ttl: cacheTtl } }
+          : document;
+      }
+      return block;
+    }),
+  }));
+}
+
+/**
+ * The cache fields are filled in only when the request asked for caching, so a caller that did not
+ * opt in gets the same usage as before. The write breakdown by lifetime is read from `cache_creation`;
+ * if the API omits it, the whole write is taken to be at the lifetime that was asked for.
+ */
+function mapUsage({ usage, cacheTtl }: { usage: Anthropic.Usage; cacheTtl: CacheTtl | undefined }): TokenUsage {
+  const base: TokenUsage = { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens };
+  if (cacheTtl === undefined) return base;
+
+  const written = usage.cache_creation_input_tokens ?? 0;
+  const breakdown = usage.cache_creation;
+  return {
+    ...base,
+    cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+    cacheWrite5mTokens: breakdown ? breakdown.ephemeral_5m_input_tokens : cacheTtl === "5m" ? written : 0,
+    cacheWrite1hTokens: breakdown ? breakdown.ephemeral_1h_input_tokens : cacheTtl === "1h" ? written : 0,
+  };
+}
+
 /** Sends one request. Expects params already checked by `parseSendMessageParams`. */
 export async function sendToAnthropic(params: SendMessageParams): Promise<SendMessageResult> {
   const client = getClient();
@@ -114,7 +171,9 @@ export async function sendToAnthropic(params: SendMessageParams): Promise<SendMe
       {
         model,
         max_tokens: params.maxTokens ?? DEFAULT_MAX_TOKENS,
-        messages: params.messages,
+        messages: toSdkMessages({ messages: params.messages, cacheTtl: params.cacheTtl }),
+        // Top level, so the API keeps the cache point on the last block as the conversation grows.
+        ...(params.cacheTtl ? { cache_control: { type: "ephemeral" as const, ttl: params.cacheTtl } } : {}),
         ...(params.system ? { system: params.system } : {}),
         ...(params.tools && params.tools.length > 0
           ? {
@@ -135,7 +194,7 @@ export async function sendToAnthropic(params: SendMessageParams): Promise<SendMe
     return {
       content: mapResponseBlocks(response.content),
       stopReason: response.stop_reason as AnthropicStopReason | null,
-      usage: { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens },
+      usage: mapUsage({ usage: response.usage, cacheTtl: params.cacheTtl }),
       model: response.model,
     };
   } catch (e) {

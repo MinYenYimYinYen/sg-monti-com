@@ -4,8 +4,9 @@ import {
   MAX_DOCUMENTS_PER_REQUEST,
   MAX_REQUEST_CHARS,
   MAX_SERVER_TOKENS_CAP,
+  MAX_TOTAL_DOCUMENT_BYTES,
 } from "@/app/anthropic/anthropicConst";
-import { sendMessageParamsSchema } from "@/app/anthropic/anthropicSchema";
+import { sendMessageParamsSchema, sendMessageWithReferencesParamsSchema } from "@/app/anthropic/anthropicSchema";
 import type { ChatMessage, DocumentBlock, SendMessageParams } from "@/app/anthropic/AnthropicTypes";
 
 const CHARS_PER_TOKEN_ESTIMATE = 4;
@@ -66,12 +67,23 @@ export function checkSendMessageParams(params: SendMessageParams): ParsedSendMes
 
   const documents = findDocuments(params.messages);
   if (documents.length > MAX_DOCUMENTS_PER_REQUEST) {
-    return { ok: false, message: `A request can carry ${MAX_DOCUMENTS_PER_REQUEST} PDF at most.` };
+    return { ok: false, message: `A request can carry ${MAX_DOCUMENTS_PER_REQUEST} PDFs at most.` };
   }
+  let totalDocumentBytes = 0;
   for (const document of documents) {
-    if (measureBase64Bytes(document.source.data) > MAX_DOCUMENT_BYTES) {
+    const documentBytes = measureBase64Bytes(document.source.data);
+    if (documentBytes > MAX_DOCUMENT_BYTES) {
       return { ok: false, message: "This PDF is too large to send. Split it into smaller parts." };
     }
+    totalDocumentBytes += documentBytes;
+  }
+  if (totalDocumentBytes > MAX_TOTAL_DOCUMENT_BYTES) {
+    return { ok: false, message: "These PDFs are too large to send together. Ask for fewer pages at a time." };
+  }
+
+  // A reference means pages that were never read, so sending it would ask Claude about nothing.
+  if (params.messages.some((message) => message.content.some((block) => block.type === "pageReference"))) {
+    return { ok: false, message: "A page reference must be expanded into pages before the request is sent." };
   }
 
   if (measureRequestChars(params) > MAX_REQUEST_CHARS) {
@@ -83,6 +95,17 @@ export function checkSendMessageParams(params: SendMessageParams): ParsedSendMes
   }
 
   return { ok: true, params };
+}
+
+/**
+ * For a feature's own server route whose messages may hold a page reference. Only the shape is checked
+ * here: a reference is not sendable, so the route expands it and then runs `checkSendMessageParams` on
+ * the result, which is the check that matters for size.
+ */
+export function parseSendMessageWithReferencesParams(raw: unknown): ParsedSendMessage {
+  const parsed = sendMessageWithReferencesParamsSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: `Invalid request. ${z.prettifyError(parsed.error)}` };
+  return { ok: true, params: parsed.data };
 }
 
 /** Everything the browser route checks before it spends money. A document never passes the schema. */

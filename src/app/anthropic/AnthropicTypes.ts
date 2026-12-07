@@ -20,7 +20,23 @@ export type DocumentBlock = {
   type: "document";
   source: { type: "base64"; media_type: "application/pdf"; data: string };
   title?: string;
+  /**
+   * Ours, not the API's: asks for a cache breakpoint on this block when the request has caching on, and
+   * is ignored otherwise. `expandPageReferences` sets it. The API only looks 20 blocks back from a
+   * breakpoint for an earlier write, and one document per page can push the next request's last block
+   * further than that from the previous one, so a breakpoint on the last page of a reference keeps a
+   * fixed point in the prefix for the lookback to find.
+   */
+  cacheBreakpoint?: boolean;
 };
+
+/**
+ * A pointer to a range of a stored PDF's pages, kept in the conversation in place of the pages
+ * themselves. Bytes never reach the browser: the feature's server route turns each reference into one
+ * `DocumentBlock` per page (`expandPageReferences`) just before the call. The browser route
+ * `/anthropic/api` does not accept it, because the pages would not exist there.
+ */
+export type PageReferenceBlock = { type: "pageReference"; pdfKey: string; firstPage: number; lastPage: number };
 
 export type ContentBlock =
   | TextBlock
@@ -28,7 +44,8 @@ export type ContentBlock =
   | RedactedThinkingBlock
   | ToolUseBlock
   | ToolResultBlock
-  | DocumentBlock;
+  | DocumentBlock
+  | PageReferenceBlock;
 
 export type ChatMessage = { role: "user" | "assistant"; content: ContentBlock[] };
 
@@ -41,7 +58,21 @@ export type AnthropicStopReason =
   | "refusal"
   | "model_context_window_exceeded";
 
-export type TokenUsage = { inputTokens: number; outputTokens: number };
+/** How long a cached prefix lives after it was last used. A longer lifetime costs more to write. */
+export type CacheTtl = "5m" | "1h";
+
+/**
+ * One model call's tokens. With caching, `inputTokens` is only what the API neither read from nor wrote
+ * to the cache, so use `totalInputTokens` for the whole prompt. The cache fields are absent when the
+ * request did not ask for caching, which is how "off" is told apart from "on but nothing was cached".
+ */
+export type TokenUsage = {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens?: number;
+  cacheWrite5mTokens?: number;
+  cacheWrite1hTokens?: number;
+};
 
 export type ToolInputSchema = { type: "object"; [key: string]: unknown };
 
@@ -51,8 +82,15 @@ export type ToolChoice = "auto" | "none";
 /** What the server needs to know about a tool. The function that runs it never leaves the caller. */
 export type ToolSchema = { name: string; description: string; inputSchema: ToolInputSchema };
 
+/**
+ * What a tool hands back: the text the model reads, or text plus blocks to attach to the conversation.
+ * A tool result is only text, so a picture or a page reference travels beside it, in the same user
+ * message and after the `tool_result` blocks, which the API requires to come first.
+ */
+export type ToolOutput = string | { text: string; attachments: ContentBlock[] };
+
 /** A tool as the caller holds it. `run` validates the model's input itself and throws on bad input. */
-export type AnthropicTool = ToolSchema & { run: (rawInput: unknown) => Promise<string> };
+export type AnthropicTool = ToolSchema & { run: (rawInput: unknown) => Promise<ToolOutput> };
 
 export type SendMessageParams = {
   model?: AnthropicModelId;
@@ -61,6 +99,12 @@ export type SendMessageParams = {
   tools?: ToolSchema[];
   toolChoice?: ToolChoice;
   maxTokens?: number;
+  /**
+   * Turns on prompt caching with this lifetime: the API caches the whole prompt up to its last block
+   * and moves that point forward as the conversation grows. Off when absent. A prompt shorter than the
+   * model's minimum (512 tokens on the 5.5 models) is simply not cached.
+   */
+  cacheTtl?: CacheTtl;
   /**
    * Replaces the client's default timeout for this call. A long answer (many cards from a PDF) can
    * outlast it. Setting it also turns off the SDK's retry, because the caller owns the time budget.
@@ -85,6 +129,9 @@ export type TurnStats = {
   costUsd: number;
   /** What the next prompt will resend as context, taken from the last call's input plus its reply. */
   contextTokens: number;
+  /** `inputTokens` above counts the whole prompt, cached or not. These split it, and are set only when caching was on. */
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
 };
 
 /**

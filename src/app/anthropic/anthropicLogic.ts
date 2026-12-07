@@ -5,14 +5,17 @@ import {
   type AnthropicModelId,
 } from "@/app/anthropic/anthropicConst";
 import { computeTotalCost } from "@/app/anthropic/anthropicPricing";
+import { totalCacheWriteTokens, totalInputTokens } from "@/app/anthropic/anthropicUsage";
 import type {
   AnthropicStopReason,
+  CacheTtl,
   ChatMessage,
   ChatTurn,
   ContentBlock,
   ConversationTotals,
   TextBlock,
   TokenUsage,
+  ToolOutput,
   ToolResultBlock,
   ToolUseBlock,
   TurnStats,
@@ -21,6 +24,11 @@ import type {
 /** A select hands back a plain string; anything not on the allowlist falls back to the default. */
 export function parseModelId(value: string): AnthropicModelId {
   return ALLOWED_MODELS.find((modelId) => modelId === value) ?? DEFAULT_MODEL;
+}
+
+/** A select hands back a plain string; "off" and anything unknown mean no caching. */
+export function parseCacheTtl(value: string): CacheTtl | undefined {
+  return value === "5m" || value === "1h" ? value : undefined;
 }
 
 /** What the next prompt will resend, from the latest turn that was kept in the history. */
@@ -46,14 +54,24 @@ export function extractText(blocks: ContentBlock[]): string {
     .join("\n\n");
 }
 
+/**
+ * Adds every field. The cache fields appear on the result only if some call had them, so a total over
+ * calls that never asked for caching is identical to what this returned before caching existed.
+ */
 export function sumUsage(usagePerCall: TokenUsage[]): TokenUsage {
-  return usagePerCall.reduce(
-    (total, usage) => ({
-      inputTokens: total.inputTokens + usage.inputTokens,
-      outputTokens: total.outputTokens + usage.outputTokens,
-    }),
-    { inputTokens: 0, outputTokens: 0 },
-  );
+  const total: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+  for (const usage of usagePerCall) {
+    total.inputTokens += usage.inputTokens;
+    total.outputTokens += usage.outputTokens;
+    if (usage.cacheReadTokens !== undefined) total.cacheReadTokens = (total.cacheReadTokens ?? 0) + usage.cacheReadTokens;
+    if (usage.cacheWrite5mTokens !== undefined) {
+      total.cacheWrite5mTokens = (total.cacheWrite5mTokens ?? 0) + usage.cacheWrite5mTokens;
+    }
+    if (usage.cacheWrite1hTokens !== undefined) {
+      total.cacheWrite1hTokens = (total.cacheWrite1hTokens ?? 0) + usage.cacheWrite1hTokens;
+    }
+  }
+  return total;
 }
 
 /** A tool can return a lot. The cap keeps one result from filling the next request. */
@@ -63,8 +81,24 @@ export function truncateToolResult(text: string): string {
   return `${text.slice(0, MAX_TOOL_RESULT_CHARS)}\n[truncated: ${text.length - MAX_TOOL_RESULT_CHARS} more characters]`;
 }
 
-export function buildToolResultMessage(results: ToolResultBlock[]): ChatMessage {
-  return { role: "user", content: results };
+/**
+ * The user message that answers a model reply's tool calls. The `tool_result` blocks come first, as
+ * the API requires, and any attachments the tools returned follow them in the same message, so the
+ * history stays append-only (which keeps a cached prefix valid).
+ */
+export function buildToolResultMessage({
+  results,
+  attachments = [],
+}: {
+  results: ToolResultBlock[];
+  attachments?: ContentBlock[];
+}): ChatMessage {
+  return { role: "user", content: [...results, ...attachments] };
+}
+
+/** Splits what a tool returned into the text Claude reads and the blocks to attach beside it. */
+export function splitToolOutput(output: ToolOutput): { text: string; attachments: ContentBlock[] } {
+  return typeof output === "string" ? { text: output, attachments: [] } : output;
 }
 
 /**
@@ -96,14 +130,19 @@ export function buildTurnStats({
 }): TurnStats {
   const total = sumUsage(usagePerCall);
   const lastCall = usagePerCall[usagePerCall.length - 1];
+  const cachingWasOn = total.cacheReadTokens !== undefined;
   return {
     model,
     apiCalls: usagePerCall.length,
-    inputTokens: total.inputTokens,
+    // The whole prompt, cached or not, so the figure means the same with caching on or off.
+    inputTokens: totalInputTokens(total),
     outputTokens: total.outputTokens,
     costUsd: computeTotalCost({ model, usagePerCall }),
     // Input already includes the whole history, so the next prompt resends this plus the reply.
-    contextTokens: lastCall ? lastCall.inputTokens + lastCall.outputTokens : 0,
+    contextTokens: lastCall ? totalInputTokens(lastCall) + lastCall.outputTokens : 0,
+    ...(cachingWasOn
+      ? { cacheReadTokens: total.cacheReadTokens ?? 0, cacheWriteTokens: totalCacheWriteTokens(total) }
+      : {}),
   };
 }
 

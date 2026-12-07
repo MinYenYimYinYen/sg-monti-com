@@ -11,7 +11,13 @@ import { ChatInput } from "@/app/claudeSession/components/ChatInput";
 import { ChatMessageList } from "@/app/claudeSession/components/ChatMessageList";
 import { UsageSummary } from "@/app/claudeSession/components/UsageSummary";
 import { DEFAULT_MODEL, MAX_SYSTEM_CHARS, MODEL_OPTIONS, type AnthropicModelId } from "@/app/anthropic/anthropicConst";
-import { latestContextTokens, parseModelId, sumConversationTotals } from "@/app/anthropic/anthropicLogic";
+import {
+  latestContextTokens,
+  parseCacheTtl,
+  parseModelId,
+  sumConversationTotals,
+} from "@/app/anthropic/anthropicLogic";
+import type { CacheTtl } from "@/app/anthropic/AnthropicTypes";
 import { useAnthropicChat } from "@/app/anthropic/useAnthropicChat";
 import { TEXTAREA_CLASS_NAME } from "@/app/knowledgeBase/editor/_components/editorFieldStyles";
 
@@ -20,6 +26,7 @@ export function AnthropicChatWorkspace() {
   const [model, setModel] = useState<AnthropicModelId>(DEFAULT_MODEL);
   const [system, setSystem] = useState("");
   const [demoToolsEnabled, setDemoToolsEnabled] = useState(false);
+  const [cacheTtl, setCacheTtl] = useState<CacheTtl | undefined>(undefined);
 
   const totals = sumConversationTotals(turns);
   const isSending = pendingText !== null;
@@ -39,6 +46,16 @@ export function AnthropicChatWorkspace() {
                     {label}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+            <Select value={cacheTtl ?? "off"} onValueChange={(value) => setCacheTtl(parseCacheTtl(value))}>
+              <SelectTrigger className="w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="off">Caching off</SelectItem>
+                <SelectItem value="5m">Cache 5 minutes</SelectItem>
+                <SelectItem value="1h">Cache 1 hour</SelectItem>
               </SelectContent>
             </Select>
             <div className="flex items-center gap-2">
@@ -81,7 +98,7 @@ export function AnthropicChatWorkspace() {
             <UsageSummary totals={totals} contextTokens={latestContextTokens(turns)} />
             <ChatInput
               disabled={isSending}
-              onSendAction={(text) => void sendPrompt({ text, model, system, demoToolsEnabled })}
+              onSendAction={(text) => void sendPrompt({ text, model, system, demoToolsEnabled, cacheTtl })}
             />
           </div>
         </div>

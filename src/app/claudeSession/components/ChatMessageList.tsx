@@ -52,6 +52,9 @@ function StatsLine({ stats }: { stats: TurnStats }) {
     <div className="text-xs text-muted-foreground">
       {formatCount(stats.inputTokens)} in, {formatCount(stats.outputTokens)} out, about {formatUsd(stats.costUsd)}
       {stats.apiCalls > 1 ? `, ${stats.apiCalls} model calls` : ""}
+      {stats.cacheReadTokens !== undefined
+        ? `, cache: ${formatCount(stats.cacheReadTokens)} read, ${formatCount(stats.cacheWriteTokens ?? 0)} written`
+        : ""}
     </div>
   );
 }

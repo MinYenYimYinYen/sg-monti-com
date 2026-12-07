@@ -4,6 +4,7 @@ import { AnthropicContract } from "@/app/anthropic/api/AnthropicContract";
 import { DEFAULT_MODEL } from "@/app/anthropic/anthropicConst";
 import { parseSendMessageParams } from "@/app/anthropic/anthropicRequest";
 import { sendToAnthropic } from "@/app/anthropic/anthropicServer";
+import { describeUsage } from "@/app/anthropic/anthropicUsage";
 import { AppError } from "@/lib/errors/AppError";
 import { can } from "@/permission/can";
 
@@ -24,7 +25,7 @@ const handlers: HandlerMap<AnthropicContract> = {
       const result = await sendToAnthropic(parsed.params);
 
       console.info(
-        `[Anthropic] ${parsed.params.model ?? DEFAULT_MODEL}: ${result.usage.inputTokens} in, ${result.usage.outputTokens} out, stop ${result.stopReason}`,
+        `[Anthropic] ${parsed.params.model ?? DEFAULT_MODEL}: ${describeUsage(result.usage)}, stop ${result.stopReason}`,
       );
       return { success: true, payload: result };
     },
