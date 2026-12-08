@@ -16,6 +16,7 @@ import { CardFormDialog, type CardCarryOver } from "@/app/learn/admin/_component
 import { CardRemoveDialog } from "@/app/learn/admin/_components/CardRemoveDialog";
 import { CardRow } from "@/app/learn/admin/_components/CardRow";
 import { StoredImagesLoader } from "@/app/learn/admin/_components/StoredImagesLoader";
+import { WriteCardsWithClaudeButton } from "@/app/learn/admin/_components/WriteCardsWithClaudeButton";
 import { hasActiveRequest } from "@/app/learn/admin/_lib/activeRequests";
 
 /**
@@ -73,14 +74,17 @@ export function CardList({ deckKey, sectionKey }: { deckKey: string; sectionKey:
       <StoredImagesLoader />
       <div className="flex items-center justify-between gap-3">
         <h2 className="truncate text-xl font-bold">Cards in {sectionByKey.get(sectionKey)?.title ?? ""}</h2>
-        <Button
-          size="sm"
-          disabled={!canWrite}
-          onClick={() => setFormTarget({ kind: "new", generation: 0, carryOver: null })}
-        >
-          <Plus />
-          New card
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <WriteCardsWithClaudeButton deckKey={deckKey} sectionKey={sectionKey} />
+          <Button
+            size="sm"
+            disabled={!canWrite}
+            onClick={() => setFormTarget({ kind: "new", generation: 0, carryOver: null })}
+          >
+            <Plus />
+            New card
+          </Button>
+        </div>
       </div>
 
       {!isLoaded && <p className="text-sm text-muted-foreground">Loading cards...</p>}

@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Notice } from "@/app/permission/_components/Notice";
 import { extractText, findToolUses } from "@/app/anthropic/anthropicLogic";
 import { formatUsd } from "@/app/anthropic/anthropicPricing";
-import type { ChatMessage, ChatTurn, TurnStats } from "@/app/anthropic/AnthropicTypes";
+import type { ChatMessage, ChatTurn, ToolUseBlock, TurnStats } from "@/app/anthropic/AnthropicTypes";
 import { MarkdownView } from "@/lib/tiptap/MarkdownView";
 import { cn } from "@/style/utils";
 
@@ -12,14 +12,39 @@ function formatCount(count: number): string {
   return count.toLocaleString("en-US");
 }
 
-function describeToolCalls(message: ChatMessage): string[] {
-  return findToolUses(message.content).map((toolUse) => `Called ${toolUse.name} ${JSON.stringify(toolUse.input)}`);
+/**
+ * How a screen shows its own tools. Both are optional, and a screen that passes neither gets the default:
+ * every call as `Called name {json}` and every result as text. `describeToolCall` returns a line to show
+ * instead of the default for a call, and `quietResultToolNames` are the tools whose successful result is
+ * only a receipt for Claude, so it is not shown. A failed result is always shown.
+ */
+export type ToolDisplay = {
+  describeToolCall?: (toolUse: ToolUseBlock) => string | null;
+  quietResultToolNames?: string[];
+};
+
+function describeToolCalls({ message, display }: { message: ChatMessage; display: ToolDisplay }): string[] {
+  return findToolUses(message.content).map(
+    (toolUse) => display.describeToolCall?.(toolUse) ?? `Called ${toolUse.name} ${JSON.stringify(toolUse.input)}`,
+  );
 }
 
-function describeToolResults(message: ChatMessage): string[] {
-  return message.content.flatMap((block) =>
-    block.type === "tool_result" ? [`${block.is_error ? "Tool error" : "Tool result"}: ${block.content}`] : [],
-  );
+function describeToolResults({
+  message,
+  toolNamesById,
+  display,
+}: {
+  message: ChatMessage;
+  toolNamesById: Map<string, string>;
+  display: ToolDisplay;
+}): string[] {
+  return message.content.flatMap((block) => {
+    if (block.type !== "tool_result") return [];
+    const toolName = toolNamesById.get(block.tool_use_id);
+    const isQuiet = toolName !== undefined && (display.quietResultToolNames ?? []).includes(toolName);
+    if (isQuiet && !block.is_error) return [];
+    return [`${block.is_error ? "Tool error" : "Tool result"}: ${block.content}`];
+  });
 }
 
 // The user's own text is shown as typed, so line breaks are kept. Assistant text is markdown and is
@@ -59,13 +84,20 @@ function StatsLine({ stats }: { stats: TurnStats }) {
   );
 }
 
-function TurnView({ turn }: { turn: ChatTurn }) {
+function TurnView({ turn, display }: { turn: ChatTurn; display: ToolDisplay }) {
+  // A result carries only the id of its call, so the name is found from the calls in the same turn.
+  const toolNamesById = new Map(
+    turn.replies.flatMap((reply) => (reply.role === "assistant" ? findToolUses(reply.content) : [])).map((toolUse) => [toolUse.id, toolUse.name] as const),
+  );
   return (
     <div className="flex flex-col gap-2">
       <Bubble role="user">{extractText(turn.prompt.content)}</Bubble>
       {turn.replies.map((reply, replyIndex) => {
         const text = extractText(reply.content);
-        const lines = reply.role === "assistant" ? describeToolCalls(reply) : describeToolResults(reply);
+        const lines =
+          reply.role === "assistant"
+            ? describeToolCalls({ message: reply, display })
+            : describeToolResults({ message: reply, toolNamesById, display });
         return (
           <div key={replyIndex} className="flex flex-col gap-2">
             {lines.map((line, lineIndex) => (
@@ -89,11 +121,13 @@ export function ChatMessageList({
   turns,
   pendingText,
   emptyText,
+  toolDisplay = {},
 }: {
   turns: ChatTurn[];
   pendingText: string | null;
   /** Shown before the first prompt, so each screen can say what fits it. */
   emptyText: string;
+  toolDisplay?: ToolDisplay;
 }) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -109,7 +143,7 @@ export function ChatMessageList({
           <div className="text-sm text-muted-foreground">{emptyText}</div>
         ) : null}
         {turns.map((turn, turnIndex) => (
-          <TurnView key={turnIndex} turn={turn} />
+          <TurnView key={turnIndex} turn={turn} display={toolDisplay} />
         ))}
         {pendingText !== null ? (
           <div className="flex flex-col gap-2">

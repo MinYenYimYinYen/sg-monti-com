@@ -3,7 +3,13 @@ import type { DataResponse } from "@/lib/api/types/responses";
 import type { OpMap } from "@/lib/api/types/rpcUtils";
 import { AppError } from "@/lib/errors/AppError";
 import type { StoredPdfContract } from "@/app/storedPDF/api/StoredPdfContract";
-import type { BeginStoredPdfParams, PutStoredPdfPagesParams, StoredPdfDoc } from "@/app/storedPDF/StoredPdfTypes";
+import type {
+  BeginStoredPdfParams,
+  CommitStoredPdfPageParams,
+  PutStoredPdfPagePartParams,
+  PutStoredPdfPagesParams,
+  StoredPdfDoc,
+} from "@/app/storedPDF/StoredPdfTypes";
 
 // The upload ops, called without `createStandardThunk`: that factory would put a request's pages,
 // about 4 MB of base64, in the action's `meta.arg`, where devtools and the dedup hash would hold
@@ -33,6 +39,14 @@ export function getStoredPdfPageNumbers(pdfKey: string): Promise<number[]> {
 
 export function putStoredPdfPages(params: PutStoredPdfPagesParams): Promise<number[]> {
   return callStoredPdfApi<number[]>({ op: "putPages", ...params });
+}
+
+export function putStoredPdfPagePart(params: PutStoredPdfPagePartParams): Promise<number> {
+  return callStoredPdfApi<number>({ op: "putPagePart", ...params });
+}
+
+export function commitStoredPdfPage(params: CommitStoredPdfPageParams): Promise<number> {
+  return callStoredPdfApi<number>({ op: "commitPage", ...params });
 }
 
 export function completeStoredPdf(pdfKey: string): Promise<StoredPdfDoc> {

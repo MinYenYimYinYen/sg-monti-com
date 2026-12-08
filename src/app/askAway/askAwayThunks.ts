@@ -1,9 +1,8 @@
 import type { AppThunk } from "@/store";
-import { MAX_TOOL_ITERATIONS } from "@/app/anthropic/anthropicConst";
 import { sendViaApi } from "@/app/anthropic/anthropicClient";
-import { buildTurnNotice, buildTurnStats, flattenConversation } from "@/app/anthropic/anthropicLogic";
+import { buildChatTurn, flattenConversation } from "@/app/anthropic/anthropicLogic";
 import { runToolLoop } from "@/app/anthropic/anthropicToolLoop";
-import type { ChatMessage, ChatTurn } from "@/app/anthropic/AnthropicTypes";
+import type { ChatMessage } from "@/app/anthropic/AnthropicTypes";
 import { ASK_AWAY_MODEL, ASK_AWAY_SESSION_KIND } from "@/app/askAway/askAwayConst";
 import { collectMarkedTopicKeys } from "@/app/askAway/_tools/markTopicsLogic";
 import { buildAskAwaySystemPrompt } from "@/app/askAway/askAwayPrompt";
@@ -83,22 +82,7 @@ export const sendAskAwayPrompt =
       // Toasted by handleError, and also kept on the turn so the failure stays visible in the chat.
       const errorMessage = loop.error === null ? null : handleError(loop.error).message;
 
-      const turn: ChatTurn = {
-        prompt,
-        replies: loop.replies,
-        stats:
-          loop.usagePerCall.length > 0
-            ? buildTurnStats({ model: ASK_AWAY_MODEL, usagePerCall: loop.usagePerCall })
-            : null,
-        notice: buildTurnNotice({
-          stopReason: loop.stopReason,
-          hitIterationCap: loop.hitIterationCap,
-          forcedFinalAnswer: loop.forcedFinalAnswer,
-          maxIterations: MAX_TOOL_ITERATIONS,
-          errorMessage,
-          hasReply: loop.replies.length > 0,
-        }),
-      };
+      const turn = buildChatTurn({ prompt, model: ASK_AWAY_MODEL, loop, errorMessage });
 
       // Topics are rebuilt from what Claude actually kept, so a trimmed reply takes its markings with it.
       dispatch(

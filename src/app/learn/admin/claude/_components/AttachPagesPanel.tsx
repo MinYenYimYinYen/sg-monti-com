@@ -7,26 +7,19 @@ import { Button } from "@/style/components/button";
 import { Input } from "@/style/components/input";
 import { Label } from "@/style/components/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/style/components/select";
-import type { PageReferenceBlock } from "@/app/anthropic/AnthropicTypes";
 import { storedPdfSelect } from "@/app/storedPDF/storedPdfSelect";
-import { findAttachProblem } from "@/app/learn/admin/claude/claudeCardsLogic";
+import { findAttachProblem, pageReferenceId } from "@/app/learn/admin/claude/claudeCardsLogic";
+import { claudeCardsSelect } from "@/app/learn/admin/claude/claudeCardsSelect";
+import { useClaudeCards } from "@/app/learn/admin/claude/useClaudeCards";
 
 /**
  * Picks a stored PDF and a page range and queues it. The queued range goes into the next prompt as a
  * page reference, the block a `showPages` tool call will leave once piece 5 builds it. Nothing is read
  * here: the route reads the pages when the prompt is sent.
  */
-export function AttachPagesPanel({
-  queuedReferences,
-  disabled,
-  onAttachAction,
-  onRemoveAction,
-}: {
-  queuedReferences: PageReferenceBlock[];
-  disabled: boolean;
-  onAttachAction: (reference: PageReferenceBlock) => void;
-  onRemoveAction: (index: number) => void;
-}) {
+export function AttachPagesPanel({ disabled }: { disabled: boolean }) {
+  const { queueReference, unqueueReference } = useClaudeCards();
+  const queuedReferences = useSelector(claudeCardsSelect.queuedReferences);
   const docs = useSelector(storedPdfSelect.docs);
   const docByKey = useSelector(storedPdfSelect.docByKey);
   const [pdfKey, setPdfKey] = useState("");
@@ -40,7 +33,7 @@ export function AttachPagesPanel({
 
   function attach() {
     if (problem !== null) return;
-    onAttachAction({ type: "pageReference", pdfKey, firstPage, lastPage });
+    queueReference({ type: "pageReference", pdfKey, firstPage, lastPage });
   }
 
   return (
@@ -94,7 +87,7 @@ export function AttachPagesPanel({
         <ul className="flex flex-col gap-1">
           {queuedReferences.map((reference, index) => (
             <li
-              key={`${reference.pdfKey}:${reference.firstPage}:${reference.lastPage}:${index}`}
+              key={`${pageReferenceId(reference)}:${index}`}
               className="flex items-center justify-between gap-2 rounded-md bg-accent/10 px-2 py-1 text-xs"
             >
               <span className="min-w-0 truncate">
@@ -107,7 +100,7 @@ export function AttachPagesPanel({
                 className="h-6 w-6 shrink-0"
                 aria-label="Remove"
                 disabled={disabled}
-                onClick={() => onRemoveAction(index)}
+                onClick={() => unqueueReference(index)}
               >
                 <X className="h-3.5 w-3.5" />
               </Button>

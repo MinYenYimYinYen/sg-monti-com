@@ -1,41 +1,106 @@
-import type { AnthropicModelId } from "@/app/anthropic/anthropicConst";
 import { MAX_DOCUMENTS_PER_REQUEST } from "@/app/anthropic/anthropicConst";
-import { computeCallCost } from "@/app/anthropic/anthropicPricing";
-import { totalInputTokens } from "@/app/anthropic/anthropicUsage";
-import type { TokenUsage } from "@/app/anthropic/AnthropicTypes";
+import { flattenConversation } from "@/app/anthropic/anthropicLogic";
+import type { ChatTurn, PageReferenceBlock, ToolUseBlock } from "@/app/anthropic/AnthropicTypes";
+import {
+  PROPOSE_CARDS_TOOL_NAME,
+  READ_SECTION_CARDS_TOOL_NAME,
+  SHOW_PAGES_TOOL_NAME,
+} from "@/app/learn/admin/claude/claudeCardsConst";
+import type { CardTarget } from "@/app/learn/admin/claude/claudeCardsSlice";
+import { listPageNumbers } from "@/app/storedPDF/pageCache/pageCacheLogic";
 import { findRangeProblem } from "@/app/storedPDF/storedPdfLogic";
 import type { StoredPdfDoc } from "@/app/storedPDF/StoredPdfTypes";
-import type { CallMeasurement, SendMeasure } from "@/app/learn/admin/claude/ClaudeCardsTypes";
 
-/**
- * One row per model call. `measures` and `usagePerCall` line up because the tool loop records both
- * only for a call that succeeded, and a failed call ends the run.
- */
-export function buildCallMeasurements({
-  promptNumber,
-  model,
-  measures,
-  usagePerCall,
-}: {
-  promptNumber: number;
-  model: AnthropicModelId;
-  measures: SendMeasure[];
-  usagePerCall: TokenUsage[];
-}): CallMeasurement[] {
-  return usagePerCall.flatMap((usage, index) => {
-    const measure = measures[index];
-    if (measure === undefined) return [];
-    return [{ promptNumber, callNumber: index + 1, measure, usage, costUsd: computeCallCost({ model, usage }) }];
-  });
+/** Names one page range, so a list of references can be keyed and a chosen one found again. */
+export function pageReferenceId({ pdfKey, firstPage, lastPage }: PageReferenceBlock): string {
+  return `${pdfKey}:${firstPage}:${lastPage}`;
 }
 
 /**
- * About how many tokens one page costs: the whole prompt over the pages in it. It is a ceiling, since
- * the prompt also holds the system text and the conversation, so on a long chapter it is close.
+ * The page ranges Claude holds, from the turns that were kept in the history. A turn trimmed out of
+ * it takes its references with it, so the PDF panel never shows pages Claude was never given
+ * (`01_openQuestions.md` 21). A range sent twice appears once, at its first position.
  */
-export function estimateTokensPerPage({ usage, documentCount }: { usage: TokenUsage; documentCount: number }): number | null {
-  if (documentCount === 0) return null;
-  return Math.round(totalInputTokens(usage) / documentCount);
+export function collectPageReferences(turns: ChatTurn[]): PageReferenceBlock[] {
+  const referencesById = new Map<string, PageReferenceBlock>();
+  for (const message of flattenConversation(turns)) {
+    for (const block of message.content) {
+      if (block.type === "pageReference" && !referencesById.has(pageReferenceId(block))) {
+        referencesById.set(pageReferenceId(block), block);
+      }
+    }
+  }
+  return [...referencesById.values()];
+}
+
+/**
+ * What opening the workspace from a section does to the conversation that is open: `resume` it (the same
+ * section), `begin` a fresh one (nothing worth keeping), or `replace` one that has turns or pages queued,
+ * which loses a proposal that was never approved, so the manager is asked first.
+ */
+export type LaunchPlan = "resume" | "begin" | "replace";
+
+export function planClaudeLaunch({
+  currentTarget,
+  nextTarget,
+  hasConversation,
+}: {
+  currentTarget: CardTarget | null;
+  nextTarget: CardTarget;
+  hasConversation: boolean;
+}): LaunchPlan {
+  const isSameSection =
+    currentTarget !== null &&
+    currentTarget.deckKey === nextTarget.deckKey &&
+    currentTarget.sectionKey === nextTarget.sectionKey;
+  if (isSameSection) return "resume";
+  return hasConversation ? "replace" : "begin";
+}
+
+/**
+ * A short line for one of this screen's tool calls, in place of the raw input. Null for any other tool, so
+ * the chat falls back to its default. Reads the saved input leniently: a conversation saved under an older
+ * schema must still show something.
+ */
+export function describeCardsToolCall(toolUse: ToolUseBlock): string | null {
+  const input: object = typeof toolUse.input === "object" && toolUse.input !== null ? toolUse.input : {};
+  if (toolUse.name === SHOW_PAGES_TOOL_NAME && "firstPage" in input && "lastPage" in input) {
+    const { firstPage, lastPage } = input;
+    return firstPage === lastPage ? `Opened PDF page ${String(firstPage)}` : `Opened PDF pages ${String(firstPage)} to ${String(lastPage)}`;
+  }
+  if (toolUse.name === PROPOSE_CARDS_TOOL_NAME && "cards" in input && Array.isArray(input.cards)) {
+    const count = input.cards.length;
+    return `Delivered ${count} ${count === 1 ? "card" : "cards"} to the Proposals tab`;
+  }
+  if (toolUse.name === READ_SECTION_CARDS_TOOL_NAME) return "Read the section's saved cards";
+  return null;
+}
+
+/**
+ * The PDF a conversation is about: the first one it was given pages of. The tools work on this one only,
+ * which keeps a page number unambiguous (two PDFs would both have a page 14) and means Claude never has
+ * to name a PDF it cannot see the key of.
+ */
+export function findConversationPdfKey(references: PageReferenceBlock[]): string | null {
+  return references[0]?.pdfKey ?? null;
+}
+
+/** The pages of the conversation's PDF that Claude holds, from every range it was given. */
+export function collectHeldPageNumbers({
+  references,
+  pdfKey,
+}: {
+  references: PageReferenceBlock[];
+  pdfKey: string | null;
+}): Set<number> {
+  const pageNumbers = new Set<number>();
+  for (const reference of references) {
+    if (reference.pdfKey !== pdfKey) continue;
+    for (const pageNumber of listPageNumbers({ firstPage: reference.firstPage, lastPage: reference.lastPage })) {
+      pageNumbers.add(pageNumber);
+    }
+  }
+  return pageNumbers;
 }
 
 /** Why the chosen pages cannot be attached, or null when they can. */
@@ -57,8 +122,4 @@ export function findAttachProblem({
     return `That is ${pageCount} pages. One request can carry ${MAX_DOCUMENTS_PER_REQUEST}.`;
   }
   return null;
-}
-
-export function formatSeconds(milliseconds: number): string {
-  return `${(milliseconds / 1000).toFixed(1)} s`;
 }

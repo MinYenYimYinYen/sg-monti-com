@@ -23,6 +23,13 @@ type StoredPdfPageCanvasProps = {
   onPageSizeAction?: (dimensions: PdfPageDimensions) => void;
   /** What is drawn over the page, in the same box as the page. Empty for now: a later box-drawing layer goes here. */
   overlay?: ReactNode;
+  /** Drawn this wide. The viewer's width when absent. */
+  widthPx?: number;
+  /**
+   * Draws only the page: no border and no text layer. For a preview that clips the page to part of it, where
+   * a border would shift the part and a text layer is wasted.
+   */
+  isPlain?: boolean;
 };
 
 /**
@@ -30,14 +37,21 @@ type StoredPdfPageCanvasProps = {
  * Client only (PDF.js cannot load on the server), so import it through `next/dynamic` with `ssr: false`.
  * Each stored page is a one-page PDF, so the page drawn is always the first.
  */
-export default function StoredPdfPageCanvas({ pageRef, blob, onPageSizeAction, overlay }: StoredPdfPageCanvasProps) {
+export default function StoredPdfPageCanvas({
+  pageRef,
+  blob,
+  onPageSizeAction,
+  overlay,
+  widthPx = PDF_PAGE_DISPLAY_WIDTH_PX,
+  isPlain = false,
+}: StoredPdfPageCanvasProps) {
   // Counts the page as just used, so it is the last the cache drops.
   useEffect(() => {
     markPageUsed(pageRef);
   }, [pageRef]);
 
   return (
-    <div className="relative w-fit rounded-md border border-border bg-card" style={{ width: PDF_PAGE_DISPLAY_WIDTH_PX }}>
+    <div className={isPlain ? "relative w-fit" : "relative w-fit rounded-md border border-border bg-card"} style={{ width: widthPx }}>
       <Document
         file={blob}
         loading={<p className="p-3 text-sm text-muted-foreground">Drawing page {pageRef.pageNumber}...</p>}
@@ -45,8 +59,8 @@ export default function StoredPdfPageCanvas({ pageRef, blob, onPageSizeAction, o
       >
         <Page
           pageNumber={1}
-          width={PDF_PAGE_DISPLAY_WIDTH_PX}
-          renderTextLayer
+          width={widthPx}
+          renderTextLayer={!isPlain}
           renderAnnotationLayer={false}
           onLoadSuccess={(page) => onPageSizeAction?.({ widthPoints: page.originalWidth, heightPoints: page.originalHeight })}
         />

@@ -23,18 +23,38 @@ export type StoredPdfDoc = CreatedUpdated & {
   uploadedBySaId: string;
 };
 
-/** One stored page, without its bytes. Pages are numbered from 1. */
+/**
+ * One stored page, without its bytes. Pages are numbered from 1. A page document exists only once the
+ * page is completely stored, so it is also what resuming an upload counts as done.
+ *
+ * `byteLength` is the whole page. `partCount` is 0 for a page held in one document (`data`), and
+ * otherwise the number of `StoredPdfPartDoc`s that hold it, numbered from 1.
+ */
 export type StoredPdfPageDoc = CreatedUpdated & {
   pdfKey: string;
   pageNumber: number;
   byteLength: number;
+  partCount: number;
 };
 
 /**
- * The stored page, with its bytes: a one-page PDF of its own. Server only: imported by the model and
- * the routes, never by a client file.
+ * The stored page: a one-page PDF of its own, in `data` when `partCount` is 0 and in its parts
+ * otherwise. Server only: imported by the model and the routes, never by a client file.
  */
 export type StoredPdfPageStoredDoc = StoredPdfPageDoc & {
+  data?: Buffer;
+};
+
+/** One part of a page too big for one request. Not a page until `commitPage` writes the page's document. */
+export type StoredPdfPartDoc = CreatedUpdated & {
+  pdfKey: string;
+  pageNumber: number;
+  partNumber: number;
+  byteLength: number;
+};
+
+/** The stored part, with its bytes. Server only, like `StoredPdfPageStoredDoc`. */
+export type StoredPdfPartStoredDoc = StoredPdfPartDoc & {
   data: Buffer;
 };
 
@@ -52,6 +72,21 @@ export type StoredPdfPageUpload = {
 export type PutStoredPdfPagesParams = {
   pdfKey: string;
   pages: StoredPdfPageUpload[];
+};
+
+export type PutStoredPdfPagePartParams = {
+  pdfKey: string;
+  pageNumber: number;
+  partNumber: number;
+  dataBase64: string;
+};
+
+export type CommitStoredPdfPageParams = {
+  pdfKey: string;
+  pageNumber: number;
+  partCount: number;
+  /** The whole page's size, which the stored parts must add up to. */
+  byteLength: number;
 };
 
 /**

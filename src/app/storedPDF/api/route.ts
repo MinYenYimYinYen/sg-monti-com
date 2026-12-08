@@ -8,10 +8,19 @@ import { getCurrentUserSaId } from "@/app/auth/_lib/currentUserServer";
 import { describeBlockers } from "@/lib/relationalDelete/relationalDelete";
 import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDeletion/studyDeletionRegistry";
 import { checkPdfPagesUpload } from "@/app/storedPDF/_lib/checkPdfPagesUpload";
-import { findCompletionProblem } from "@/app/storedPDF/storedPdfLogic";
-import { parseBeginParams, parsePdfKeyParams, parsePutPagesParams } from "@/app/storedPDF/storedPdfSchema";
+import { PDF_MAX_PAGE_BYTES, PDF_PART_BYTES } from "@/app/storedPDF/storedPdfConst";
+import { findCompletionProblem, formatPdfByteLength, hasPdfSignature } from "@/app/storedPDF/storedPdfLogic";
+import { findPartsProblem } from "@/app/storedPDF/storedPdfPartsLogic";
+import {
+  parseBeginParams,
+  parseCommitPageParams,
+  parsePdfKeyParams,
+  parsePutPagePartParams,
+  parsePutPagesParams,
+} from "@/app/storedPDF/storedPdfSchema";
 import { StoredPdfModel } from "@/app/storedPDF/StoredPdfModel";
 import { StoredPdfPageModel } from "@/app/storedPDF/StoredPdfPageModel";
+import { StoredPdfPagePartModel } from "@/app/storedPDF/StoredPdfPagePartModel";
 import type { StoredPdfContract } from "@/app/storedPDF/api/StoredPdfContract";
 
 function validationError(message: string): AppError {
@@ -106,12 +115,87 @@ const handlers: HandlerMap<StoredPdfContract> = {
         checked.pages.map(({ pageNumber, bytes }) =>
           StoredPdfPageModel.updateOne(
             { pdfKey, pageNumber },
-            { $setOnInsert: { byteLength: bytes.length, data: bytes, createdAt: now, updatedAt: now } },
+            { $setOnInsert: { byteLength: bytes.length, partCount: 0, data: bytes, createdAt: now, updatedAt: now } },
             { upsert: true, timestamps: false },
           ),
         ),
       );
       return { success: true, payload: checked.pages.map((page) => page.pageNumber) };
+    },
+  },
+
+  putPagePart: {
+    capability: can.storedPdf.write,
+    handler: async (rawParams) => {
+      const parsed = parsePutPagePartParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      const { pdfKey, pageNumber, partNumber, dataBase64 } = parsed.params;
+
+      await connectToMongoDB();
+      const doc = await StoredPdfModel.findOne({ pdfKey }).lean();
+      if (!doc) throw validationError("This PDF upload was not started.");
+      if (doc.status === "complete") throw validationError("This PDF is already complete.");
+      if (pageNumber > doc.pageCount) throw validationError(`Page ${pageNumber} is outside this ${doc.pageCount} page PDF.`);
+
+      const bytes = Buffer.from(dataBase64, "base64");
+      if (bytes.length === 0) throw validationError(`Part ${partNumber} of page ${pageNumber} is empty.`);
+      if (bytes.length > PDF_PART_BYTES) {
+        throw validationError(`Part ${partNumber} is larger than ${formatPdfByteLength(PDF_PART_BYTES)}.`);
+      }
+      // Only the first part starts the file: the rest are the middle of one.
+      if (partNumber === 1 && !hasPdfSignature(bytes)) throw validationError(`Page ${pageNumber} is not a PDF.`);
+
+      // A committed page is final, so a late or repeated part for it changes nothing. Without this, a
+      // part written over a committed page's would corrupt a page that readers are already serving.
+      const committed = await StoredPdfPageModel.findOne({ pdfKey, pageNumber }).select({ pageNumber: 1 }).lean();
+      if (committed) return { success: true, payload: partNumber };
+
+      // Written over until the page is committed, not insert-only: a resumed upload cuts the page afresh,
+      // and mixing the parts of two cuts would make a file that fits the size check and does not open.
+      const now = new Date();
+      await StoredPdfPagePartModel.updateOne(
+        { pdfKey, pageNumber, partNumber },
+        { $set: { byteLength: bytes.length, data: bytes, updatedAt: now }, $setOnInsert: { createdAt: now } },
+        { upsert: true, timestamps: false },
+      );
+      return { success: true, payload: partNumber };
+    },
+  },
+
+  commitPage: {
+    capability: can.storedPdf.write,
+    handler: async (rawParams) => {
+      const parsed = parseCommitPageParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      const { pdfKey, pageNumber, partCount, byteLength } = parsed.params;
+
+      await connectToMongoDB();
+      const doc = await StoredPdfModel.findOne({ pdfKey }).lean();
+      if (!doc) throw validationError("This PDF upload was not started.");
+      if (doc.status === "complete") throw validationError("This PDF is already complete.");
+      if (pageNumber > doc.pageCount) throw validationError(`Page ${pageNumber} is outside this ${doc.pageCount} page PDF.`);
+      if (byteLength > PDF_MAX_PAGE_BYTES) {
+        throw validationError(`Page ${pageNumber} is larger than ${formatPdfByteLength(PDF_MAX_PAGE_BYTES)}.`);
+      }
+
+      // Already a page: its parts are not looked at again, so a repeat of a finished commit changes nothing.
+      const existing = await StoredPdfPageModel.findOne({ pdfKey, pageNumber }).select({ pageNumber: 1 }).lean();
+      if (existing) return { success: true, payload: pageNumber };
+
+      const parts = await StoredPdfPagePartModel.find({ pdfKey, pageNumber }).select({ partNumber: 1, byteLength: 1 }).lean();
+      const problem = findPartsProblem({ partCount, parts, byteLength });
+      if (problem !== null) throw validationError(`Page ${pageNumber} cannot be completed. ${problem}`);
+
+      // Stray parts from an earlier, longer cut would otherwise stay behind unread.
+      await StoredPdfPagePartModel.deleteMany({ pdfKey, pageNumber, partNumber: { $gt: partCount } });
+
+      const now = new Date();
+      await StoredPdfPageModel.updateOne(
+        { pdfKey, pageNumber },
+        { $setOnInsert: { byteLength, partCount, createdAt: now, updatedAt: now } },
+        { upsert: true, timestamps: false },
+      );
+      return { success: true, payload: pageNumber };
     },
   },
 

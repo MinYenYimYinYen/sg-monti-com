@@ -70,6 +70,7 @@ import { knowledgeBaseWorkspaceReducer } from "@/app/knowledgeBase/workspace/kno
 import { knowledgeBaseSettingsReducer } from "@/app/knowledgeBase/knowledgeBaseSettings/knowledgeBaseSettingsSlice";
 import { claudeSessionReducer } from "@/app/claudeSession/claudeSessionSlice";
 import { askAwayReducer } from "@/app/askAway/askAwaySlice";
+import { claudeCardsReducer } from "@/app/learn/admin/claude/claudeCardsSlice";
 import capabilityBundleReducer from "@/app/permission/capabilityBundle/capabilityBundleSlice";
 import userCapabilitiesReducer from "@/app/permission/userCapabilities/userCapabilitiesSlice";
 import { corruptedSyncRecordReducer } from "@/app/realGreen/customer/sync/corruptedRecords/corruptedSyncRecordSlice";
@@ -201,6 +202,7 @@ const rootReducer = combineReducers({
   study_DEP: studyReducer,
   studyCard_DEP: studyCardReducer,
   askAway: askAwayReducer,
+  claudeCards: claudeCardsReducer,
   capabilityBundle: capabilityBundleReducer,
   userCapabilities: userCapabilitiesReducer,
 });

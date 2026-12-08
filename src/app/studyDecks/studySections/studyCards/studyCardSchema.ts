@@ -30,6 +30,9 @@ const answerSchema = z.discriminatedUnion("format", [
   z.object({ format: z.literal("steps"), steps: listEntries }).describe("A sequence where the order matters."),
 ]);
 
+/** Exported so a Claude tool can take an answer in exactly the shape the server accepts. */
+export const cardAnswerSchema = answerSchema;
+
 // Fractions of a picture, so a crop has to stay inside it. The tolerance is for floating point.
 const FRACTION_TOLERANCE = 1e-9;
 

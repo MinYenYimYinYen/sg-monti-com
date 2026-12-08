@@ -22,7 +22,7 @@ A generic pass-through to the Claude Messages API, with optional tools. It knows
 | `anthropicToolLoop.ts` | `runToolLoop`: send, run requested tools, repeat. The send function is injected, so it runs without a network |
 | `anthropicTools.ts` | `defineTool`: one zod schema is both the JSON schema Claude sees and the check on its input |
 | `anthropicDocuments.ts` | `expandPageReferences`: turns page references into per-page documents with an injected resolver. Pure |
-| `anthropicLogic.ts`, `anthropicPricing.ts`, `anthropicUsage.ts` | Pure helpers: history, usage and cost, notices, and the whole-prompt token count |
+| `anthropicLogic.ts`, `anthropicPricing.ts`, `anthropicUsage.ts` | Pure helpers: history, usage and cost, notices, and the whole-prompt token count. `buildChatTurn` assembles the finished `ChatTurn` (stats and notice) from a tool loop's result, and every consumer uses it |
 | `anthropicClient.ts`, `useAnthropicChat.ts`, `_components/` | Browser side of the test page. State is local `useState` |
 | `anthropicDemoTools.ts` | One demo tool for the test page. Delete with the page |
 

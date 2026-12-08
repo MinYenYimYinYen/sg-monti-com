@@ -1,4 +1,5 @@
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
+import { loadPageParts } from "@/app/storedPDF/_lib/loadPageParts";
 import { findRangeProblem, type PdfPageRange } from "@/app/storedPDF/storedPdfLogic";
 import { StoredPdfModel } from "@/app/storedPDF/StoredPdfModel";
 import { StoredPdfPageModel } from "@/app/storedPDF/StoredPdfPageModel";
@@ -33,7 +34,7 @@ export async function readPdfPages({
 
   // Not lean: a hydrated document hands back `data` as a Buffer, where a lean read returns the driver's Binary wrapper.
   const pages = await StoredPdfPageModel.find({ pdfKey, pageNumber: { $gte: firstPage, $lte: lastPage } })
-    .select({ pageNumber: 1, data: 1 })
+    .select({ pageNumber: 1, byteLength: 1, partCount: 1, data: 1 })
     .sort({ pageNumber: 1 });
 
   // The pages come back sorted and each number is unique, so a gap shows as a page whose number is
@@ -42,9 +43,18 @@ export async function readPdfPages({
     pages.length === lastPage - firstPage + 1 && pages.every((page, index) => page.pageNumber === firstPage + index);
   if (!hasEveryPage) return { ok: false, status: 409, message: "Some pages of this PDF are missing" };
 
-  return {
-    ok: true,
-    pages: pages.map((page) => ({ pageNumber: page.pageNumber, data: page.data })),
-    fileName: doc.fileName,
-  };
+  // A page too big for one document is put back together from its parts, so a caller gets the same
+  // one-page PDF either way.
+  const loadedParts = await loadPageParts({ pdfKey, pages });
+  if (!loadedParts.ok) return { ok: false, status: 409, message: loadedParts.message };
+
+  const pageBytes: StoredPdfPageBytes[] = [];
+  for (const page of pages) {
+    const parts = loadedParts.partsByPageNumber.get(page.pageNumber);
+    const data = parts !== undefined ? Buffer.concat(parts) : page.data;
+    // A page with neither is not one that was stored whole or in parts.
+    if (data === undefined) return { ok: false, status: 409, message: "Some pages of this PDF are missing" };
+    pageBytes.push({ pageNumber: page.pageNumber, data });
+  }
+  return { ok: true, pages: pageBytes, fileName: doc.fileName };
 }

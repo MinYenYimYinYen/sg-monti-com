@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { MAX_TOOL_ITERATIONS, type AnthropicModelId } from "@/app/anthropic/anthropicConst";
+import type { AnthropicModelId } from "@/app/anthropic/anthropicConst";
 import { sendViaApi } from "@/app/anthropic/anthropicClient";
 import { DEMO_TOOLS } from "@/app/anthropic/anthropicDemoTools";
-import { buildTurnNotice, buildTurnStats, flattenConversation } from "@/app/anthropic/anthropicLogic";
+import { buildChatTurn, flattenConversation } from "@/app/anthropic/anthropicLogic";
 import { runToolLoop } from "@/app/anthropic/anthropicToolLoop";
 import type { CacheTtl, ChatMessage, ChatTurn } from "@/app/anthropic/AnthropicTypes";
 import { handleError } from "@/lib/errors/errorHandler";
@@ -48,19 +48,7 @@ export function useAnthropicChat() {
       // Toasted by handleError, and also kept on the turn so the failure stays visible in the chat.
       const errorMessage = loop.error === null ? null : handleError(loop.error).message;
 
-      const turn: ChatTurn = {
-        prompt,
-        replies: loop.replies,
-        stats: loop.usagePerCall.length > 0 ? buildTurnStats({ model, usagePerCall: loop.usagePerCall }) : null,
-        notice: buildTurnNotice({
-          stopReason: loop.stopReason,
-          hitIterationCap: loop.hitIterationCap,
-          forcedFinalAnswer: loop.forcedFinalAnswer,
-          maxIterations: MAX_TOOL_ITERATIONS,
-          errorMessage,
-          hasReply: loop.replies.length > 0,
-        }),
-      };
+      const turn = buildChatTurn({ prompt, model, loop, errorMessage });
       setTurns((previousTurns) => [...previousTurns, turn]);
     } catch (e) {
       handleError(e);

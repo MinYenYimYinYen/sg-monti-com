@@ -3,6 +3,7 @@ import type { DeletionRegistry } from "@/lib/relationalDelete/relationalDeleteTy
 import { StoredImageModel } from "@/app/storedImage/StoredImageModel";
 import { StoredPdfModel } from "@/app/storedPDF/StoredPdfModel";
 import { StoredPdfPageModel } from "@/app/storedPDF/StoredPdfPageModel";
+import { StoredPdfPagePartModel } from "@/app/storedPDF/StoredPdfPagePartModel";
 import { StudyDeckModel } from "@/app/studyDecks/StudyDeckModel";
 import { StudySectionModel } from "@/app/studyDecks/studySections/StudySectionModel";
 import { StudyCardModel } from "@/app/studyDecks/studySections/studyCards/StudyCardModel";
@@ -48,12 +49,14 @@ const registry: DeletionRegistry<StudyDeletionEntity> = {
   },
   storedPdf: {
     label: { singular: "PDF", plural: "PDFs" },
-    // The pages are part of the PDF, not a separate entity, so they go with it here. The PDF is
+    // The pages and their parts are part of the PDF, not separate entities, so they go with it here. The PDF is
     // marked `uploading` first: if the page delete fails part way, a PDF that still lists as
     // `complete` would be missing pages. This way it shows as unfinished, and the delete can be run again.
     deleteKeys: async (pdfKeys) => {
       await StoredPdfModel.updateMany({ pdfKey: { $in: pdfKeys } }, { $set: { status: "uploading", byteLength: 0 } });
       await StoredPdfPageModel.deleteMany({ pdfKey: { $in: pdfKeys } });
+      // Parts of big pages, including those of a page that was never committed.
+      await StoredPdfPagePartModel.deleteMany({ pdfKey: { $in: pdfKeys } });
       await StoredPdfModel.deleteMany({ pdfKey: { $in: pdfKeys } });
     },
     // Nothing references a PDF: cards do not point at PDFs.

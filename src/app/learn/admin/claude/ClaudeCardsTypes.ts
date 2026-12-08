@@ -1,9 +1,11 @@
-import type { SendMessageResult, TokenUsage } from "@/app/anthropic/AnthropicTypes";
+import type { SendMessageResult } from "@/app/anthropic/AnthropicTypes";
 
 /**
  * What one call to the card-writing route cost in time and in documents. The tokens are in the usage
  * that comes back with the reply. `readMs` is the stored pages being read from the database and turned
- * into documents, `sendMs` is Claude, and `totalMs` is the whole request on the server.
+ * into documents, `sendMs` is Claude, and `totalMs` is the whole request on the server. The route still
+ * reports it, although the conversation screen does not show it: it is the first place to look if a
+ * large attach is slow.
  */
 export type SendMeasure = {
   documentCount: number;
@@ -15,12 +17,3 @@ export type SendMeasure = {
 };
 
 export type ClaudeCardsSendResult = SendMessageResult & { measure: SendMeasure };
-
-/** One model call, with what it was measured to cost. A prompt that used tools has several. */
-export type CallMeasurement = {
-  promptNumber: number;
-  callNumber: number;
-  measure: SendMeasure;
-  usage: TokenUsage;
-  costUsd: number;
-};

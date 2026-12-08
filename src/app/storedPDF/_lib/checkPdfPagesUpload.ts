@@ -1,4 +1,4 @@
-import { PDF_MAX_PAGE_BYTES, PDF_REQUEST_BYTE_BUDGET } from "@/app/storedPDF/storedPdfConst";
+import { PDF_REQUEST_BYTE_BUDGET } from "@/app/storedPDF/storedPdfConst";
 import { formatPdfByteLength, hasPdfSignature } from "@/app/storedPDF/storedPdfLogic";
 import type { StoredPdfPageUpload } from "@/app/storedPDF/StoredPdfTypes";
 
@@ -30,10 +30,11 @@ export function checkPdfPagesUpload({
 
     const bytes = Buffer.from(dataBase64, "base64");
     if (bytes.length === 0) return { ok: false, message: `Page ${pageNumber} is empty.` };
-    if (bytes.length > PDF_MAX_PAGE_BYTES) {
+    // A request's size, not the page limit: a bigger page is sent in parts (`putPagePart`).
+    if (bytes.length > PDF_REQUEST_BYTE_BUDGET) {
       return {
         ok: false,
-        message: `Page ${pageNumber} is larger than ${formatPdfByteLength(PDF_MAX_PAGE_BYTES)}.`,
+        message: `Page ${pageNumber} is larger than ${formatPdfByteLength(PDF_REQUEST_BYTE_BUDGET)}. Send it in parts.`,
       };
     }
     if (!hasPdfSignature(bytes)) return { ok: false, message: `Page ${pageNumber} is not a PDF.` };

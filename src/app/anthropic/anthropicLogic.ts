@@ -1,6 +1,7 @@
 import {
   ALLOWED_MODELS,
   DEFAULT_MODEL,
+  MAX_TOOL_ITERATIONS,
   MAX_TOOL_RESULT_CHARS,
   type AnthropicModelId,
 } from "@/app/anthropic/anthropicConst";
@@ -187,4 +188,43 @@ export function buildTurnNotice({
     return `Reached the limit of ${maxIterations} model calls, so this answer was written without further tool use.`;
   }
   return null;
+}
+
+/**
+ * The finished turn for one prompt, from what the tool loop returned. Written once because every
+ * consumer (`useAnthropicChat`, `askAway`, the card-writing conversation) assembled it the same way.
+ * `errorMessage` comes from the caller because turning a thrown error into a message is client
+ * error handling (`handleError`), which this pure module does not know. The loop is typed by the
+ * fields used, so this file need not import the loop that imports it.
+ */
+export function buildChatTurn({
+  prompt,
+  model,
+  loop,
+  errorMessage,
+}: {
+  prompt: ChatMessage;
+  model: AnthropicModelId;
+  loop: {
+    replies: ChatMessage[];
+    usagePerCall: TokenUsage[];
+    stopReason: AnthropicStopReason | null;
+    hitIterationCap: boolean;
+    forcedFinalAnswer: boolean;
+  };
+  errorMessage: string | null;
+}): ChatTurn {
+  return {
+    prompt,
+    replies: loop.replies,
+    stats: loop.usagePerCall.length > 0 ? buildTurnStats({ model, usagePerCall: loop.usagePerCall }) : null,
+    notice: buildTurnNotice({
+      stopReason: loop.stopReason,
+      hitIterationCap: loop.hitIterationCap,
+      forcedFinalAnswer: loop.forcedFinalAnswer,
+      maxIterations: MAX_TOOL_ITERATIONS,
+      errorMessage,
+      hasReply: loop.replies.length > 0,
+    }),
+  };
 }

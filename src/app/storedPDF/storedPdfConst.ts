@@ -1,17 +1,25 @@
 /**
- * Largest single page the server will store, in raw bytes. One page is the unit of storage, and
- * base64 adds a third, so this keeps a one-page request well under the platform's 4.5 MB body limit.
+ * Raw bytes one upload request may carry, whether that is several small pages or one part of a big one.
+ * Base64 adds a third, which keeps the body under the platform's 4.5 MB request limit, so this is the
+ * figure to lower if the platform's limit is lower.
  */
-export const PDF_MAX_PAGE_BYTES = 3_000_000;
+export const PDF_PART_BYTES = 3_000_000;
+
+/**
+ * Largest single page the server will store, in raw bytes. A page over `PDF_PART_BYTES` is uploaded in
+ * parts and read back whole. It matches `MAX_DOCUMENT_BYTES` (`anthropicConst.ts`): a bigger page could be
+ * stored and viewed, but Claude could never open it.
+ */
+export const PDF_MAX_PAGE_BYTES = 10_000_000;
+
+/** Most parts one page may be uploaded in. */
+export const PDF_MAX_PAGE_PARTS = Math.ceil(PDF_MAX_PAGE_BYTES / PDF_PART_BYTES);
 
 /** Most pages one PDF may have. The biggest one we expect is 454. */
 export const PDF_MAX_PAGES = 1000;
 
-/**
- * Raw bytes of pages one upload request may carry. Base64 adds a third, which keeps the body under
- * the platform's 4.5 MB request limit. It equals `PDF_MAX_PAGE_BYTES`, so any single page fits alone.
- */
-export const PDF_REQUEST_BYTE_BUDGET = 3_000_000;
+/** Raw bytes of pages one `putPages` request may carry: the same limit as a part. */
+export const PDF_REQUEST_BYTE_BUDGET = PDF_PART_BYTES;
 
 /** Most pages in one upload request, for files whose pages are tiny. */
 export const PDF_MAX_PAGES_PER_REQUEST = 100;

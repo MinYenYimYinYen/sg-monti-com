@@ -1,7 +1,18 @@
 import { z } from "zod";
-import { PDF_MAX_PAGE_BYTES, PDF_MAX_PAGES, PDF_MAX_PAGES_PER_REQUEST } from "@/app/storedPDF/storedPdfConst";
+import {
+  PDF_MAX_PAGE_BYTES,
+  PDF_MAX_PAGE_PARTS,
+  PDF_MAX_PAGES,
+  PDF_MAX_PAGES_PER_REQUEST,
+  PDF_PART_BYTES,
+} from "@/app/storedPDF/storedPdfConst";
 import { maxBase64Length } from "@/app/storedPDF/storedPdfLogic";
-import type { BeginStoredPdfParams, PutStoredPdfPagesParams } from "@/app/storedPDF/StoredPdfTypes";
+import type {
+  BeginStoredPdfParams,
+  CommitStoredPdfPageParams,
+  PutStoredPdfPagePartParams,
+  PutStoredPdfPagesParams,
+} from "@/app/storedPDF/StoredPdfTypes";
 
 // The route trusts nothing in the body. Each page's base64 text is capped here, before it is decoded.
 
@@ -25,11 +36,27 @@ const putPagesParamsSchema = z.object({
     .array(
       z.object({
         pageNumber: z.number().int().min(1).max(PDF_MAX_PAGES),
-        dataBase64: z.string().min(1).max(maxBase64Length(PDF_MAX_PAGE_BYTES)),
+        // One request's size, not the page limit: a bigger page goes up in parts, so a body larger than
+        // the platform accepts is refused here, before it is decoded.
+        dataBase64: z.string().min(1).max(maxBase64Length(PDF_PART_BYTES)),
       }),
     )
     .min(1)
     .max(PDF_MAX_PAGES_PER_REQUEST),
+});
+
+const putPagePartParamsSchema = z.object({
+  pdfKey: z.uuid(),
+  pageNumber: z.number().int().min(1).max(PDF_MAX_PAGES),
+  partNumber: z.number().int().min(1).max(PDF_MAX_PAGE_PARTS),
+  dataBase64: z.string().min(1).max(maxBase64Length(PDF_PART_BYTES)),
+});
+
+const commitPageParamsSchema = z.object({
+  pdfKey: z.uuid(),
+  pageNumber: z.number().int().min(1).max(PDF_MAX_PAGES),
+  partCount: z.number().int().min(1).max(PDF_MAX_PAGE_PARTS),
+  byteLength: z.number().int().min(1).max(PDF_MAX_PAGE_BYTES),
 });
 
 const pdfKeyParamsSchema = z.object({ pdfKey: z.uuid() });
@@ -40,6 +67,14 @@ export function parseBeginParams(raw: unknown): Parsed<BeginStoredPdfParams> {
 
 export function parsePutPagesParams(raw: unknown): Parsed<PutStoredPdfPagesParams> {
   return parseWith({ schema: putPagesParamsSchema, raw });
+}
+
+export function parsePutPagePartParams(raw: unknown): Parsed<PutStoredPdfPagePartParams> {
+  return parseWith({ schema: putPagePartParamsSchema, raw });
+}
+
+export function parseCommitPageParams(raw: unknown): Parsed<CommitStoredPdfPageParams> {
+  return parseWith({ schema: commitPageParamsSchema, raw });
 }
 
 export function parsePdfKeyParams(raw: unknown): Parsed<{ pdfKey: string }> {
