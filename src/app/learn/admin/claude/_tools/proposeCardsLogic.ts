@@ -2,6 +2,7 @@ import { z } from "zod";
 import { findToolUses } from "@/app/anthropic/anthropicLogic";
 import type { ChatTurn } from "@/app/anthropic/AnthropicTypes";
 import { PROPOSE_CARDS_TOOL_NAME } from "@/app/learn/admin/claude/claudeCardsConst";
+import { buildPhotoCredit, type StoredCommonsPhoto } from "@/app/learn/admin/claude/_tools/commonsLogic";
 import {
   findPictureProblem,
   proposedPictureSchema,
@@ -18,6 +19,22 @@ import type { CardAnswer, SaveStudyCardParams } from "@/app/studyDecks/studySect
 // Pure, so the validation, the numbering and the reading back of proposals can be tried without a store.
 // A proposal is not stored: it is the latest `proposeStudyCards` call in the turns that were kept, so a
 // turn that was trimmed out of the history takes its proposal with it.
+
+/**
+ * A Wikimedia Commons photo for the card, by the file title from a search result. Claude never supplies a
+ * URL: the server finds the file from the title, so a made-up title finds nothing.
+ */
+export const proposedCommonsPhotoSchema = z
+  .object({
+    fileTitle: z.string().min(6).max(300).startsWith("File:").describe('The file title exactly as the search result gave it, such as "File:Sitophilus oryzae.jpg".'),
+  })
+  .describe(
+    "Optional: a photo for the card, from Commons photos you were shown by searchCommonsImages. It is saved with the card, " +
+      "credited in the card's note, and shown before the learner answers, so it must not give the answer away. " +
+      "Use this or picture, not both.",
+  );
+
+export type ProposedCommonsPhoto = z.infer<typeof proposedCommonsPhotoSchema>;
 
 /**
  * One card as Claude sends it. The answer uses the server's own schema, so a card that passes here is
@@ -37,6 +54,7 @@ export const proposedCardInputSchema = z.object({
     .min(1)
     .describe("The PDF page number (not the printed page number) the card's content is on. The first, if it runs across pages."),
   picture: proposedPictureSchema.optional(),
+  commonsPhoto: proposedCommonsPhotoSchema.optional(),
 });
 
 export type ProposedCardInput = z.infer<typeof proposedCardInputSchema>;
@@ -49,6 +67,8 @@ export type ProposedCard = {
   sourcePage: number;
   /** Where on a page the card's picture is. Null for a card with none. */
   picture: ProposedPicture | null;
+  /** A Commons photo that is saved with the card on approval. Null for a card with none. */
+  commonsPhoto: ProposedCommonsPhoto | null;
 };
 
 /** `toolUseId` identifies the call, so an approved proposal can be told from a later one. */
@@ -58,12 +78,26 @@ export type Proposal = { toolUseId: string; cards: ProposedCard[] };
 export function findProposalProblems({
   cards,
   heldPageNumbers,
+  shownPhotoTitles,
 }: {
   cards: ProposedCardInput[];
   heldPageNumbers: ReadonlySet<number>;
+  /** The Commons file titles Claude was shown, so it cannot propose a photo it never saw. */
+  shownPhotoTitles: ReadonlySet<string>;
 }): string[] {
   const problems: string[] = [];
   cards.forEach((card, index) => {
+    if (card.commonsPhoto !== undefined) {
+      if (card.picture !== undefined) {
+        problems.push(`Card ${index + 1}: give it a picture or a commonsPhoto, not both.`);
+      }
+      if (!shownPhotoTitles.has(card.commonsPhoto.fileTitle)) {
+        problems.push(
+          `Card ${index + 1}: "${card.commonsPhoto.fileTitle}" is not a photo you were shown. Use a file title from a ` +
+            `searchCommonsImages result whose photo was attached.`,
+        );
+      }
+    }
     if (!heldPageNumbers.has(card.sourcePage)) {
       problems.push(
         `Card ${index + 1}: PDF page ${card.sourcePage} is not one of the pages you hold. Open it with showPages first, ` +
@@ -80,7 +114,12 @@ export function findProposalProblems({
 /** What Claude is told after a delivery: the numbered list it will be asked to revise. */
 export function formatProposalResult(cards: ProposedCardInput[]): string {
   const lines = cards.map((card, index) => {
-    const picture = card.picture === undefined ? "" : `, with a picture from PDF page ${card.picture.page}`;
+    const picture =
+      card.picture !== undefined
+        ? `, with a picture from PDF page ${card.picture.page}`
+        : card.commonsPhoto !== undefined
+          ? `, with the Commons photo ${card.commonsPhoto.fileTitle}`
+          : "";
     return `${index + 1}. ${card.prompt} (PDF page ${card.sourcePage}${picture})`;
   });
   return [
@@ -95,6 +134,27 @@ export function formatProposalResult(cards: ProposedCardInput[]): string {
 export function buildSourceNote({ fileName, pageNumber }: { fileName: string; pageNumber: number }): string {
   const suffix = `, PDF page ${pageNumber}`;
   return `${fileName.slice(0, CARD_NOTE_MAX_CHARS - suffix.length)}${suffix}`;
+}
+
+/**
+ * The note of a card with a Commons photo: the page, then the photo's credit. The credit is a license
+ * condition, so it is what is kept if the two do not fit in the note's limit, and the credit's own parts
+ * are already short (the author is clipped when read).
+ */
+export function buildCardNote({
+  fileName,
+  pageNumber,
+  photo,
+}: {
+  fileName: string;
+  pageNumber: number;
+  photo: StoredCommonsPhoto | null;
+}): string {
+  const source = buildSourceNote({ fileName, pageNumber });
+  if (photo === null) return source;
+  const credit = buildPhotoCredit(photo);
+  const both = `${source}. ${credit}`;
+  return both.length <= CARD_NOTE_MAX_CHARS ? both : credit.slice(0, CARD_NOTE_MAX_CHARS);
 }
 
 /** The proposal the manager has not approved yet, or null when there is none or it was already saved. */
@@ -112,8 +172,12 @@ export function findPendingProposal({
 /**
  * The saves for an approval, one per card, in the order Claude delivered them. Every key and position
  * comes from the plan, which is made once, so running this again after a failure produces the same saves
- * and the ones that already went through change nothing. A card carries no picture and no tags, and its
- * note names the PDF page, so the manager can find the source from the deck screen later.
+ * and the ones that already went through change nothing. A card has no tags, and its note names the PDF
+ * page, so the manager can find the source from the deck screen later.
+ *
+ * `photos` holds the Commons photos already stored, by card index. Such a card carries that image and the
+ * photo's credit in its note. `pictureKeys` holds the key of each box cut from a PDF page and stored, by card
+ * index. Such a card carries that image whole (`crop: null`: the stored picture is already only the box).
  */
 export function buildApprovalSaves({
   cards,
@@ -121,24 +185,32 @@ export function buildApprovalSaves({
   deckKey,
   sectionKey,
   fileName,
+  photos,
+  pictureKeys,
 }: {
   cards: ProposedCard[];
   plan: { cardKeys: string[]; firstSortOrder: number };
   deckKey: string;
   sectionKey: string;
   fileName: string;
+  photos: ReadonlyMap<number, StoredCommonsPhoto>;
+  pictureKeys: ReadonlyMap<number, string>;
 }): SaveStudyCardParams[] {
-  return cards.map((card, index) => ({
-    cardKey: plan.cardKeys[index],
-    deckKey,
-    sectionKey,
-    sortOrder: plan.firstSortOrder + index,
-    prompt: card.prompt.trim(),
-    answer: card.answer,
-    note: buildSourceNote({ fileName, pageNumber: card.sourcePage }),
-    tags: [],
-    image: null,
-  }));
+  return cards.map((card, index) => {
+    const photo = photos.get(index) ?? null;
+    const pictureKey = pictureKeys.get(index) ?? null;
+    return {
+      cardKey: plan.cardKeys[index],
+      deckKey,
+      sectionKey,
+      sortOrder: plan.firstSortOrder + index,
+      prompt: card.prompt.trim(),
+      answer: card.answer,
+      note: buildCardNote({ fileName, pageNumber: card.sourcePage, photo }),
+      tags: [],
+      image: photo !== null ? { imageKey: photo.imageKey, crop: null } : pictureKey !== null ? { imageKey: pictureKey, crop: null } : null,
+    };
+  });
 }
 
 /** The line that tells Claude the cards are in the deck. It goes at the start of the next prompt. */
@@ -154,8 +226,22 @@ export function buildApprovalNote({ cardCount, sectionTitle }: { cardCount: numb
  * conversation saved under an older schema must still be readable.
  */
 const savedProposalInputSchema = z.object({
-  cards: z.array(z.object({ prompt: z.string(), answer: z.unknown(), sourcePage: z.number(), picture: z.unknown().optional() })),
+  cards: z.array(
+    z.object({
+      prompt: z.string(),
+      answer: z.unknown(),
+      sourcePage: z.number(),
+      picture: z.unknown().optional(),
+      commonsPhoto: z.unknown().optional(),
+    }),
+  ),
 });
+
+/** Lenient like `readSavedPicture`: a photo that does not parse is no photo. */
+function readSavedCommonsPhoto(rawPhoto: unknown): ProposedCommonsPhoto | null {
+  const parsed = proposedCommonsPhotoSchema.safeParse(rawPhoto);
+  return parsed.success ? parsed.data : null;
+}
 
 function readSavedCards(rawInput: unknown): ProposedCard[] | null {
   const parsed = savedProposalInputSchema.safeParse(rawInput);
@@ -170,6 +256,7 @@ function readSavedCards(rawInput: unknown): ProposedCard[] | null {
       answer: answer.answer,
       sourcePage: savedCard.sourcePage,
       picture: readSavedPicture(savedCard.picture),
+      commonsPhoto: readSavedCommonsPhoto(savedCard.commonsPhoto),
     });
   }
   return cards;

@@ -52,10 +52,27 @@ export const removeStoredImage = createStandardThunk<StoredImageContract, "remov
   opName: "remove",
 });
 
+function upsertDoc({ state, saved }: { state: StoredImageState; saved: StoredImageDoc }): void {
+  const index = state.docs.findIndex((doc) => doc.imageKey === saved.imageKey);
+  if (index >= 0) {
+    state.docs[index] = saved;
+  } else {
+    state.docs.push(saved);
+  }
+}
+
 const storedImageSlice = createSlice({
   name: "storedImage",
   initialState,
   reducers: {
+    /**
+     * A picture the server stored on the client's behalf (the card helper copies a Commons photo into the
+     * store from its own route). Without it the client knows nothing of the picture, and a card that uses it
+     * shows nothing until the list is next loaded. The same upsert as a `create` that succeeded.
+     */
+    imageStored(state, action: PayloadAction<StoredImageDoc>) {
+      upsertDoc({ state, saved: action.payload });
+    },
     removalStarted(state, action: PayloadAction<string>) {
       state.removalReview = { imageKey: action.payload, assessment: null };
     },
@@ -68,13 +85,7 @@ const storedImageSlice = createSlice({
       state.docs = action.payload;
     });
     builder.addCase(createStoredImage.fulfilled, (state, action) => {
-      const saved = action.payload;
-      const index = state.docs.findIndex((doc) => doc.imageKey === saved.imageKey);
-      if (index >= 0) {
-        state.docs[index] = saved;
-      } else {
-        state.docs.push(saved);
-      }
+      upsertDoc({ state, saved: action.payload });
     });
     builder.addCase(assessRemoveStoredImage.fulfilled, (state, action) => {
       // Ignored if the user has already cancelled, or started on another picture.

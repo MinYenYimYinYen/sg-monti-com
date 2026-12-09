@@ -4,6 +4,7 @@ import type { ChatTurn, PageReferenceBlock, ToolUseBlock } from "@/app/anthropic
 import {
   PROPOSE_CARDS_TOOL_NAME,
   READ_SECTION_CARDS_TOOL_NAME,
+  SEARCH_COMMONS_IMAGES_TOOL_NAME,
   SHOW_PAGES_TOOL_NAME,
 } from "@/app/learn/admin/claude/claudeCardsConst";
 import type { CardTarget } from "@/app/learn/admin/claude/claudeCardsSlice";
@@ -31,6 +32,20 @@ export function collectPageReferences(turns: ChatTurn[]): PageReferenceBlock[] {
     }
   }
   return [...referencesById.values()];
+}
+
+/**
+ * The Commons file titles Claude was shown, from the turns that were kept. A card may only propose a photo
+ * in this set. A turn trimmed out of the history takes its photos with it, as it does its page references.
+ */
+export function collectShownPhotoTitles(turns: ChatTurn[]): Set<string> {
+  const titles = new Set<string>();
+  for (const message of flattenConversation(turns)) {
+    for (const block of message.content) {
+      if (block.type === "commonsImageReference") titles.add(block.fileTitle);
+    }
+  }
+  return titles;
 }
 
 /**
@@ -73,6 +88,9 @@ export function describeCardsToolCall(toolUse: ToolUseBlock): string | null {
     return `Delivered ${count} ${count === 1 ? "card" : "cards"} to the Proposals tab`;
   }
   if (toolUse.name === READ_SECTION_CARDS_TOOL_NAME) return "Read the section's saved cards";
+  if (toolUse.name === SEARCH_COMMONS_IMAGES_TOOL_NAME && "query" in input) {
+    return `Searched Wikimedia Commons for "${String(input.query)}"`;
+  }
   return null;
 }
 

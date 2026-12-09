@@ -7,6 +7,8 @@ import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCa
 import { AnswerView } from "@/app/learn/_components/AnswerView";
 import { studySectionSelect } from "@/app/studyDecks/studySections/studySectionSelect";
 import { PictureRegionPreview } from "@/app/learn/admin/claude/_components/PictureRegionPreview";
+import { commonsFilePageUrl, commonsPreviewUrl } from "@/app/learn/admin/claude/_tools/commonsLogic";
+import { COMMONS_PREVIEW_WIDTH_PX } from "@/app/learn/admin/claude/claudeCardsConst";
 import { findConversationPdfKey } from "@/app/learn/admin/claude/claudeCardsLogic";
 import { claudeCardsSelect } from "@/app/learn/admin/claude/claudeCardsSelect";
 import { useClaudeCards } from "@/app/learn/admin/claude/useClaudeCards";
@@ -44,7 +46,7 @@ export function ProposalsPanel() {
   const sectionTitle = target === null ? null : (sectionByKey.get(target.sectionKey)?.title ?? null);
   const canWrite = allows(can.studyCards.write);
   const isBusy = pendingText !== null || isApproving;
-  const hasPictures = proposal.cards.some((card) => card.picture !== null);
+  const hasPictures = proposal.cards.some((card) => card.picture !== null || card.commonsPhoto !== null);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -62,7 +64,7 @@ export function ProposalsPanel() {
       </div>
       {hasPictures && (
         <p className="shrink-0 border-b border-border bg-accent/10 px-3 py-2 text-xs text-muted-foreground">
-          Pictures are a preview for now: Approve saves the cards without them. Ask Claude to adjust a box if it is wrong.
+          Approve saves each picture with its card, exactly as shown here. Ask Claude to adjust a box if it is wrong.
         </p>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -76,7 +78,29 @@ export function ProposalsPanel() {
                 <span className="shrink-0 text-xs text-muted-foreground">PDF page {card.sourcePage}</span>
               </div>
               <AnswerView answer={card.answer} />
-              {card.picture !== null && pdfKey !== null ? (
+              {card.commonsPhoto !== null ? (
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs text-muted-foreground">
+                    Photo from Wikimedia Commons, saved with the card and credited in its note.{" "}
+                    <a
+                      className="underline"
+                      href={commonsFilePageUrl(card.commonsPhoto.fileTitle)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Check the source
+                    </a>
+                  </span>
+                  {/* A plain img: it is Wikimedia's own file, shown at this size for the manager to judge. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={commonsPreviewUrl({ fileTitle: card.commonsPhoto.fileTitle, widthPx: COMMONS_PREVIEW_WIDTH_PX })}
+                    alt={card.commonsPhoto.fileTitle}
+                    className="max-w-full rounded-md border border-border"
+                    style={{ width: COMMONS_PREVIEW_WIDTH_PX }}
+                  />
+                </div>
+              ) : card.picture !== null && pdfKey !== null ? (
                 <div className="flex flex-col gap-1">
                   <span className="text-xs text-muted-foreground">Picture, from PDF page {card.picture.page}:</span>
                   <PictureRegionPreview

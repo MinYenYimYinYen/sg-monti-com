@@ -56,7 +56,6 @@ export function WriteCardsWithClaudeButton({ deckKey, sectionKey }: { deckKey: s
     launchFor(nextTarget);
     router.push(CLAUDE_CARDS_HREF);
   }
-
   return (
     <>
       <Button

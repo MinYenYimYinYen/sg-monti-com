@@ -2,12 +2,14 @@ import { z } from "zod";
 import {
   MAX_DOCUMENT_BYTES,
   MAX_DOCUMENTS_PER_REQUEST,
+  MAX_IMAGE_BYTES,
+  MAX_IMAGES_PER_REQUEST,
   MAX_REQUEST_CHARS,
   MAX_SERVER_TOKENS_CAP,
   MAX_TOTAL_DOCUMENT_BYTES,
 } from "@/app/anthropic/anthropicConst";
 import { sendMessageParamsSchema, sendMessageWithReferencesParamsSchema } from "@/app/anthropic/anthropicSchema";
-import type { ChatMessage, DocumentBlock, SendMessageParams } from "@/app/anthropic/AnthropicTypes";
+import type { ChatMessage, DocumentBlock, ImageBlock, SendMessageParams } from "@/app/anthropic/AnthropicTypes";
 
 const CHARS_PER_TOKEN_ESTIMATE = 4;
 
@@ -33,7 +35,7 @@ function measureRequestChars(params: Pick<SendMessageParams, "system" | "message
   const messages = params.messages.map((message) => ({
     ...message,
     content: message.content.map((block) =>
-      block.type === "document" ? { ...block, source: { ...block.source, data: "" } } : block,
+        block.type === "document" || block.type === "image" ? { ...block, source: { ...block.source, data: "" } } : block,
     ),
   }));
   return JSON.stringify({ system: params.system, messages, tools: params.tools }).length;
@@ -84,6 +86,19 @@ export function checkSendMessageParams(params: SendMessageParams): ParsedSendMes
   // A reference means pages that were never read, so sending it would ask Claude about nothing.
   if (params.messages.some((message) => message.content.some((block) => block.type === "pageReference"))) {
     return { ok: false, message: "A page reference must be expanded into pages before the request is sent." };
+  }
+  if (params.messages.some((message) => message.content.some((block) => block.type === "commonsImageReference"))) {
+    return { ok: false, message: "A picture reference must be expanded into the picture before the request is sent." };
+  }
+
+  const images = params.messages.flatMap((message) =>
+    message.content.filter((block): block is ImageBlock => block.type === "image"),
+  );
+  if (images.length > MAX_IMAGES_PER_REQUEST) {
+    return { ok: false, message: `A request can carry ${MAX_IMAGES_PER_REQUEST} pictures at most.` };
+  }
+  if (images.some((image) => measureBase64Bytes(image.source.data) > MAX_IMAGE_BYTES)) {
+    return { ok: false, message: "A picture is too large to send." };
   }
 
   if (measureRequestChars(params) > MAX_REQUEST_CHARS) {

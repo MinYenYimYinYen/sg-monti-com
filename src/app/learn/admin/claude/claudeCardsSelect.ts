@@ -14,7 +14,9 @@ const selectApprovalPlan = (state: AppState) => state.claudeCards.approvalPlan;
 const selectIsApproving = (state: AppState) => state.claudeCards.isApproving;
 const selectUnannouncedApproval = (state: AppState) => state.claudeCards.unannouncedApproval;
 
-const selectTotals = createSelector([selectTurns], (turns) => sumConversationTotals(turns));
+const selectImageSearchAllowed = (state: AppState) => state.claudeCards.imageSearchAllowed;
+
+const selectTotals =createSelector([selectTurns], (turns) => sumConversationTotals(turns));
 const selectContextTokens = createSelector([selectTurns], (turns) => latestContextTokens(turns));
 
 /** The ranges in the turns Claude was actually given. A turn that was trimmed takes its ranges with it. */
@@ -34,6 +36,7 @@ export const claudeCardsSelect = {
   approvalPlan: selectApprovalPlan,
   isApproving: selectIsApproving,
   unannouncedApproval: selectUnannouncedApproval,
+  imageSearchAllowed: selectImageSearchAllowed,
   totals: selectTotals,
   contextTokens: selectContextTokens,
   heldPageReferences: selectHeldPageReferences,

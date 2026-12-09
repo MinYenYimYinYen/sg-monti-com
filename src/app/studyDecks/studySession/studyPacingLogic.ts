@@ -23,10 +23,11 @@ export type NewCardPace = {
 };
 
 /**
- * The days a learner has to see every unseen card: today through the last day the goal-date cap
- * allows, which is `goalBufferDays` before the goal (a card is not due later than that, so every
- * card comes up once more before the goal). Never less than 1, so a goal that is today or the day
- * after tomorrow still gets a pace.
+ * The work days (Mon–Fri) a learner has to see every unseen card: today through the last day the
+ * goal-date cap allows, which is `goalBufferDays` before the goal (a card is not due later than
+ * that, so every card comes up once more before the goal). Weekends are not counted, as employees
+ * study on work days. Never less than 1, so a goal that is today or the day after tomorrow still
+ * gets a pace.
  */
 export function countStudyDaysLeft({
   today,
@@ -38,7 +39,7 @@ export function countStudyDaysLeft({
   goalBufferDays: number;
 }): number {
   const lastStudyDay = dateStrings.subDays(goalDate, goalBufferDays);
-  return Math.max(1, dateRanges.calendarDaysBetween(today, lastStudyDay) + 1);
+  return Math.max(1, dateRanges.countWeekdays({ min: today, max: lastStudyDay }));
 }
 
 /** How many of the cards were first answered on the local day `day`. Those are the ones today's allowance has used. */

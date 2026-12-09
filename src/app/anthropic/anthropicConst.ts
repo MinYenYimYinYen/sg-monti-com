@@ -71,6 +71,15 @@ export const MAX_TOTAL_DOCUMENT_BYTES = 60_000_000;
  */
 export const MAX_DOCUMENT_CACHE_BREAKPOINTS = 3;
 
+/**
+ * Pictures one request may carry. They stay in the history and are resent on every call, at roughly 1 to 2
+ * thousand tokens each, so this bounds what a long search conversation can cost. Ours to raise.
+ */
+export const MAX_IMAGES_PER_REQUEST = 12;
+
+/** Decoded bytes of one picture. The same limit as a stored image, so what Claude saw can be stored. */
+export const MAX_IMAGE_BYTES = 500_000;
+
 /** How many model calls one prompt may take when tools are involved. */
 export const MAX_TOOL_ITERATIONS = 6;
 export const MAX_TOOL_RESULT_CHARS = 20_000;

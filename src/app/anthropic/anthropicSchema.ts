@@ -48,6 +48,14 @@ const pageReferenceBlockSchema = z
     `A page reference covers 1 to ${MAX_DOCUMENTS_PER_REQUEST} pages, first page before last.`,
   );
 
+// A title is untrusted text, so it is bounded here. Which files it may name is decided by the code that
+// fetches it, which only ever asks Wikimedia Commons.
+const commonsImageReferenceBlockSchema = z.object({
+  type: z.literal("commonsImageReference"),
+  fileTitle: z.string().min(6).max(300).startsWith("File:"),
+  widthPx: z.number().int().min(100).max(2000),
+});
+
 const contentBlockSchema = z.discriminatedUnion("type", [
   textBlockSchema,
   thinkingBlockSchema,
@@ -63,6 +71,7 @@ const contentBlockWithReferencesSchema = z.discriminatedUnion("type", [
   toolUseBlockSchema,
   toolResultBlockSchema,
   pageReferenceBlockSchema,
+  commonsImageReferenceBlockSchema,
 ]);
 
 // Exported so saved conversations are validated against the same shape the API accepts.

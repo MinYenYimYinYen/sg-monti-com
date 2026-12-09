@@ -33,7 +33,8 @@ export function ClaudeCardsConversation({ target }: { target: CardTarget }) {
   const [deckKeys] = useState([target.deckKey]);
   useStudySections(deckKeys);
 
-  const { sendPrompt, clearConversation } = useClaudeCards();
+  const { sendPrompt, clearConversation, setImageSearchAllowed } = useClaudeCards();
+  const imageSearchAllowed = useSelector(claudeCardsSelect.imageSearchAllowed);
   const turns = useSelector(claudeCardsSelect.turns);
   const pendingText = useSelector(claudeCardsSelect.pendingText);
   const totals = useSelector(claudeCardsSelect.totals);
@@ -91,6 +92,15 @@ export function ClaudeCardsConversation({ target }: { target: CardTarget }) {
           </div>
           <div className="flex shrink-0 flex-col gap-2 border-t border-border p-3">
             <UsageSummary totals={totals} contextTokens={contextTokens} />
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={imageSearchAllowed}
+                disabled={isSending}
+                onChange={(event) => setImageSearchAllowed(event.target.checked)}
+              />
+              Allow image search on Wikimedia Commons for my next message only
+            </label>
             <ChatInput
               disabled={isSending}
               placeholder="Say what the pages hold and what you need. Enter sends, Shift+Enter adds a line."

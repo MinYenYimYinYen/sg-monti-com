@@ -42,6 +42,15 @@ const getByServIds = createStandardThunk<AssignmentContract, "getByServIds">({
   },
 });
 
+// Same op as getByServIds but with no transformParams. After an upload the servIds are already
+// "loaded", so getByServIds would filter them all out and ask for nothing. This always fetches
+// the full history for the given servIds and upserts it over the stale docs.
+const reloadByServIds = createStandardThunk<AssignmentContract, "getByServIds">({
+  typePrefix: "assignment/reloadByServIds",
+  apiPath: "/assignment/api",
+  opName: "getByServIds",
+});
+
 const getBySchedDate = createStandardThunk<AssignmentContract, "getBySchedDate">({
   typePrefix: "assignment/getBySchedDate",
   apiPath: "/assignment/api",
@@ -74,6 +83,9 @@ const assignmentSlice = createSlice({
     builder.addCase(getByServIds.fulfilled, (state, action) => {
       state.docs = upsertDocs(state.docs, action.payload);
     });
+    builder.addCase(reloadByServIds.fulfilled, (state, action) => {
+      state.docs = upsertDocs(state.docs, action.payload);
+    });
     builder.addCase(getBySchedDate.fulfilled, (state, action) => {
       state.docs = upsertDocs(state.docs, action.payload);
     });
@@ -84,8 +96,9 @@ const assignmentSlice = createSlice({
       state.availableDates = action.payload;
     });
     // saveAssignments returns AssignmentDoc[] (the saved entries), not ServiceAssignmentDoc[].
-    // We don't update docs here — the next getByServIds call will pick up the new state.
-    // The optimistic update for lastAssigned is handled by the CSV upload flow.
+    // We don't update docs here: the payload holds only the new entries, not the full history
+    // that AssignmentUtils needs. useAssignments.saveAssignments follows a successful save with
+    // reloadByServIds, which brings the full docs into state.
   },
 });
 
@@ -93,6 +106,7 @@ export default assignmentSlice.reducer;
 export const assignmentActions = {
   ...assignmentSlice.actions,
   getByServIds,
+  reloadByServIds,
   getBySchedDate,
   getAvailableDates,
   getBySchedDateRange,

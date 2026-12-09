@@ -1,14 +1,19 @@
 import { z } from "zod";
 import type { AppDispatch, AppState } from "@/store";
 import { defineTool } from "@/app/anthropic/anthropicTools";
-import type { AnthropicTool, PageReferenceBlock } from "@/app/anthropic/AnthropicTypes";
+import type { AnthropicTool, CommonsImageReferenceBlock, PageReferenceBlock } from "@/app/anthropic/AnthropicTypes";
 import {
+  COMMONS_SHOWN_PHOTOS,
+  COMMONS_THUMBNAIL_WIDTHS_PX,
   MAX_PROPOSED_CARDS,
   PROPOSE_CARDS_TOOL_NAME,
   READ_SECTION_CARDS_MAX_CHARS,
   READ_SECTION_CARDS_TOOL_NAME,
+  SEARCH_COMMONS_IMAGES_TOOL_NAME,
   SHOW_PAGES_TOOL_NAME,
 } from "@/app/learn/admin/claude/claudeCardsConst";
+import { searchImagesViaClaudeCardsApi } from "@/app/learn/admin/claude/claudeCardsClient";
+import { formatCommonsHits } from "@/app/learn/admin/claude/_tools/commonsLogic";
 import { collectHeldPageNumbers, findConversationPdfKey } from "@/app/learn/admin/claude/claudeCardsLogic";
 import { claudeCardsSelect } from "@/app/learn/admin/claude/claudeCardsSelect";
 import {
@@ -41,10 +46,13 @@ export function createClaudeCardsTools({
   getState,
   dispatch,
   heldReferences,
+  shownPhotoTitles,
 }: {
   getState: () => AppState;
   dispatch: AppDispatch;
   heldReferences: PageReferenceBlock[];
+  /** The Commons photos Claude has been shown, like `heldReferences` a list the tools add to as the prompt goes on. */
+  shownPhotoTitles: Set<string>;
 }): AnthropicTool[] {
   const showPages = defineTool({
     name: SHOW_PAGES_TOOL_NAME,
@@ -103,6 +111,7 @@ export function createClaudeCardsTools({
       const problems = findProposalProblems({
         cards,
         heldPageNumbers: collectHeldPageNumbers({ references: heldReferences, pdfKey }),
+        shownPhotoTitles,
       });
       // One error for every bad card, so Claude fixes them in a single call. Nothing is delivered.
       if (problems.length > 0) {
@@ -151,5 +160,42 @@ export function createClaudeCardsTools({
     },
   });
 
-  return [showPages, readSectionCards, proposeStudyCards];
+  // Always offered, and gated when it runs: adding or removing a tool between prompts would change the
+  // start of the request and turn every cached page into a cache write.
+  const searchCommonsImages = defineTool({
+    name: SEARCH_COMMONS_IMAGES_TOOL_NAME,
+    description:
+      "Searches Wikimedia Commons for freely licensed photos, to find a clearer reference than the PDF has. " +
+      "It returns titles, licenses, authors, descriptions and links, not the images. It works only when the manager has " +
+      "allowed image search for this message; otherwise ask them to turn on \"Allow image search\" and ask again.",
+    input: z.object({
+      query: z.string().min(1).max(200).describe("Search words, such as a scientific name: \"Sitophilus oryzae\"."),
+    }),
+    run: async ({ query }) => {
+      if (!claudeCardsSelect.imageSearchAllowed(getState())) {
+        throw new Error(
+          "The manager has not allowed image search for this message. Do not search. Tell them which species you want " +
+            "photos of and why, and ask them to turn on \"Allow image search\" and reply.",
+        );
+      }
+      const hits = await searchImagesViaClaudeCardsApi(query);
+      const text = formatCommonsHits({ query, hits });
+      // The first few are attached so Claude can look at them. The route turns each reference into the
+      // photo, so no bytes pass through the browser.
+      const shown = hits.slice(0, COMMONS_SHOWN_PHOTOS);
+      if (shown.length === 0) return text;
+      // Recorded here, in the same step as the attachment, so a card in this same prompt can use the photo.
+      for (const hit of shown) shownPhotoTitles.add(hit.title);
+      return {
+        text: `${text}\nThe first ${shown.length} photos are attached after this result, each captioned with its file title.`,
+        attachments: shown.map((hit): CommonsImageReferenceBlock => ({
+          type: "commonsImageReference",
+          fileTitle: hit.title,
+          widthPx: COMMONS_THUMBNAIL_WIDTHS_PX[0],
+        })),
+      };
+    },
+  });
+
+  return [showPages, readSectionCards, proposeStudyCards, searchCommonsImages];
 }

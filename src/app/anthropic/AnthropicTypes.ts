@@ -38,6 +38,22 @@ export type DocumentBlock = {
  */
 export type PageReferenceBlock = { type: "pageReference"; pdfKey: string; firstPage: number; lastPage: number };
 
+/**
+ * A picture the model looks at. Server-built only, like `DocumentBlock`: the browser schemas do not accept
+ * it. A reference (`CommonsImageReferenceBlock`) stands in for it in the conversation.
+ */
+export type ImageBlock = {
+  type: "image";
+  source: { type: "base64"; media_type: "image/jpeg" | "image/png" | "image/webp"; data: string };
+};
+
+/**
+ * A pointer to a Wikimedia Commons photo, kept in the conversation in place of its bytes. The feature's
+ * server route turns it into an `ImageBlock` just before the call (`expandImageReferences`). `fileTitle` is
+ * the Commons title, such as "File:Sitophilus oryzae.jpg", and `widthPx` the thumbnail width asked for.
+ */
+export type CommonsImageReferenceBlock = { type: "commonsImageReference"; fileTitle: string; widthPx: number };
+
 export type ContentBlock =
   | TextBlock
   | ThinkingBlock
@@ -45,7 +61,9 @@ export type ContentBlock =
   | ToolUseBlock
   | ToolResultBlock
   | DocumentBlock
-  | PageReferenceBlock;
+  | PageReferenceBlock
+  | ImageBlock
+  | CommonsImageReferenceBlock;
 
 export type ChatMessage = { role: "user" | "assistant"; content: ContentBlock[] };
 
@@ -111,6 +129,11 @@ export type SendMessageParams = {
    * Server callers only: the browser schema does not accept it, so it is stripped there.
    */
   timeoutMs?: number;
+  /**
+   * How much the model thinks before and while answering. Lower spends fewer tokens on thinking, which
+   * count toward `maxTokens`. Left to the model's default when absent. Server callers only, like `timeoutMs`.
+   */
+  effort?: "low" | "medium" | "high";
 };
 
 export type SendMessageResult = {

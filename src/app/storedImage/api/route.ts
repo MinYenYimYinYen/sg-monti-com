@@ -1,11 +1,11 @@
 import { createRpcHandler } from "@/lib/api/createRpcHandler";
 import { HandlerMap } from "@/lib/api/types/rpcUtils";
 import { AppError } from "@/lib/errors/AppError";
-import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
+import { cleanMongoArray } from "@/lib/mongoose/cleanMongoObj";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
-import { getCurrentUserSaId } from "@/app/auth/_lib/currentUserServer";
 import { checkImageUpload } from "@/app/storedImage/_lib/checkImageUpload";
+import { storeImageBytes } from "@/app/storedImage/_lib/storeImageBytes";
 import { describeBlockers } from "@/lib/relationalDelete/relationalDelete";
 import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDeletion/studyDeletionRegistry";
 import { parseCreateParams, parseImageKeyParams } from "@/app/storedImage/storedImageSchema";
@@ -37,33 +37,8 @@ const handlers: HandlerMap<StoredImageContract> = {
       const checked = checkImageUpload({ dataBase64, mimeType });
       if (!checked.ok) throw validationError(checked.message);
 
-      const uploadedBySaId = await getCurrentUserSaId();
-      await connectToMongoDB();
-
-      // One atomic, insert-only step. `$setOnInsert` writes nothing when the key already exists, and
-      // `timestamps: false` keeps a repeat from bumping `updatedAt`, so we set both timestamps
-      // ourselves on insert. The filter supplies `imageKey`.
-      const now = new Date();
-      await StoredImageModel.updateOne(
-        { imageKey },
-        {
-          $setOnInsert: {
-            mimeType,
-            widthPx,
-            heightPx,
-            byteLength: checked.bytes.length,
-            data: checked.bytes,
-            uploadedBySaId,
-            createdAt: now,
-            updatedAt: now,
-          },
-        },
-        { upsert: true, timestamps: false },
-      );
-
-      const stored = await StoredImageModel.findOne({ imageKey }).select({ data: 0 }).lean();
-      if (!stored) throw validationError("The picture could not be saved. Try again.");
-      return { success: true, payload: cleanMongoObject(stored) };
+      const stored = await storeImageBytes({ imageKey, mimeType, widthPx, heightPx, bytes: checked.bytes });
+      return { success: true, payload: stored };
     },
   },
 

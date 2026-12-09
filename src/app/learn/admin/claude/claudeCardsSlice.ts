@@ -7,9 +7,10 @@ export type CardTarget = { deckKey: string; sectionKey: string };
 /**
  * What an approval has decided, kept so a retry after a partial failure saves the same cards under the
  * same keys and positions. A save is safe to repeat only if nothing about it changes, and the next free
- * position in the section changes as soon as the first card is saved.
+ * position in the section changes as soon as the first card is saved. `imageKeys` is one per card, used only
+ * by a card with a Commons photo: the same key on a retry makes the photo's save a repeat, not a second copy.
  */
-export type ApprovalPlan = { toolUseId: string; cardKeys: string[]; firstSortOrder: number };
+export type ApprovalPlan = { toolUseId: string; cardKeys: string[]; imageKeys: string[]; firstSortOrder: number };
 
 /** What Claude is told at the start of the next prompt, so it does not propose cards that are already saved. */
 export type UnannouncedApproval = { cardCount: number; sectionTitle: string };
@@ -38,6 +39,12 @@ type ClaudeCardsState = {
   approvalPlan: ApprovalPlan | null;
   isApproving: boolean;
   unannouncedApproval: UnannouncedApproval | null;
+  /**
+   * The manager allowed Claude to search Wikimedia Commons for the next prompt. It is the gate for
+   * `searchCommonsImages`, checked when the tool runs, and it is cleared when the prompt ends, so every
+   * search is something the manager chose for that message.
+   */
+  imageSearchAllowed: boolean;
 };
 
 const initialState: ClaudeCardsState = {
@@ -50,6 +57,7 @@ const initialState: ClaudeCardsState = {
   approvalPlan: null,
   isApproving: false,
   unannouncedApproval: null,
+  imageSearchAllowed: false,
 };
 
 const claudeCardsSlice = createSlice({
@@ -92,6 +100,10 @@ const claudeCardsSlice = createSlice({
       if (turn !== null && turn.replies.length > 0) state.unannouncedApproval = null;
       state.queuedReferences = [...requeuedReferences, ...state.queuedReferences];
       state.pendingText = null;
+      state.imageSearchAllowed = false;
+    },
+    imageSearchAllowedSet(state, action: PayloadAction<boolean>) {
+      state.imageSearchAllowed = action.payload;
     },
     approvalStarted(state) {
       state.isApproving = true;

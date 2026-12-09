@@ -131,6 +131,13 @@ function toSdkMessages({
           statusCode: 500,
         });
       }
+      if (block.type === "commonsImageReference") {
+        throw new AppError({
+          message: "A picture reference reached the Claude call without being expanded into the picture.",
+          type: "SERVER_ERROR",
+          statusCode: 500,
+        });
+      }
       if (block.type === "document") {
         const { cacheBreakpoint, ...document } = block;
         return cacheBreakpoint && cacheTtl
@@ -174,6 +181,7 @@ export async function sendToAnthropic(params: SendMessageParams): Promise<SendMe
         messages: toSdkMessages({ messages: params.messages, cacheTtl: params.cacheTtl }),
         // Top level, so the API keeps the cache point on the last block as the conversation grows.
         ...(params.cacheTtl ? { cache_control: { type: "ephemeral" as const, ttl: params.cacheTtl } } : {}),
+        ...(params.effort ? { output_config: { effort: params.effort } } : {}),
         ...(params.system ? { system: params.system } : {}),
         ...(params.tools && params.tools.length > 0
           ? {

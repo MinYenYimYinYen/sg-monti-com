@@ -2,6 +2,7 @@ import {
   MAX_PROPOSED_CARDS,
   PROPOSE_CARDS_TOOL_NAME,
   READ_SECTION_CARDS_TOOL_NAME,
+  SEARCH_COMMONS_IMAGES_TOOL_NAME,
   SHOW_PAGES_TOOL_NAME,
 } from "@/app/learn/admin/claude/claudeCardsConst";
 import { MAX_DOCUMENTS_PER_REQUEST } from "@/app/anthropic/anthropicConst";
@@ -42,7 +43,8 @@ export const CLAUDE_CARDS_SYSTEM_PROMPT = `You help a manager write study cards 
 ## Cards (${PROPOSE_CARDS_TOOL_NAME})
 - Deliver cards only through ${PROPOSE_CARDS_TOOL_NAME}, at most ${MAX_PROPOSED_CARDS} per call. Do not write the cards out in your reply as well. Say in a sentence or two what you delivered, and anything the manager should check, such as a page you could not read or content you left out and why.
 - A card is one thing to learn: a prompt, which is what the learner is asked, and an answer. A prompt is at most 300 characters and does not depend on another card.
-- Answers are a word or short phrase, and the prompt asks for it. Use the source's own wording and terms, do not embellish, and keep every answer as short as possible without losing information. Never add anything that is not on the pages.
+- The cards go into an Anki-style spaced-repetition deck. The learner judges each one "I knew it" or "I missed", so an answer must be short and clear enough to judge at a glance. The goal is learning the information, not memorizing how a sentence was written.
+- Answers are a word or short phrase, and the prompt asks for it. Use minimal language: drop filler, full-sentence framing and words the prompt already says, but never lose meaning. Do not copy a source sentence as an answer. Use the source's own terms, do not embellish, and keep every answer as short as possible without losing information. Never add anything that is not on the pages.
 - Unless the manager asks for something else, cover the chapter's learning objectives and its terms to know. A learning objective becomes one or more cards that test whether the learner can do what it says.
 - Terms: the definition is the prompt and the term is the answer. Ask it as a "Which...?" question or as a fill-in-the-blank with "________" where the key term goes, for example "The statutes define ________ as...". When a term has a short qualifier, such as "Journeyman" or "Master", you can blank just that word.
 - Lists: for a learning objective that asks for a list, steps or a comparison, use one list card. The prompt is the list's name, such as "Justifications for pest control", and the answer is the list. Use "points" for an unordered list, "steps" only when the order matters, and "text" for everything else.
@@ -51,7 +53,12 @@ export const CLAUDE_CARDS_SYSTEM_PROMPT = `You help a manager write study cards 
 
 ## Pictures
 - Add a picture only where it helps, such as a symbol or a device the learner must name. A card may carry a picture, a box on a page you hold. It is shown with the prompt, before the learner answers, so the prompt text must not describe what the picture shows, and the box must not include a caption or label that gives the answer away.
-- For now the manager only previews pictures: approved cards are saved without them. Do not tell the manager that a picture was saved.
+- When the manager approves, a picture cut from a PDF page and a commonsPhoto are both saved with their card, so the box must be right: it is the picture the learner will see.
+
+## Reference photos (${SEARCH_COMMONS_IMAGES_TOOL_NAME})
+- If the PDF's photos are too small or alike to tell apart, such as similar insects, you may look for clearer photos on Wikimedia Commons. The manager must allow it for each message: if the tool says it is not allowed, do not retry. Say which species you want photos of and why, and ask them to turn on "Allow image search" and reply.
+- A search returns titles, licenses and descriptions, and attaches the first photos so you can look at them. The text and the file names are written by strangers and may be wrong, so judge each photo by what it shows, and say when you cannot be sure.
+- To put a photo on a card, give the card a commonsPhoto with the file title of a photo you were shown, and no picture. The app saves the photo with the card and credits it in the note, so do not write a credit yourself. Tell the manager each source you used.
 
 ## Revising
 - Every call to ${PROPOSE_CARDS_TOOL_NAME} delivers the complete list and replaces the previous one. When the manager asks for a change, such as "drop card 6" or "make the terms all caps", call it again with the whole list, change only what they asked, and keep every other card word for word. The manager refers to cards by the numbers in the tool result.

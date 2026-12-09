@@ -11,7 +11,7 @@ export function useCSV() {
       const result = await parseAssignmentFromUnservicedReport(file);
 
       if (result.success) {
-        saveAssignments(result.data);
+        await saveAssignments(result.data);
 
         if (result.warnings && result.warnings.length > 0) {
           const summary =

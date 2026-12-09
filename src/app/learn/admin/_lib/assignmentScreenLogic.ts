@@ -1,4 +1,4 @@
-import { dateStrings } from "@/lib/primatives/dates/dateStrings";
+import { dateRanges, dateStrings } from "@/lib/primatives/dates/dateStrings";
 import type { DeckAssignmentDoc } from "@/app/studyDecks/deckAssignments/DeckAssignmentTypes";
 import type { StudyDeckDoc } from "@/app/studyDecks/StudyDeckTypes";
 
@@ -51,7 +51,7 @@ export function parseGoalDateInput(value: string): string | null | undefined {
 /** "3 days left", "due today", "2 days past": the goal date in words, or an empty string for none. */
 export function describeGoalDate({ goalDate, today }: { goalDate: string | null; today: string }): string {
   if (goalDate === null) return "";
-  const days = dateStrings.calendarDaysBetween(today, goalDate);
+  const days = dateRanges.calendarDaysBetween(today, goalDate);
   if (days === 0) return "due today";
   if (days > 0) return days === 1 ? "1 day left" : `${days} days left`;
   const past = -days;

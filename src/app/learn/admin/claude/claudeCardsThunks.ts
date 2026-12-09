@@ -3,14 +3,16 @@ import { buildChatTurn, flattenConversation } from "@/app/anthropic/anthropicLog
 import { runToolLoop } from "@/app/anthropic/anthropicToolLoop";
 import type { ChatMessage, ContentBlock } from "@/app/anthropic/AnthropicTypes";
 import { claudeSessionActions } from "@/app/claudeSession/claudeSessionSlice";
-import { sendViaClaudeCardsApi } from "@/app/learn/admin/claude/claudeCardsClient";
+import { sendViaClaudeCardsApi, storeCommonsImageViaClaudeCardsApi } from "@/app/learn/admin/claude/claudeCardsClient";
+import { storeProposedPicture } from "@/app/learn/admin/claude/claudeCardsPictureStore";
+import type { StoredCommonsPhoto } from "@/app/learn/admin/claude/_tools/commonsLogic";
 import {
   CLAUDE_CARDS_CACHE_TTL,
   CLAUDE_CARDS_MAX_TOKENS,
   CLAUDE_CARDS_MODEL,
   CLAUDE_CARDS_SESSION_KIND,
 } from "@/app/learn/admin/claude/claudeCardsConst";
-import { collectPageReferences, findConversationPdfKey } from "@/app/learn/admin/claude/claudeCardsLogic";
+import { collectPageReferences, collectShownPhotoTitles, findConversationPdfKey } from "@/app/learn/admin/claude/claudeCardsLogic";
 import { CLAUDE_CARDS_SYSTEM_PROMPT } from "@/app/learn/admin/claude/claudeCardsPrompt";
 import { claudeCardsSelect } from "@/app/learn/admin/claude/claudeCardsSelect";
 import { claudeCardsActions } from "@/app/learn/admin/claude/claudeCardsSlice";
@@ -19,6 +21,7 @@ import { buildApprovalNote } from "@/app/learn/admin/claude/_tools/proposeCardsL
 import { AppError } from "@/lib/errors/AppError";
 import { handleError } from "@/lib/errors/errorHandler";
 import { nextSortOrder } from "@/lib/primatives/typeUtils/reorderKeys";
+import { storedImageActions } from "@/app/storedImage/storedImageSlice";
 import { storedPdfSelect } from "@/app/storedPDF/storedPdfSelect";
 import { studyCardSelect } from "@/app/studyDecks/studySections/studyCards/studyCardSelect";
 import { studyCardActions } from "@/app/studyDecks/studySections/studyCards/studyCardSlice";
@@ -74,6 +77,7 @@ export const sendClaudeCardsPrompt =
           getState,
           dispatch,
           heldReferences: [...collectPageReferences(previousTurns), ...referencesForPrompt],
+          shownPhotoTitles: collectShownPhotoTitles(previousTurns),
         }),
       });
 
@@ -154,6 +158,7 @@ export const approveClaudeCardsProposal =
           : {
               toolUseId: proposal.toolUseId,
               cardKeys: proposal.cards.map(() => crypto.randomUUID()),
+              imageKeys: proposal.cards.map(() => crypto.randomUUID()),
               firstSortOrder: nextSortOrder(
                 (studyCardSelect.docsBySectionKey(state).get(target.sectionKey) ?? []).map((card) => card.sortOrder),
               ),
@@ -162,12 +167,48 @@ export const approveClaudeCardsProposal =
 
       const pdfKey = findConversationPdfKey(claudeCardsSelect.heldPageReferences(state));
       const fileName = (pdfKey === null ? undefined : storedPdfSelect.docByKey(state).get(pdfKey)?.fileName) ?? "the PDF";
+      // Photos are copied into the store first, because a card's save checks that its image exists. A photo
+      // that cannot be stored stops here with nothing saved, and the toast says which one.
+      const photos = new Map<number, StoredCommonsPhoto>();
+      for (const [index, card] of proposal.cards.entries()) {
+        if (card.commonsPhoto === null) continue;
+        const photo = await storeCommonsImageViaClaudeCardsApi({
+          imageKey: plan.imageKeys[index],
+          fileTitle: card.commonsPhoto.fileTitle,
+        });
+        // The server stored it, so the client is told: the card's picture needs the size from this list.
+        dispatch(storedImageActions.imageStored(photo.doc));
+        photos.set(index, photo);
+      }
+
+      // A box on a PDF page is cut out of the page here, in the browser that holds it, and stored the same way.
+      // A card with a Commons photo is never also given a box (`findProposalProblems`).
+      const pictureKeys = new Map<number, string>();
+      for (const [index, card] of proposal.cards.entries()) {
+        if (card.picture === null || card.commonsPhoto !== null) continue;
+        if (pdfKey === null) {
+          throw new AppError({
+            message: "No PDF pages are attached to this conversation, so a picture cannot be cut from them.",
+            type: "VALIDATION_ERROR",
+            statusCode: 400,
+          });
+        }
+        const isStored = await dispatch(
+          storeProposedPicture({ pdfKey, picture: card.picture, imageKey: plan.imageKeys[index] }),
+        );
+        // `createStoredImage` has toasted why. Stopping keeps the plan, so a second press finishes the job.
+        if (!isStored) return;
+        pictureKeys.set(index, plan.imageKeys[index]);
+      }
+
       const saves = buildApprovalSaves({
         cards: proposal.cards,
         plan,
         deckKey: target.deckKey,
         sectionKey: target.sectionKey,
         fileName,
+        photos,
+        pictureKeys,
       });
 
       for (const params of saves) {

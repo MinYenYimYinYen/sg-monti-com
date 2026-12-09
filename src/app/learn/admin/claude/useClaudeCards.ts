@@ -31,5 +31,17 @@ export function useClaudeCards() {
     dispatch(claudeCardsActions.conversationCleared());
   }
 
-  return { sendPrompt, approveProposal, queueReference, unqueueReference, launchFor, clearConversation };
+  function setImageSearchAllowed(allowed: boolean) {
+    dispatch(claudeCardsActions.imageSearchAllowedSet(allowed));
+  }
+
+  return {
+    sendPrompt,
+    approveProposal,
+    queueReference,
+    unqueueReference,
+    launchFor,
+    clearConversation,
+    setImageSearchAllowed,
+  };
 }

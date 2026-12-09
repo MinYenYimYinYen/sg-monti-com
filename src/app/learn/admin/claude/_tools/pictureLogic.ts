@@ -2,8 +2,8 @@ import { z } from "zod";
 import { CROP_MIN_FRACTION } from "@/app/learn/_lib/cropBox";
 
 // Pure, so the rules for a proposed picture and the layout of its preview can be tried without a store
-// or a browser. A picture is a place on a page Claude holds, not an image: nothing is cut out or stored
-// until a later step, so Claude never sees or invents an image key.
+// or a browser. A picture is a place on a page Claude holds, not an image: it is cut out and stored only
+// when the manager approves the card, so Claude never sees or invents an image key.
 
 /**
  * What the model is told about a picture is only what it does, not when to use one. Whether a card gets a
@@ -61,6 +61,41 @@ export function findPictureProblem({
 export function readSavedPicture(rawPicture: unknown): ProposedPicture | null {
   const parsed = proposedPictureSchema.safeParse(rawPicture);
   return parsed.success ? parsed.data : null;
+}
+
+export type PictureCaptureSize = {
+  /** The pdf.js scale at which the page is drawn: pixels per point. */
+  scale: number;
+  /** The canvas that holds only the box. */
+  widthPx: number;
+  heightPx: number;
+};
+
+/**
+ * How to draw only a picture's box at full detail. The canvas is the size of the box, not of the page, so a
+ * small box on a page costs a small canvas however sharp it is drawn: the page is drawn at the scale that
+ * makes the box `targetWidthPx` wide and shifted so the box lands on the canvas. Neither side of the canvas
+ * passes `maxSidePx`, so a tall narrow box is drawn smaller rather than asking for a huge canvas.
+ */
+export function pictureCaptureSize({
+  picture,
+  pageSize,
+  targetWidthPx,
+  maxSidePx,
+}: {
+  picture: ProposedPicture;
+  pageSize: { widthPoints: number; heightPoints: number };
+  targetWidthPx: number;
+  maxSidePx: number;
+}): PictureCaptureSize {
+  const boxWidthPoints = picture.width * pageSize.widthPoints;
+  const boxHeightPoints = picture.height * pageSize.heightPoints;
+  const scale = Math.min(targetWidthPx / boxWidthPoints, maxSidePx / boxWidthPoints, maxSidePx / boxHeightPoints);
+  return {
+    scale,
+    widthPx: Math.max(1, Math.round(boxWidthPoints * scale)),
+    heightPx: Math.max(1, Math.round(boxHeightPoints * scale)),
+  };
 }
 
 export type PictureRegionLayout = {
