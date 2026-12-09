@@ -130,8 +130,7 @@ export function CardFormDialog({
             <DialogHeader>
               <DialogTitle>{card === null ? "New card" : "Edit card"}</DialogTitle>
               <DialogDescription>
-                The prompt is what the learner is asked, and it can be shown either way round: for a list, it is
-                the list&apos;s name.
+                The prompt is what the learner is asked: for a list, it is the list&apos;s name.
               </DialogDescription>
             </DialogHeader>
 

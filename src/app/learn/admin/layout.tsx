@@ -14,6 +14,7 @@ const TABS: readonly GatedTab[] = [
   { label: "Decks", href: "/learn/admin", requirement: can.studyDecks.read },
   { label: "Assignments", href: "/learn/admin/assignments", requirement: can.deckAssignments.read },
   { label: "Progress", href: "/learn/admin/progress", requirement: can.studyProgress.read },
+  { label: "PDF Source", href: "/learn/admin/pdfSource", requirement: can.storedPdf.read },
 ];
 
 const ROOT_HREF = "/learn/admin";
@@ -22,7 +23,8 @@ const ROOT_HREF = "/learn/admin";
  * Gated on `studyDecks.read`, the data the whole area is built around (deck titles are needed on
  * every tab). Each tab is shown only to a user who can open it, and its page adds its own gates:
  * the card parts of the Decks tab add `studyCards.read`, Assignments adds `deckAssignments.read`,
- * `users.read` and `employees.read`, and Progress adds `studyProgress.read`.
+ * `users.read` and `employees.read`, Progress adds `studyProgress.read`, and PDF Source adds
+ * `storedPdf.read`.
  */
 export default function LearnAdminLayout({ children }: { children: React.ReactNode }) {
   return (
