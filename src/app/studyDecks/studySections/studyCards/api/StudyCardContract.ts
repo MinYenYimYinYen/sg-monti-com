@@ -3,6 +3,7 @@ import { DataResponse } from "@/lib/api/types/responses";
 import type { DeletionAssessment, DeletionResult } from "@/lib/relationalDelete/relationalDeleteTypes";
 import type {
   ReorderStudyCardsParams,
+  ResolveComplaintParams,
   SaveStudyCardParams,
   SaveStudyCardResult,
   SectionCardCount,
@@ -48,6 +49,27 @@ export interface StudyCardContract extends ApiContract {
   reorder: {
     params: ReorderStudyCardsParams;
     result: DataResponse<StudyCardDoc[]>;
+  };
+  /**
+   * Every card with at least one unresolved learner complaint, whole, so a manager can read the
+   * card beside what was said about it. Resolved complaints on those cards come back too: filter
+   * with `openComplaintsOf`. Gated by `studyCards.delete`, which is the manager's permission to act
+   * on a card that does not make sense (it is the same trust level as removing it). Learners file
+   * complaints through `studySession`, never here.
+   */
+  getComplaints: {
+    params: Record<string, never>;
+    result: DataResponse<StudyCardDoc[]>;
+  };
+  /**
+   * Marks one learner's open complaint on a card resolved, stamping who and when from the session.
+   * Returns the card as it now is. Refused if that learner has no open complaint on it (someone
+   * else resolved it first), so the screen's list is out of date. Gated by `studyCards.write`:
+   * resolving usually follows editing the card.
+   */
+  resolveComplaint: {
+    params: ResolveComplaintParams;
+    result: DataResponse<StudyCardDoc>;
   };
   /** What deleting a card would do, so the UI can warn before the user confirms. Reads only. */
   assessRemove: {

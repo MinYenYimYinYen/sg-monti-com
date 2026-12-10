@@ -4,6 +4,7 @@ import { AppError } from "@/lib/errors/AppError";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
+import { getCurrentUserSaId } from "@/app/auth/_lib/currentUserServer";
 import { describeBlockers } from "@/lib/relationalDelete/relationalDelete";
 import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDeletion/studyDeletionRegistry";
 import { findReorderProblem, keysNeedingNewPosition } from "@/lib/primatives/typeUtils/reorderKeys";
@@ -15,6 +16,7 @@ import {
   parseCardKeyParams,
   parseDeckKeysParams,
   parseReorderParams,
+  parseResolveComplaintParams,
   parseSaveParams,
 } from "@/app/studyDecks/studySections/studyCards/studyCardSchema";
 import { StudyCardModel } from "@/app/studyDecks/studySections/studyCards/StudyCardModel";
@@ -139,6 +141,55 @@ const handlers: HandlerMap<StudyCardContract> = {
 
       const reordered = await StudyCardModel.find({ sectionKey }).sort({ sortOrder: 1 }).lean();
       return { success: true, payload: cleanMongoArray(reordered) };
+    },
+  },
+
+  getComplaints: {
+    capability: can.studyCards.delete,
+    handler: async () => {
+      await connectToMongoDB();
+      // "Open" is a complaint with no `resolvedAt`: the same rule as `isComplaintOpen`.
+      const docs = await StudyCardModel.find({
+        userComplaints: { $elemMatch: { resolvedAt: { $exists: false } } },
+      }).lean();
+      return { success: true, payload: cleanMongoArray(docs) };
+    },
+  },
+
+  resolveComplaint: {
+    capability: can.studyCards.write,
+    handler: async (rawParams) => {
+      const parsed = parseResolveComplaintParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      const { cardKey, complainedBySaId } = parsed.params;
+
+      await connectToMongoDB();
+      const resolvedBySaId = await getCurrentUserSaId();
+
+      // One atomic write: it only matches while that learner's complaint is still open, so two
+      // managers resolving at once cannot both succeed. `timestamps: false` keeps `updatedAt` as the
+      // time the card's content last changed, which a complaint is not.
+      const openComplaint = { complainedBySaId, resolvedAt: { $exists: false } };
+      const result = await StudyCardModel.updateOne(
+        { cardKey, userComplaints: { $elemMatch: openComplaint } },
+        {
+          $set: {
+            "userComplaints.$[open].resolvedBySaId": resolvedBySaId,
+            "userComplaints.$[open].resolvedAt": new Date().toISOString(),
+          },
+        },
+        {
+          arrayFilters: [{ "open.complainedBySaId": complainedBySaId, "open.resolvedAt": { $exists: false } }],
+          timestamps: false,
+        },
+      );
+      if (result.matchedCount === 0) {
+        throw validationError("That complaint is already resolved, or the card no longer exists.");
+      }
+
+      const saved = await StudyCardModel.findOne({ cardKey }).lean();
+      if (!saved) throw validationError("The card could not be read back. Reload and try again.");
+      return { success: true, payload: cleanMongoObject(saved) };
     },
   },
 

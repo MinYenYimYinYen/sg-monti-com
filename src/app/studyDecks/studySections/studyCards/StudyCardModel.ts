@@ -23,6 +23,18 @@ const CardImageSchema = new Schema(
   { _id: false },
 );
 
+// No default on the resolved fields: "open" means `resolvedAt` is absent, and the queries rely on it.
+const UserComplaintSchema = new Schema(
+  {
+    complainedBySaId: { type: String, required: true },
+    issue: { type: String, required: true },
+    createdAt: { type: String, required: true },
+    resolvedBySaId: { type: String },
+    resolvedAt: { type: String },
+  },
+  { _id: false },
+);
+
 const StudyCardSchema = new Schema<StudyCardDoc>(
   {
     cardKey: { type: String, required: true, unique: true },
@@ -36,6 +48,7 @@ const StudyCardSchema = new Schema<StudyCardDoc>(
     note: { type: String, default: "" },
     tags: { type: [String], default: [] },
     image: { type: CardImageSchema, default: null },
+    userComplaints: { type: [UserComplaintSchema], default: [] },
   },
   { timestamps: true },
 );

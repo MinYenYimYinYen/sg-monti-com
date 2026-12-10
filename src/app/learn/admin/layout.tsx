@@ -6,6 +6,7 @@ import { PageLayout } from "@/components/PageLayout/PageLayout";
 import { TabNav } from "@/components/PageLayout/TabNav";
 import { GatedPanel } from "@/app/permission/_components/GatedPanel";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
+import { ComplaintsLoader } from "@/app/learn/admin/_components/ComplaintsLoader";
 import { useLearnAdminDeps } from "@/app/learn/admin/useLearnAdminDeps";
 import { visibleTabs, type GatedTab } from "@/app/learn/admin/_lib/visibleTabs";
 import { can } from "@/permission/can";
@@ -41,6 +42,8 @@ function LearnAdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <PageLayout>
+      {/* Beside the tabs, so every tab (and the deck list's flags) has the open reports. It checks its own gate. */}
+      <ComplaintsLoader />
       <PageLayout.Header
         left={
           <>

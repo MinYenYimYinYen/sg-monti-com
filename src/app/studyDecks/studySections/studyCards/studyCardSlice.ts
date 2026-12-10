@@ -6,6 +6,7 @@ import { isDeletionResultAction, removedKeysFor } from "@/lib/relationalDelete/d
 import type { DeletionAssessment } from "@/lib/relationalDelete/relationalDeleteTypes";
 import type { StudyCardContract } from "@/app/studyDecks/studySections/studyCards/api/StudyCardContract";
 import type { SectionCardCount, StudyCardDoc } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
+import { hasOpenComplaint } from "@/app/studyDecks/studySections/studyCards/studyCardLogic";
 
 /**
  * A delete the user has started and not yet confirmed. `assessment` is null while the server is
@@ -26,6 +27,13 @@ type StudyCardState = {
    * card is saved or deleted (it may go stale, by decision), only when a deck or section is removed.
    */
   sectionCardCounts: SectionCardCount[];
+  /**
+   * The cards that had an open learner complaint when last loaded, for the notifications tray. Kept
+   * apart from `docs`, whose meaning is "every card of the decks in `loadedDeckKeys`": mixing a few
+   * cards from unloaded decks into it would break that. A card leaves this list when its last open
+   * complaint is resolved or the card is deleted.
+   */
+  complaintCards: StudyCardDoc[];
   removalReview: RemovalReview | null;
 };
 
@@ -33,6 +41,7 @@ const initialState: StudyCardState = {
   docs: [],
   loadedDeckKeys: [],
   sectionCardCounts: [],
+  complaintCards: [],
   removalReview: null,
 };
 
@@ -72,6 +81,19 @@ export const reorderStudyCards = createStandardThunk<StudyCardContract, "reorder
   typePrefix: "studyCard/reorder",
   apiPath: API_PATH,
   opName: "reorder",
+});
+
+// No `transformParams`: it takes no params, and the loader's `staleTime` is what stops a repeat.
+export const getStudyCardComplaints = createStandardThunk<StudyCardContract, "getComplaints">({
+  typePrefix: "studyCard/getComplaints",
+  apiPath: API_PATH,
+  opName: "getComplaints",
+});
+
+export const resolveStudyCardComplaint = createStandardThunk<StudyCardContract, "resolveComplaint">({
+  typePrefix: "studyCard/resolveComplaint",
+  apiPath: API_PATH,
+  opName: "resolveComplaint",
 });
 
 export const assessRemoveStudyCard = createStandardThunk<StudyCardContract, "assessRemove">({
@@ -124,6 +146,21 @@ const studyCardSlice = createSlice({
       } else {
         state.docs.push(saved);
       }
+      // The tray shows the card beside the complaint, so an edit made from it must show there too.
+      const complaintIndex = state.complaintCards.findIndex((card) => card.cardKey === saved.cardKey);
+      if (complaintIndex >= 0) state.complaintCards[complaintIndex] = saved;
+    });
+    builder.addCase(getStudyCardComplaints.fulfilled, (state, action) => {
+      state.complaintCards = action.payload;
+    });
+    builder.addCase(resolveStudyCardComplaint.fulfilled, (state, action) => {
+      const resolved = action.payload;
+      // Also keep the card list current, if that deck is loaded: the complaint now carries who resolved it.
+      const docIndex = state.docs.findIndex((doc) => doc.cardKey === resolved.cardKey);
+      if (docIndex >= 0) state.docs[docIndex] = resolved;
+      state.complaintCards = hasOpenComplaint(resolved)
+        ? state.complaintCards.map((card) => (card.cardKey === resolved.cardKey ? resolved : card))
+        : state.complaintCards.filter((card) => card.cardKey !== resolved.cardKey);
     });
     // Optimistic: the order shows the moment a reorder is sent, so a drop does not snap back while
     // the server works. Only when the request holds exactly this section's cards, as the server
@@ -167,7 +204,10 @@ const studyCardSlice = createSlice({
     // any delete result keeps this module from importing the deck's thunks.
     builder.addMatcher(isDeletionResultAction, (state, action) => {
       const removedCardKeys = removedKeysFor({ result: action.payload, entity: "studyCard" });
-      if (removedCardKeys.size > 0) state.docs = state.docs.filter((doc) => !removedCardKeys.has(doc.cardKey));
+      if (removedCardKeys.size > 0) {
+        state.docs = state.docs.filter((doc) => !removedCardKeys.has(doc.cardKey));
+        state.complaintCards = state.complaintCards.filter((card) => !removedCardKeys.has(card.cardKey));
+      }
 
       // A removed deck has no cards left to load, and its key may never be used again.
       const removedDeckKeys = removedKeysFor({ result: action.payload, entity: "studyDeck" });
@@ -193,6 +233,8 @@ export const studyCardActions = {
   getStudyCardCounts,
   saveStudyCard,
   reorderStudyCards,
+  getStudyCardComplaints,
+  resolveStudyCardComplaint,
   assessRemoveStudyCard,
   removeStudyCard,
 };

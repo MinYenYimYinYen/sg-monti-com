@@ -1,6 +1,7 @@
 import { ApiContract } from "@/lib/api/types/ApiContract";
 import { DataResponse } from "@/lib/api/types/responses";
 import type { NewReviewParams } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogTypes";
+import type { SubmitCardComplaintParams } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
 import type {
   MyCard,
   MyDeckAssignment,
@@ -55,5 +56,17 @@ export interface StudySessionContract extends ApiContract {
   submitReview: {
     params: NewReviewParams;
     result: DataResponse<MyReview>;
+  };
+  /**
+   * Reports that a card does not make sense. The reporter is the caller, taken from the session, and
+   * the time is stamped by the server. The assignment must be the caller's and the card must be in
+   * its deck. A learner has one open complaint per card: a second is refused until a manager
+   * resolves the first, and the refusal says so. A retry of a report that did land hits the same
+   * refusal, which is harmless. The card, not the learner's own data, is what is written, and the
+   * learner never reads it back (`MyCard` carries no complaints). Gated by `studySession.write`.
+   */
+  submitCardComplaint: {
+    params: SubmitCardComplaintParams;
+    result: DataResponse<{ cardKey: string }>;
   };
 }

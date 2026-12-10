@@ -81,6 +81,13 @@ export const submitReview = createStandardThunk<StudySessionContract, "submitRev
   opName: "submitReview",
 });
 
+// No reducer cases: the learner never reads a complaint back, so nothing in this slice changes.
+export const submitCardComplaint = createStandardThunk<StudySessionContract, "submitCardComplaint">({
+  typePrefix: "studySession/submitCardComplaint",
+  apiPath: API_PATH,
+  opName: "submitCardComplaint",
+});
+
 const studySessionSlice = createSlice({
   name: "studySession",
   initialState,
@@ -203,6 +210,7 @@ export const studySessionActions = {
   getMyDeckProgress,
   getMyReviews,
   submitReview,
+  submitCardComplaint,
 };
 
 export default studySessionSlice.reducer;

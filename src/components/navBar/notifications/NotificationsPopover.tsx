@@ -1,5 +1,13 @@
 "use client";
 
+// TODO(notifications): the tray is shown by NavBar to anyone with `accessRequests.read`, but not
+// every section here is for that user, and a user who holds only another section's capability (for
+// example `studyCards.delete` for the flash card reports) never gets the tray at all. The plan:
+//   1. Each section gets its own permission gate.
+//   2. Only permitted sections render.
+//   3. If no sections would render, the tray icon is not shown in the nav bar.
+// Not being worked on yet. NavBar.tsx's `allows(can.accessRequests.read)` check goes with step 3.
+
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import { Inbox } from "lucide-react";
@@ -18,12 +26,15 @@ import {
 } from "@/style/components/popover";
 import { knowledgeBaseSelect } from "@/app/knowledgeBase/editor/knowledgeBaseSelect";
 import { TopicDetailReviewDialog } from "@/app/knowledgeBase/editor/_components/TopicDetailReviewDialog";
+import { studyCardSelect } from "@/app/studyDecks/studySections/studyCards/studyCardSelect";
+import { CardComplaintsLoader, useCanSeeCardComplaints } from "./CardComplaintsLoader";
 import { CountDot } from "./CountDot";
 import {
   KnowledgeBaseApprovalsLoader,
   useCanSeeKnowledgeBaseApprovals,
 } from "./KnowledgeBaseApprovalsLoader";
 import { PendingApprovalsList } from "./PendingApprovalsList";
+import { CardComplaintsNotice } from "./CardComplaintsNotice";
 import { PendingUsersList } from "./PendingUsersList";
 import { PendingResetsList } from "./PendingResetsList";
 
@@ -34,8 +45,13 @@ export function NotificationsPopover() {
     knowledgeBaseSelect.detailsPendingMyApproval,
   );
   const canSeeApprovals = useCanSeeKnowledgeBaseApprovals();
+  const canSeeCardComplaints = useCanSeeCardComplaints();
+  const openComplaintCount = useSelector(studyCardSelect.openComplaintCount);
   const totalPending =
-    pendingUsers.length + pendingResets.length + pendingApprovals.length;
+    pendingUsers.length +
+    pendingResets.length +
+    pendingApprovals.length +
+    openComplaintCount;
   const [open, setOpen] = useState(false);
   // Held here, not in the list: the popover content unmounts when it closes, and the dialog must outlive it.
   const [reviewDetailKey, setReviewDetailKey] = useState<string | null>(null);
@@ -48,6 +64,7 @@ export function NotificationsPopover() {
       />
       <Popover open={open} onOpenChange={setOpen}>
         <KnowledgeBaseApprovalsLoader />
+        <CardComplaintsLoader />
         <PopoverTrigger asChild>
           <Button
             variant="accent"
@@ -100,6 +117,19 @@ export function NotificationsPopover() {
                   <PendingResetsList />
                 </AccordionContent>
               </AccordionItem>
+              {canSeeCardComplaints && (
+                <AccordionItem value="cardComplaints" className="last:border-b-0">
+                  <AccordionTrigger>
+                    <span className="flex items-center gap-2">
+                      Flash Card Reports
+                      <CountDot count={openComplaintCount} />
+                    </span>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <CardComplaintsNotice onCloseAction={() => setOpen(false)} />
+                  </AccordionContent>
+                </AccordionItem>
+              )}
               {canSeeApprovals && (
                 <AccordionItem value="approvals" className="last:border-b-0">
                   <AccordionTrigger>

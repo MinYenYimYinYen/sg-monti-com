@@ -30,11 +30,14 @@ export function StudyCardView({
   hints,
   isSaving,
   onAnswerAction,
+  reportSlot = null,
 }: {
   face: StudyCardFace;
   hints: AnswerHints | null;
   isSaving: boolean;
   onAnswerAction: ((outcome: ReviewOutcome) => void) | null;
+  /** Where the learner's "report this card" trigger goes. A slot, not built here: a preview has none. */
+  reportSlot?: React.ReactNode;
 }) {
   const [isRevealed, setIsRevealed] = useState(false);
   const isPreview = onAnswerAction === null;
@@ -68,6 +71,7 @@ export function StudyCardView({
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {reportSlot !== null && <div className="-mb-2 flex justify-end">{reportSlot}</div>}
         {face.image !== null && (
           <CroppedPicture
             imageKey={face.image.imageKey}

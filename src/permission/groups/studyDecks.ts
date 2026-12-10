@@ -16,7 +16,10 @@ export const studyDecksGroup = defineGroup({
     studyDecks: { name: "Study decks", verbs: ["read", "write", "delete"] },
     // `read` lists the cards of a deck in every status, which is the author's view. `write` creates
     // and edits cards and attaches pictures. `delete` removes a card with every user's schedule and
-    // review history on it, and its picture too when no other card shows it.
+    // review history on it, and its picture too when no other card shows it. `delete` also reads the
+    // cards that learners have reported (`getComplaints`), which is what fills the flash card reports
+    // in the notifications tray: the people who can remove a card are the ones asked to look at it.
+    // Resolving a report takes `write`.
     studyCards: { name: "Study cards", verbs: ["read", "write", "delete"] },
     // `read` lists every user's assignments, which is the manager's view. `write` assigns a deck to
     // a user, sets its goal date and replaces an existing assignment. A new assignment also gives
@@ -32,7 +35,8 @@ export const studyDecksGroup = defineGroup({
     // about anyone else: each handler takes the caller from the session and never from the
     // request, so a student can only ever reach their own assignments. Not every handler needs its
     // own verb, so this resource has only the ones some handler checks. `read` loads the caller's
-    // assignments and their own review history. `write` records the caller's own answers.
+    // assignments and their own review history. `write` records the caller's own answers, and lets
+    // them report a card that does not make sense (`submitCardComplaint`, on a card of their own deck).
     studySession: { name: "Study session (own decks)", verbs: ["read", "write"] },
   },
 });

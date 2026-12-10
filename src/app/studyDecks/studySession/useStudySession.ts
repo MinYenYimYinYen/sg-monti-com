@@ -4,6 +4,7 @@ import { STUDY_SESSION_STALE_MS } from "@/app/studyDecks/studySession/studySessi
 import { studySessionActions } from "@/app/studyDecks/studySession/studySessionSlice";
 import type { CardSchedule } from "@/app/studyDecks/studySections/studyCards/cardSchedules/CardScheduleTypes";
 import type { NewReviewParams } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogTypes";
+import type { SubmitCardComplaintParams } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
 import { buildStudyMoreUpdate } from "@/app/studyDecks/studySession/studyMoreLogic";
 import type { StudyMorePlan } from "@/app/studyDecks/studySession/StudySessionTypes";
 
@@ -174,4 +175,28 @@ export function useSubmitReview() {
   }
 
   return { submitReview };
+}
+
+/**
+ * Returns the action that reports a card that does not make sense. It resolves when the request has
+ * finished, whether it worked or not (the thunk has already toasted a failure), so the dialog can
+ * close once it is done. A learner has one open report per card and the server enforces it, so a
+ * double tap or a retry is refused with a plain message and nothing is added twice. `force` because
+ * a failed report must be able to run again. This is the one success toast among the study hooks, by
+ * decision: closing the dialog is otherwise the learner's only sign that it was sent, and the report
+ * goes to a person they cannot see.
+ */
+export function useSubmitCardComplaint() {
+  const dispatch = useAppDispatch();
+
+  async function submitCardComplaint(params: SubmitCardComplaintParams) {
+    await dispatch(
+      studySessionActions.submitCardComplaint({
+        params,
+        config: { force: true, loadingMsg: "Sending...", successMsg: "Thanks, a manager will look at this card." },
+      }),
+    );
+  }
+
+  return { submitCardComplaint };
 }

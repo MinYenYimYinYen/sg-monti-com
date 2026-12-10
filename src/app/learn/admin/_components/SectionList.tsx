@@ -50,6 +50,7 @@ export function SectionList({
   const sectionsByDeckKey = useSelector(studySectionSelect.docsByDeckKey);
   const loadedDeckKeys = useSelector(studySectionSelect.loadedDeckKeys);
   const cardCountBySectionKey = useSelector(studyCardSelect.cardCountBySectionKey);
+  const openComplaintCountBySectionKey = useSelector(studyCardSelect.openComplaintCountBySectionKey);
   const allows = useSelector(userCapabilitiesSelect.allows);
   const isReordering = useSelector(selectIsReordering);
   const [formTarget, setFormTarget] = useState<SectionFormTarget>({ kind: "none" });
@@ -96,6 +97,7 @@ export function SectionList({
               key={sectionKey}
               section={section}
               cardCount={cardCountBySectionKey.get(sectionKey) ?? 0}
+              hasOpenComplaints={openComplaintCountBySectionKey.has(sectionKey)}
               canWrite={canWrite}
               canDelete={canDelete}
               isDraggable={canWrite && !isReordering}

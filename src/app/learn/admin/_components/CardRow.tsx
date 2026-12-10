@@ -6,6 +6,8 @@ import { Button } from "@/style/components/button";
 import { cn } from "@/style/utils";
 import type { DragRowHandlers } from "@/lib/hooks/useDragReorder";
 import type { StudyCardDoc } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
+import { openComplaintsOf } from "@/app/studyDecks/studySections/studyCards/studyCardLogic";
+import { CardComplaintsPopover } from "@/app/learn/admin/_components/CardComplaintsPopover";
 import { CardPicture } from "@/app/learn/admin/_components/CardPicture";
 import { answerFormatLabel } from "@/app/learn/admin/_lib/cardWording";
 
@@ -14,6 +16,9 @@ import { answerFormatLabel } from "@/app/learn/admin/_lib/cardWording";
  * controls on it. It only reports what the manager asked for. Controls are disabled, not hidden,
  * when their capability is missing. Dragged by anywhere on it to reorder, with handlers from
  * `useDragReorder` (see `SectionRow`).
+ *
+ * A card with an open learner complaint is tinted and carries a flag that opens the reports. It
+ * reads that from the card itself, so it needs nothing else loaded.
  */
 export function CardRow({
   card,
@@ -36,6 +41,8 @@ export function CardRow({
   onEditAction: () => void;
   onDeleteAction: () => void;
 } & DragRowHandlers) {
+  const openComplaintCount = openComplaintsOf(card).length;
+
   return (
     <li
       draggable={isDraggable}
@@ -44,7 +51,8 @@ export function CardRow({
       onDrop={onDropAction}
       onDragEnd={onDragEndAction}
       className={cn(
-        "flex items-center justify-between gap-3 rounded-md border border-border bg-card p-3",
+        "flex items-center justify-between gap-3 rounded-md border border-border p-3",
+        openComplaintCount > 0 ? "bg-destructive/20" : "bg-card",
         isDraggable && "cursor-grab active:cursor-grabbing",
         isDragging && "opacity-50",
       )}
@@ -60,6 +68,7 @@ export function CardRow({
         {card.image !== null && <CardPicture image={card.image} />}
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        {openComplaintCount > 0 && <CardComplaintsPopover card={card} openComplaintCount={openComplaintCount} />}
         <Button
           size="icon"
           variant="primary"

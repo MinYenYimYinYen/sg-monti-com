@@ -1,5 +1,7 @@
 import { z } from "zod";
 import {
+  COMPLAINT_ISSUE_MAX_CHARS,
+  COMPLAINT_SA_ID_MAX_CHARS,
   CARD_ANSWER_TEXT_MAX_CHARS,
   CARD_LIST_ENTRY_MAX_CHARS,
   CARD_LIST_MAX_ENTRIES,
@@ -12,7 +14,9 @@ import {
 import type {
   CardAnswer,
   ReorderStudyCardsParams,
+  ResolveComplaintParams,
   SaveStudyCardParams,
+  SubmitCardComplaintParams,
 } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
 
 // Pure and free of server imports, so the route and, later, an AI tool's server function share it.
@@ -106,6 +110,38 @@ export type ParsedCardKeyParams = { ok: true; params: { cardKey: string } } | { 
 
 export function parseCardKeyParams(raw: unknown): ParsedCardKeyParams {
   const parsed = cardKeyParamsSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: `Invalid request. ${z.prettifyError(parsed.error)}` };
+  return { ok: true, params: parsed.data };
+}
+
+const submitComplaintParamsSchema = z.object({
+  assignmentKey: z.uuid(),
+  cardKey: z.uuid(),
+  issue: text(COMPLAINT_ISSUE_MAX_CHARS),
+});
+
+export type ParsedSubmitComplaintParams =
+  | { ok: true; params: SubmitCardComplaintParams }
+  | { ok: false; message: string };
+
+/** What a learner sends to report a card. The learner and the time are never in it: the server supplies both. */
+export function parseSubmitComplaintParams(raw: unknown): ParsedSubmitComplaintParams {
+  const parsed = submitComplaintParamsSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: `Invalid request. ${z.prettifyError(parsed.error)}` };
+  return { ok: true, params: parsed.data };
+}
+
+const resolveComplaintParamsSchema = z.object({
+  cardKey: z.uuid(),
+  complainedBySaId: z.string().trim().min(1).max(COMPLAINT_SA_ID_MAX_CHARS),
+});
+
+export type ParsedResolveComplaintParams =
+  | { ok: true; params: ResolveComplaintParams }
+  | { ok: false; message: string };
+
+export function parseResolveComplaintParams(raw: unknown): ParsedResolveComplaintParams {
+  const parsed = resolveComplaintParamsSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: `Invalid request. ${z.prettifyError(parsed.error)}` };
   return { ok: true, params: parsed.data };
 }

@@ -29,6 +29,7 @@ export function DeckList({
 }) {
   const decks = useSelector(studyDeckSelect.docsByTitle);
   const cardCountByDeckKey = useSelector(studyCardSelect.cardCountByDeckKey);
+  const openComplaintCountByDeckKey = useSelector(studyCardSelect.openComplaintCountByDeckKey);
   const allows = useSelector(userCapabilitiesSelect.allows);
   const { startRemoval } = useStudyDeckRemoval();
   const [formTarget, setFormTarget] = useState<DeckFormTarget>({ kind: "none" });
@@ -55,13 +56,16 @@ export function DeckList({
       <ul className="flex flex-col gap-2">
         {decks.map((deck) => {
           const cardCount = cardCountByDeckKey.get(deck.deckKey) ?? 0;
+          const openComplaintCount = openComplaintCountByDeckKey.get(deck.deckKey) ?? 0;
           const isSelected = deck.deckKey === selectedDeckKey;
           return (
             <li
               key={deck.deckKey}
               className={cn(
-                "flex items-start justify-between gap-3 rounded-md border bg-card p-3",
-                isSelected ? "border-primary bg-primary/10" : "border-border",
+                "flex items-start justify-between gap-3 rounded-md border p-3",
+                // The selection stays visible through its border, so a flagged deck that is selected is still readable.
+                openComplaintCount > 0 ? "bg-destructive/20" : isSelected ? "bg-primary/10" : "bg-card",
+                isSelected ? "border-primary" : "border-border",
               )}
             >
               <button

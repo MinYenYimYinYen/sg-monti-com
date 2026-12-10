@@ -8,14 +8,17 @@ import type { DragRowHandlers } from "@/lib/hooks/useDragReorder";
 import type { StudySectionDoc } from "@/app/studyDecks/studySections/StudySectionTypes";
 
 /**
- * One section in the list: its title, card count and the controls on it. It only reports what the
- * manager asked for. Every control is disabled, not hidden, when its capability is missing. The
- * row is dragged by anywhere on it to reorder (`isDraggable` is false without `studyDecks.write`,
- * or while a reorder is in flight), and the drag handlers come from `useDragReorder`.
+ * One section in the list: its title, card count and the controls on it. A section with open learner
+ * reports among its cards is tinted (`hasOpenComplaints`), so a problem can be found from the list
+ * without opening each section. It only reports what the manager asked for. Every control is
+ * disabled, not hidden, when its capability is missing. The row is dragged by anywhere on it to
+ * reorder (`isDraggable` is false without `studyDecks.write`, or while a reorder is in flight), and
+ * the drag handlers come from `useDragReorder`.
  */
 export function SectionRow({
   section,
   cardCount,
+  hasOpenComplaints,
   canWrite,
   canDelete,
   isDraggable,
@@ -31,6 +34,7 @@ export function SectionRow({
 }: {
   section: StudySectionDoc;
   cardCount: number;
+  hasOpenComplaints: boolean;
   canWrite: boolean;
   canDelete: boolean;
   isDraggable: boolean;
@@ -48,8 +52,10 @@ export function SectionRow({
       onDrop={onDropAction}
       onDragEnd={onDragEndAction}
       className={cn(
-        "flex items-center justify-between gap-3 rounded-md border bg-card p-3",
-        isSelected ? "border-primary bg-primary/10" : "border-border",
+        "flex items-center justify-between gap-3 rounded-md border p-3",
+        // The selection stays visible through its border, so a flagged row that is selected is still readable.
+        hasOpenComplaints ? "bg-destructive/20" : isSelected ? "bg-primary/10" : "bg-card",
+        isSelected ? "border-primary" : "border-border",
         isDraggable && "cursor-grab active:cursor-grabbing",
         isDragging && "opacity-50",
       )}

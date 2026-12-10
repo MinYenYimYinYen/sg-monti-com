@@ -3,7 +3,8 @@ import { HandlerMap } from "@/lib/api/types/rpcUtils";
 import { AppError } from "@/lib/errors/AppError";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
-import { getCurrentUserName } from "@/app/auth/_lib/currentUserServer";
+import { getCurrentUserName, getCurrentUserSaId } from "@/app/auth/_lib/currentUserServer";
+import { parseSubmitComplaintParams } from "@/app/studyDecks/studySections/studyCards/studyCardSchema";
 import { StudyDeckModel } from "@/app/studyDecks/StudyDeckModel";
 import { StudyCardModel } from "@/app/studyDecks/studySections/studyCards/StudyCardModel";
 import { StudySectionModel } from "@/app/studyDecks/studySections/StudySectionModel";
@@ -156,6 +157,43 @@ const handlers: HandlerMap<StudySessionContract> = {
       const saved = await ReviewLogModel.findOne({ reviewKey }).lean();
       if (!saved) throw validationError("The answer could not be saved. Try again.");
       return { success: true, payload: toMyReview(saved) };
+    },
+  },
+
+  submitCardComplaint: {
+    capability: can.studySession.write,
+    handler: async (rawParams) => {
+      const parsed = parseSubmitComplaintParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      const { assignmentKey, cardKey, issue } = parsed.params;
+
+      await connectToMongoDB();
+      const userName = await getCurrentUserName();
+      const assignment = await DeckAssignmentModel.findOne({ assignmentKey, userName }, { deckKey: 1 }).lean();
+      if (!assignment) throw validationError("That deck is not assigned to you.");
+
+      const complainedBySaId = await getCurrentUserSaId();
+
+      // One atomic write: the filter only matches a card of this deck on which this learner has no
+      // open complaint, so a double tap or a retry cannot add a second. `timestamps: false` keeps
+      // `updatedAt` as the time the card's content last changed, which a complaint is not.
+      const result = await StudyCardModel.updateOne(
+        {
+          cardKey,
+          deckKey: assignment.deckKey,
+          userComplaints: { $not: { $elemMatch: { complainedBySaId, resolvedAt: { $exists: false } } } },
+        },
+        { $push: { userComplaints: { complainedBySaId, issue, createdAt: new Date().toISOString() } } },
+        { timestamps: false },
+      );
+      if (result.matchedCount > 0) return { success: true, payload: { cardKey } };
+
+      // Nothing matched: either the card is not in this deck, or the learner already reported it.
+      // Only this second read tells them apart, so the learner gets the right sentence.
+      if (!(await StudyCardModel.exists({ cardKey, deckKey: assignment.deckKey }))) {
+        throw validationError("That card is not in this deck, so it cannot be reported.");
+      }
+      throw validationError("You have already reported this card. A manager will look at it.");
     },
   },
 };

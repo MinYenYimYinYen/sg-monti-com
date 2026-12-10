@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import type { AppState } from "@/store";
+import { ReportCardDialog } from "@/app/learn/_components/ReportCardDialog";
 import { StudyCardView } from "@/app/learn/_components/StudyCardView";
 import { buildAnswerHints } from "@/app/learn/_lib/answerHints";
 import { STUDY_CONFIG } from "@/app/studyDecks/studyConfigConst";
@@ -45,5 +46,13 @@ export function ActiveStudyCard({ assignmentKey }: { assignmentKey: string }) {
     submitReview({ reviewKey, assignmentKey, cardKey: card.cardKey, outcome });
   }
 
-  return <StudyCardView face={card} hints={hints} isSaving={false} onAnswerAction={answer} />;
+  return (
+    <StudyCardView
+      face={card}
+      hints={hints}
+      isSaving={false}
+      onAnswerAction={answer}
+      reportSlot={<ReportCardDialog assignmentKey={assignmentKey} cardKey={card.cardKey} />}
+    />
+  );
 }

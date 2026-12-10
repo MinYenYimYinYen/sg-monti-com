@@ -4,7 +4,67 @@ import type {
   SaveStudyCardParams,
   SectionCardCount,
   StudyCardDoc,
+  UserComplaint,
 } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
+
+/** A complaint is open until a manager resolves it. The one definition: queries mirror it in Mongo as "no `resolvedAt`". */
+export function isComplaintOpen(complaint: Pick<UserComplaint, "resolvedAt">): boolean {
+  return complaint.resolvedAt === undefined;
+}
+
+/** A card's open complaints, oldest first. A card stored before complaints existed has none. */
+export function openComplaintsOf(card: Pick<StudyCardDoc, "userComplaints">): UserComplaint[] {
+  return (card.userComplaints ?? [])
+    .filter(isComplaintOpen)
+    .sort((first, second) => first.createdAt.localeCompare(second.createdAt));
+}
+
+/**
+ * The cards that have an open complaint, oldest complaint first, so the one waiting longest is on
+ * top. Cards without any are left out whatever the caller passed in.
+ */
+export function sortCardsByOldestOpenComplaint<TCard extends Pick<StudyCardDoc, "userComplaints">>(
+  cards: readonly TCard[],
+): TCard[] {
+  return cards
+    .filter((card) => openComplaintsOf(card).length > 0)
+    .sort((first, second) => openComplaintsOf(first)[0].createdAt.localeCompare(openComplaintsOf(second)[0].createdAt));
+}
+
+/** How many open complaints these cards hold in all: the number the tray's badge shows. */
+export function countOpenComplaints(cards: readonly Pick<StudyCardDoc, "userComplaints">[]): number {
+  return cards.reduce((total, card) => total + openComplaintsOf(card).length, 0);
+}
+
+/**
+ * How many open complaints sit under each deck (`key: "deckKey"`) or section (`key: "sectionKey"`),
+ * counted from the cards that have any. A deck or section with none is absent, so a row is flagged
+ * when the map `has` its key, and the same number says how many reports are under it. It works for a
+ * deck nobody has opened, because it reads the cards `getComplaints` returned, not the deck's own.
+ */
+export function countOpenComplaintsByKey<TKey extends "deckKey" | "sectionKey">({
+  cards,
+  key,
+}: {
+  cards: readonly Pick<StudyCardDoc, "userComplaints" | TKey>[];
+  key: TKey;
+}): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const card of cards) {
+    const openCount = openComplaintsOf(card).length;
+    if (openCount === 0) continue;
+    counts.set(card[key], (counts.get(card[key]) ?? 0) + openCount);
+  }
+  return counts;
+}
+
+/**
+ * Whether a card still has an open complaint after a resolve, so the list of cards with complaints
+ * knows when to drop one. The same test as the server's, kept pure so both read one rule.
+ */
+export function hasOpenComplaint(card: Pick<StudyCardDoc, "userComplaints">): boolean {
+  return (card.userComplaints ?? []).some(isComplaintOpen);
+}
 
 /**
  * The key of the picture a save takes off the card, or null. It is the stored card's picture when
