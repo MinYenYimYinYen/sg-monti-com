@@ -189,3 +189,6 @@ This project strictly separates concerns. When planning or executing tasks, dedu
 |**API**|Fetch raw data from external endpoints.|Target API file, DTO (Data Transfer Object) types.|
 
 **Execution Rule:** Use the WebStorm IDE Index MCP server (`ide_*` tools) to gather the required context. If you cannot find the necessary information, stop and ask whether to proceed with a generic file search. If the `ide_*` tools are not available in the current session, say so and ask before falling back to generic search.
+
+**If the `ide_*` tools are missing:** read `MCP-Notes.md` in the repo root for the fix steps (Cline config, port, reconnect). Read it only when the tools are unavailable, not otherwise.
+
