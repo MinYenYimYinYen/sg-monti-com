@@ -20,9 +20,11 @@ A resource is a data entity, never a feature or a screen. A feature is a composi
 3. Put a warning about a dangerous op in a code comment beside the resource. Leave `description` out unless the name leaves room for confusion, and let the user write it.
 4. Use `can.<resource>.<verb>` as the `capability` of every op in the handler map (see the `api-route` and `data-module` skills).
 
-### 2. Gate the page with `GatedPanel`
+### 2. Gate a page, or any client-side render, with `GatedPanel`
 
-`GatedPanel` (`src/app/permission/_components/GatedPanel.tsx`) takes a `requirement` and renders its children only when the user passes it. While the user's capabilities load it shows a loading message, and for a user without access it shows a notice instead of the screen. It stops a screen from showing when someone opens the URL directly.
+`GatedPanel` (`src/app/permission/_components/GatedPanel.tsx`) takes a `requirement` and renders its children only when the user passes it. It reads the user's capabilities from the store and waits for them to load, so its children mount only once the gate is open. It is the one way to gate what a client component renders or loads.
+
+**A page** uses the default. While the capabilities load it shows a loading message, and for a user without access it shows a notice instead of the screen. It stops a screen from showing when someone opens the URL directly.
 
 ```tsx
 <GatedPanel requirement={can.holidays.read}>
@@ -30,10 +32,20 @@ A resource is a data entity, never a feature or a screen. A feature is a composi
 </GatedPanel>
 ```
 
+**A section inside other UI** (a nav bar tray, an accordion item, a badge, a menu block) adds `renderNull`. It renders nothing while the capabilities load and nothing for a user who lacks the requirement, so no loading text or notice is left in the middle of the host UI. Wrap the whole piece, including its own wrapper element, so no empty shell remains:
+
+```tsx
+<GatedPanel requirement={can.studyCards.delete} renderNull>
+  <AccordionItem value="cardComplaints">...</AccordionItem>
+</GatedPanel>
+```
+
 - One primary capability per page, usually the `read` of the page's main data. A report gates on the data it is built around.
-- A simple page wraps its workspace in `page.tsx`. A tab-routed page gates once in `layout.tsx`, around `{children}` inside `PageLayout.Body`, so the header stays visible. Nest two panels only when a page truly needs two capabilities.
-- Mount the component that loads data inside the gate, so its load only fires once the gate is open.
-- **Load hooks take no permission flags.** Do not add a `canLoad` parameter and do not use `allows(can.x.read)` to skip a load. A refused load is handled centrally as one combined toast.
+- A simple page wraps its workspace in `page.tsx`. A tab-routed page gates once in `layout.tsx`, around `{children}` inside `PageLayout.Body`, so the header stays visible.
+- A requirement is one capability. When something needs two, nest two panels (the default notice for a page, `renderNull` for a section).
+- **Gating a load.** A hook cannot be called conditionally, and load hooks take no permission flags (no `canLoad`; do not use `allows(can.x.read)` to skip a load). Put the component that calls the hook inside a `GatedPanel`, so the load only fires for a user who holds the read. If the load must stay current while its UI is closed (a count on a button), mount that component beside the UI, still inside the gate, as the notifications tray does (`CardComplaintsLoader`).
+- **Gating a control.** A write or delete control is not a load: keep `allows(can.x.write)` to disable it (see below).
+- A refused load that slips through anyway is handled centrally as one combined toast, so a wrong or missing gate costs a toast and not a broken screen.
 
 ### 3. Propose disabling triggers
 

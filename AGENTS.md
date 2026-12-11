@@ -49,7 +49,7 @@ Task-specific procedures live in `.claude/skills/` and load on demand. Use the m
 - Reference: `src/lib/errors/errors.readme.md`. One `AppError` class plus `handleError`. **Operational** errors are safe to show the user; **non-operational** bugs are sanitized.
 - API routes use `createRpcHandler`, which returns structured JSON even for 500s. The client `api()` wrapper returns operational failures as data (`{ success: false }`) instead of throwing, so thunks can handle them.
 - Use `handleError(e, { silent: true })` to suppress toasts for expected errors.
-- A 403 for a missing capability is collected into one combined toast by the thunk factories. Load hooks take **no** permission flags (no `canLoad`): do not gate a load with `allows(can.x.read)`. Gate the page with `GatedPanel` and write controls with `allows(can.x.write)`. See `src/permission/permission.readme.md`, "A refused load (403)".
+- A 403 for a missing capability is collected into one combined toast by the thunk factories. Load hooks take **no** permission flags (no `canLoad`): do not gate a load with `allows(can.x.read)`. Gate a page, or any section of client UI, with `GatedPanel` (`renderNull` for a section inside other UI, such as a nav bar tray or an accordion item), and mount a load's component inside it. Gate write controls with `allows(can.x.write)`. See `src/permission/permission.readme.md`, "A refused load (403)".
 
 ## Data Modeling (Mongoose)
 

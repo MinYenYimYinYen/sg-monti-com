@@ -100,7 +100,13 @@ The client runs the same `hasCapability` against the store's `userCapabilities.m
 
 ## A refused load (403)
 
-**Load hooks do not take permission flags.** A hook that loads data (`useHoliday`, `useFlag`, a layout's deps hook) always fires its load. If the user lacks the read, the server answers 403 and the slice stays empty. Do not add a `canLoad` parameter, and do not build flags from `allows(can.x.read)` in a layout to skip a load. What stays gated is the page (`GatedPanel`, one primary capability per page) and the write and delete controls (`allows(can.x.write)`).
+**Load hooks do not take permission flags.** A hook that loads data (`useHoliday`, `useFlag`, a layout's deps hook) always fires its load. If the user lacks the read, the server answers 403 and the slice stays empty. Do not add a `canLoad` parameter, and do not build flags from `allows(can.x.read)` in a layout to skip a load.
+
+**Gate by mounting instead.** What decides whether a load runs is where its component is mounted. `GatedPanel` mounts its children only once the user's capabilities have loaded and the requirement passes, so a hook inside it never fires for a user who lacks the read, and there is no retry to arrange when the capabilities arrive. A page uses the default panel (loading text, then a "no access" notice). A section inside other UI uses `renderNull`, which renders nothing in both states. The notifications tray is the example: each accordion item and each loader component sits in its own `GatedPanel renderNull`. Write and delete controls are not loads, so they keep `allows(can.x.write)` to disable themselves. The usage rules are in `.claude/skills/permission/SKILL.md`, section 2.
+
+The refusal handling below is the safety net for a gate that is missing or too wide.
+
+**Not built: skipping a refused load in the thunk.** The thunk factories could skip a request the client already knows will be refused, which would let a plain deps hook replace the gated mount. It needs the op's capability on the client (the handler maps import Mongoose and cannot be imported there, so the capabilities would move to a file both sides import) and a retry for loads skipped before the capabilities arrive. `GatedPanel` covers the need without either, so this stays an option for later.
 
 How a 403 is handled, once, centrally:
 

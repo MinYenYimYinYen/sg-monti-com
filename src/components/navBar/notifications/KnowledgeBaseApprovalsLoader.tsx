@@ -1,15 +1,8 @@
 "use client";
 
-import { useSelector } from "react-redux";
-import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
+import { GatedPanel } from "@/app/permission/_components/GatedPanel";
 import { can } from "@/permission/can";
 import { useKnowledgeBaseDeps } from "@/app/knowledgeBase/editor/useKnowledgeBaseDeps";
-
-/** Whether the user may read everything the approvals list is built from. Same two reads as the knowledge base layout. */
-export function useCanSeeKnowledgeBaseApprovals() {
-  const allows = useSelector(userCapabilitiesSelect.allows);
-  return allows(can.knowledgeTopics.read) && allows(can.knowledgeSettings.read);
-}
 
 function LoadKnowledgeBaseDeps() {
   useKnowledgeBaseDeps();
@@ -17,7 +10,15 @@ function LoadKnowledgeBaseDeps() {
 }
 
 // Mounted outside the popover content, which unmounts when closed, so the count on the inbox button
-// stays current. The deps hook is only ever called for a user who holds both reads.
+// stays current. A hook cannot be called conditionally, so the component that calls it sits inside
+// the gate. The approvals list is built from the topics and the settings (the same two reads as the
+// knowledge base layout), so the load only fires for a user who holds both.
 export function KnowledgeBaseApprovalsLoader() {
-  return useCanSeeKnowledgeBaseApprovals() ? <LoadKnowledgeBaseDeps /> : null;
+  return (
+    <GatedPanel requirement={can.knowledgeTopics.read} renderNull>
+      <GatedPanel requirement={can.knowledgeSettings.read} renderNull>
+        <LoadKnowledgeBaseDeps />
+      </GatedPanel>
+    </GatedPanel>
+  );
 }

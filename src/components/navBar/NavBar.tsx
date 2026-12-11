@@ -9,14 +9,11 @@ import { NotificationsPopover } from "./notifications/NotificationsPopover";
 import { GlobalConfigMenu } from "./GlobalConfigMenu";
 import { UserPopover } from "./UserPopover";
 import { useNavBarDeps } from "./useNavBarDeps";
-import { can } from "@/permission/can";
-import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 
 export default function NavBar() {
   useNavBarDeps();
   const isAuthenticated = useSelector(authSelect.isAuthenticated);
   const isInitialized = useSelector(authSelect.isInitialized);
-  const allows = useSelector(userCapabilitiesSelect.allows);
 
   return (
     <nav
@@ -42,7 +39,7 @@ export default function NavBar() {
             </Button>
           ) : isAuthenticated ? (
             <>
-              {allows(can.accessRequests.read) && <NotificationsPopover />}
+              <NotificationsPopover />
 
               <GlobalConfigMenu />
               <UserPopover />
