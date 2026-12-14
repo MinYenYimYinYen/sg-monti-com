@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSelector } from "react-redux";
 import { Plus } from "lucide-react";
 import { BundleEditor } from "@/app/permission/_components/BundleEditor";
+import { isHardCodedBundleKey } from "@/app/permission/capabilityBundle/api/hardCodedBundles";
 import { capabilityBundleSelect } from "@/app/permission/capabilityBundle/capabilityBundleSelect";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { Button } from "@/style/components/button";
@@ -39,7 +40,9 @@ export function BundlesPanel() {
               >
                 <span className="text-sm font-medium text-foreground">{bundle.name}</span>
                 <span className="text-xs text-muted-foreground">
-                  {bundle.bundleKey} · {bundle.capabilities.length} capabilities ·{" "}
+                  {bundle.bundleKey}
+                  {isHardCodedBundleKey(bundle.bundleKey) ? " (built-in)" : ""} · {bundle.capabilities.length}{" "}
+                  capabilities ·{" "}
                   {holdersByBundleKey[bundle.bundleKey]?.length ?? 0} users
                 </span>
               </button>

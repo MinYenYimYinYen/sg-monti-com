@@ -1,5 +1,6 @@
 import UserModel from "@/app/auth/_models/UserModel";
 import { CapabilityBundleModel } from "@/app/permission/capabilityBundle/CapabilityBundleModel";
+import { withHardCodedBundles } from "@/app/permission/capabilityBundle/api/hardCodedBundles";
 import { UserCapabilitiesModel } from "@/app/permission/userCapabilities/UserCapabilitiesModel";
 import { UserCapabilitiesDoc } from "@/app/permission/userCapabilities/UserCapabilitiesTypes";
 import { Actor, loadActor } from "@/app/permission/_lib/capabilityLoaders";
@@ -57,7 +58,7 @@ export async function loadAssignmentContext({
   }
 
   const stored = await UserCapabilitiesModel.findOne({ userName: target.userName }).lean();
-  const bundles = await CapabilityBundleModel.find().lean();
+  const bundles = withHardCodedBundles(await CapabilityBundleModel.find().lean());
   return {
     actor,
     userName: target.userName,

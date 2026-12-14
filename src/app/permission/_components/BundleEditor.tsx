@@ -9,6 +9,7 @@ import { capabilityBundleSelect } from "@/app/permission/capabilityBundle/capabi
 import { useCapabilityBundle } from "@/app/permission/capabilityBundle/useCapabilityBundle";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { FormGroup } from "@/components/FormGroup";
+import { isHardCodedBundleKey } from "@/app/permission/capabilityBundle/api/hardCodedBundles";
 import { capabilityRegistry } from "@/permission/capabilityRegistry";
 import { saveBundle } from "@/permission/logic/bundleLogic";
 import {
@@ -59,7 +60,8 @@ export function BundleEditor({ bundleKey, onDoneAction }: BundleEditorProps) {
   const holders = holdersByBundleKey[bundleKey] ?? [];
   const diff = stored ? bundleRegistryDiff({ bundle: stored, registry: capabilityRegistry }) : null;
 
-  const canSave = result.ok && draft.name.trim() !== "" && changed && !keyTaken;
+  const builtIn = !isNew && isHardCodedBundleKey(bundleKey);
+  const canSave = result.ok && draft.name.trim() !== "" && changed && !keyTaken && !builtIn;
 
   function handleSave() {
     upsertBundle({
@@ -101,6 +103,7 @@ export function BundleEditor({ bundleKey, onDoneAction }: BundleEditorProps) {
           <Input
             id="bundle-name"
             value={draft.name}
+            disabled={builtIn}
             onChange={(event) => setDraft((previous) => ({ ...previous, name: event.target.value }))}
           />
         </FormGroup>
@@ -110,10 +113,12 @@ export function BundleEditor({ bundleKey, onDoneAction }: BundleEditorProps) {
         <Input
           id="bundle-description"
           value={draft.description}
+          disabled={builtIn}
           onChange={(event) => setDraft((previous) => ({ ...previous, description: event.target.value }))}
         />
       </FormGroup>
 
+      {builtIn && <Notice>This is a built-in bundle defined in code. It cannot be edited or deleted.</Notice>}
       {keyTaken && <Notice tone="warning">A bundle with that key already exists.</Notice>}
       {!isNew && diff && diff.stale.length > 0 && (
         <Notice tone="warning">
@@ -149,6 +154,7 @@ export function BundleEditor({ bundleKey, onDoneAction }: BundleEditorProps) {
         <CapabilityMatrix
           matrix={registryMatrix}
           held={new Set(draft.capabilities)}
+          disabled={builtIn}
           onToggleCellAction={({ cell, turnOn }) =>
             setDraft((previous) =>
               applyCellChange({
@@ -188,6 +194,7 @@ export function BundleEditor({ bundleKey, onDoneAction }: BundleEditorProps) {
           {changed ? "Discard" : "Close"}
         </Button>
         {!isNew &&
+          !builtIn &&
           (holders.length > 0 ? (
             <span className="ml-auto text-xs text-muted-foreground">
               Held by {holders.length} user(s), so it cannot be deleted.

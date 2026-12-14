@@ -11,9 +11,16 @@ import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { AppError } from "@/lib/errors/AppError";
 import { capabilityRegistry } from "@/permission/capabilityRegistry";
 import { saveBundle } from "@/permission/logic/bundleLogic";
+import { isHardCodedBundleKey, withHardCodedBundles } from "@/app/permission/capabilityBundle/api/hardCodedBundles";
 
 function validationError(message: string): AppError {
   return new AppError({ message, type: "VALIDATION_ERROR", statusCode: 400 });
+}
+
+function assertNotHardCoded(bundleKey: string): void {
+  if (isHardCodedBundleKey(bundleKey)) {
+    throw validationError(`"${bundleKey}" is a built-in bundle defined in code and cannot be changed.`);
+  }
 }
 
 const handlers: HandlerMap<CapabilityBundleContract> = {
@@ -22,7 +29,7 @@ const handlers: HandlerMap<CapabilityBundleContract> = {
     handler: async () => {
       await connectToMongoDB();
       const docs = await CapabilityBundleModel.find().lean();
-      return { success: true, payload: cleanMongoArray(docs) };
+      return { success: true, payload: withHardCodedBundles(cleanMongoArray(docs)) };
     },
   },
 
@@ -30,6 +37,7 @@ const handlers: HandlerMap<CapabilityBundleContract> = {
     capability: "superUser",
     handler: async (params) => {
       const bundleKey = assertText({ value: params.bundleKey, label: "Bundle key" });
+      assertNotHardCoded(bundleKey);
       const name = assertText({ value: params.name, label: "Name" });
       const { description, capabilities } = params;
       if (!Array.isArray(capabilities) || !capabilities.every((capability) => typeof capability === "string")) {
@@ -87,6 +95,7 @@ const handlers: HandlerMap<CapabilityBundleContract> = {
     capability: "superUser",
     handler: async (params) => {
       const bundleKey = assertText({ value: params.bundleKey, label: "Bundle key" });
+      assertNotHardCoded(bundleKey);
       await connectToMongoDB();
 
       const holderCount = await UserCapabilitiesModel.countDocuments({ bundleKeys: bundleKey });

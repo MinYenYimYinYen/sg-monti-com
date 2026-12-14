@@ -3,6 +3,7 @@ import UserModel from "@/app/auth/_models/UserModel";
 import { verifyAccessToken } from "@/app/auth/_lib/tokenUtils";
 import { AUTH_CONST } from "@/app/auth/_lib/authConst";
 import { CapabilityBundleModel } from "@/app/permission/capabilityBundle/CapabilityBundleModel";
+import { hardCodedBundlesForKeys } from "@/app/permission/capabilityBundle/api/hardCodedBundles";
 import { UserCapabilitiesModel } from "@/app/permission/userCapabilities/UserCapabilitiesModel";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { AppError } from "@/lib/errors/AppError";
@@ -30,9 +31,10 @@ export async function loadEffectiveCapabilities(userName: string): Promise<Capab
   const userDoc = await UserCapabilitiesModel.findOne({ userName }).lean();
   if (!userDoc) return [];
 
-  const bundles = userDoc.bundleKeys.length
+  const stored = userDoc.bundleKeys.length
     ? await CapabilityBundleModel.find({ bundleKey: { $in: userDoc.bundleKeys } }).lean()
     : [];
+  const bundles = [...hardCodedBundlesForKeys(userDoc.bundleKeys), ...stored];
 
   return resolveEffective({
     bundleKeys: userDoc.bundleKeys,
@@ -59,9 +61,10 @@ export async function loadUserNamesWithAccess(users: readonly AccessUser[]): Pro
   await connectToMongoDB();
   const holdings = await UserCapabilitiesModel.find().lean();
   const bundleKeys = [...new Set(holdings.flatMap((held) => held.bundleKeys))];
-  const bundles = bundleKeys.length
+  const stored = bundleKeys.length
     ? await CapabilityBundleModel.find({ bundleKey: { $in: bundleKeys } }).lean()
     : [];
+  const bundles = [...hardCodedBundlesForKeys(bundleKeys), ...stored];
   return userNamesWithAccess({ users, holdings, bundles, registry: capabilityRegistry });
 }
 
