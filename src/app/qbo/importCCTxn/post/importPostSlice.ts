@@ -1,10 +1,11 @@
-import { createSlice } from "@reduxjs/toolkit";
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { createStandardThunk } from "@/store/reduxUtil/thunkFactories";
 import { ImportPostContract } from "@/app/qbo/importCCTxn/post/api/ImportPostContract";
 import {
   BatchPreview,
   PostPreview,
   PostRowsResult,
+  RowsPreview,
 } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
 import { settledRun } from "@/app/qbo/importCCTxn/_lib/importBatchRunUtils";
 
@@ -19,6 +20,11 @@ const previewBatch = createStandardThunk<ImportPostContract, "previewBatch">({
   typePrefix: "importPost/previewBatch",
   apiPath: API_PATH,
   opName: "previewBatch",
+});
+const previewRows = createStandardThunk<ImportPostContract, "previewRows">({
+  typePrefix: "importPost/previewRows",
+  apiPath: API_PATH,
+  opName: "previewRows",
 });
 const postRows = createStandardThunk<ImportPostContract, "postRows">({
   typePrefix: "importPost/postRows",
@@ -36,6 +42,13 @@ type ImportPostState = {
   preview: PostPreview | null;
   /** The date range being reviewed for a batch post, and what the server says it would send. */
   batchPreview: BatchPreview | null;
+  /** What posting the review page's ready rows would send, and the confirmation that shows it. */
+  rowsPreview: RowsPreview | null;
+  /**
+   * The rows the person ignored when they started this run. Kept with the preview, so what they
+   * confirm is exactly what is dismissed, even if they change something behind the dialog.
+   */
+  runDismissRowIds: string[];
   /** The last posting or reconciling run, shown to the user until dismissed. */
   lastRun: PostRowsResult | null;
 };
@@ -43,6 +56,8 @@ type ImportPostState = {
 const initialState: ImportPostState = {
   preview: null,
   batchPreview: null,
+  rowsPreview: null,
+  runDismissRowIds: [],
   lastRun: null,
 };
 
@@ -55,6 +70,13 @@ const importPostSlice = createSlice({
     },
     closeBatchPreview(state) {
       state.batchPreview = null;
+    },
+    setRunDismissRowIds(state, action: PayloadAction<string[]>) {
+      state.runDismissRowIds = action.payload;
+    },
+    closeRowsPreview(state) {
+      state.rowsPreview = null;
+      state.runDismissRowIds = [];
     },
     clearResults(state) {
       state.lastRun = null;
@@ -73,9 +95,17 @@ const importPostSlice = createSlice({
     builder.addCase(previewBatch.fulfilled, (state, action) => {
       state.batchPreview = action.payload;
     });
+    builder.addCase(previewRows.pending, (state) => {
+      state.rowsPreview = null;
+    });
+    builder.addCase(previewRows.fulfilled, (state, action) => {
+      state.rowsPreview = action.payload;
+    });
     builder.addCase(postRows.fulfilled, (state, action) => {
       state.preview = null;
       state.batchPreview = null;
+      state.rowsPreview = null;
+      state.runDismissRowIds = [];
       state.lastRun = action.payload;
     });
     builder.addCase(reconcileRow.fulfilled, (state, action) => {
@@ -88,6 +118,7 @@ export const importPostActions = {
   ...importPostSlice.actions,
   previewPost,
   previewBatch,
+  previewRows,
   postRows,
   reconcileRow,
 };

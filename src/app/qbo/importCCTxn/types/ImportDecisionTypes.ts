@@ -21,8 +21,18 @@ export type DecisionDraft = {
   vendorPicks: VendorPick[];
   accountPicks: AccountPick[];
   confirmedRows: ConfirmedRow[];
-  /** Rows skipped for this record only. */
-  skippedRowIds: string[];
+  /**
+   * Rows the accountant ignores because they are handled in QuickBooks directly. Session only:
+   * never sent on Save, and lost on reload. They are stored as `dismissed` only when a post run
+   * is confirmed. An ignored row makes no decision, and its other inputs are disabled.
+   */
+  ignoredRowIds: string[];
+  /**
+   * Rows whose cardholder help flag the accountant resolved. Saved with everything else (unlike
+   * ignoring), because clearing the flag is what lets the row post. A resolved row is ready as if
+   * the flag were already gone.
+   */
+  resolvedFlagRowIds: string[];
   /** Families whose "Always?" box is ticked. */
   alwaysSkipMerchantKeys: string[];
 };
@@ -33,7 +43,8 @@ export type DecisionDraft = {
  */
 export type DecisionSource = "chosen" | "stored" | "inferred" | "none";
 
-export type SkipSource = "none" | "row" | "rule";
+/** `row` is ignored for this session; `rule` is an "always skip this merchant" family. */
+export type IgnoreSource = "none" | "row" | "rule";
 
 /** Primitives only, so a row can subscribe with shallowEqual and re-render only when it changes. */
 export type RowDecisionView = {
@@ -56,8 +67,14 @@ export type RowDecisionView = {
   isAccountInferred: boolean;
   /** A stored default that may be wrong, because the merchant has been posted to other accounts. */
   isDefaultAccountWorthALook: boolean;
-  isSkipped: boolean;
-  skipSource: SkipSource;
+  /** A cardholder asked for help with this row and nobody has resolved it. */
+  hasOpenFlag: boolean;
+  /** The accountant resolved the flag this session. Not saved yet. */
+  isFlagResolved: boolean;
+  /** Resolve is on offer: there is an open flag and both a vendor and an account are filled in. */
+  canResolveFlag: boolean;
+  isIgnored: boolean;
+  ignoreSource: IgnoreSource;
   isAlwaysSkip: boolean;
   /** Pending rows in this family, for the "Always?" label. */
   familyPendingCount: number;
@@ -88,23 +105,26 @@ export type DecisionViews = {
   familyViews: Map<string, FamilyDecisionView>;
 };
 
-/** One family to store: its vendor, default account and the descriptions a person confirmed. */
+/**
+ * One family to store: its vendor, default account and the descriptions a person confirmed. A
+ * part that is not decided yet is left out, so a half-mapping can be saved and finished later.
+ */
 export type MappingDecision = {
   merchantKey: string;
-  vendorId: string;
-  defaultAccountId: string;
+  vendorId?: string;
+  defaultAccountId?: string;
   confirmedDescriptions: string[];
 };
 
 /** A null accountId clears the row's own account, so it follows the family default. */
 export type RowAccountDecision = { rowId: string; accountId: string | null };
 
-/** Everything one Save sends. */
+/** Everything one Save sends. Ignored rows are not part of it: ignoring is session only. */
 export type SaveDecisionsParams = {
   mappingDecisions: MappingDecision[];
   rowAccountDecisions: RowAccountDecision[];
-  /** Rows skipped for this record only. */
-  skippedRowIds: string[];
+  /** Rows whose cardholder help flag is cleared. Applied after the mappings, which it depends on. */
+  resolveFlagRowIds: string[];
   /** Families to skip from now on. The server also skips their pending rows. */
   skipRuleMerchantKeys: string[];
 };

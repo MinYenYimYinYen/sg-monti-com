@@ -13,6 +13,9 @@ import { confirmedUpdateMode } from "@/app/qbo/importCCTxn/_lib/importConfirmUti
  * `otherAccountIds` null means "leave the list alone", which is what the Map tab's batch save
  * does: posting adds to that list on the server, so a browser's old copy must not replace it.
  * A non-null list replaces the stored one.
+ *
+ * `vendorId` or `defaultAccountId` left out means "leave that part alone", so a half-mapping can
+ * be stored and a missing part filled in later. Leaving the vendor out keeps the confirmed list.
  */
 export async function storeMerchantMapping({
   merchantKey,
@@ -24,8 +27,8 @@ export async function storeMerchantMapping({
 }: {
   merchantKey: string;
   ownerUserName: string | null;
-  vendorId: string;
-  defaultAccountId: string;
+  vendorId?: string;
+  defaultAccountId?: string;
   otherAccountIds: string[] | null;
   confirmedMerchants: string[];
 }): Promise<MerchantMapping> {
@@ -33,15 +36,21 @@ export async function storeMerchantMapping({
   const filter = { merchantKey, ownerUserName };
   const existing = await ImportMerchantMappingModel.findOne(filter).lean();
 
-  const mode = confirmedUpdateMode({
-    existingVendorId: existing ? existing.vendorId : null,
-    vendorId,
-  });
+  const mode =
+    vendorId === undefined
+      ? "add"
+      : confirmedUpdateMode({ existingVendorId: existing?.vendorId ?? null, vendorId });
 
-  const fields: Partial<MerchantMapping> = { vendorId, defaultAccountId };
+  const fields: Partial<MerchantMapping> = {};
+  if (vendorId !== undefined) fields.vendorId = vendorId;
+  if (defaultAccountId !== undefined) fields.defaultAccountId = defaultAccountId;
   if (otherAccountIds !== null) {
     fields.otherAccountIds = otherAccountIds;
-  } else if (existing && existing.defaultAccountId !== defaultAccountId) {
+  } else if (
+    existing?.defaultAccountId &&
+    defaultAccountId !== undefined &&
+    existing.defaultAccountId !== defaultAccountId
+  ) {
     // Only reachable if someone changed the default since this browser loaded it. The old
     // default is kept as one of the other accounts, so nothing a person chose is lost.
     fields.otherAccountIds = [...new Set([existing.defaultAccountId, ...existing.otherAccountIds])].filter(

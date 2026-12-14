@@ -33,8 +33,8 @@ const MerchantMappingSchema = new Schema<MerchantMapping>(
     merchantKey: { type: String, required: true },
     // Null means the mapping applies to everyone.
     ownerUserName: { type: String, default: null },
-    vendorId: { type: String, required: true },
-    defaultAccountId: { type: String, required: true },
+    vendorId: { type: String },
+    defaultAccountId: { type: String },
     otherAccountIds: { type: [String], default: [] },
     confirmedMerchants: { type: [String], default: [] },
   },

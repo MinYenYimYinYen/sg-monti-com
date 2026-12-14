@@ -55,7 +55,7 @@ export function assembleCheckInput({
   return {
     row,
     mapping,
-    vendor: mapping ? (context.vendorMap.get(mapping.vendorId) ?? null) : null,
+    vendor: mapping?.vendorId ? (context.vendorMap.get(mapping.vendorId) ?? null) : null,
     expenseAccount: expenseAccountId ? (context.accountMap.get(expenseAccountId) ?? null) : null,
     cardAccount: cardAccountId ? (context.accountMap.get(cardAccountId) ?? null) : null,
     bookCloseDate: context.bookCloseDate,

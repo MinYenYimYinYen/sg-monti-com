@@ -81,14 +81,14 @@ export function groupRowsIntoFamilies({
 }
 
 /**
- * Picks made on a skipped row, or in a family that is always skipped, do not count: a skipped row
- * makes no decision. They stay in the draft, so unskipping brings them back.
+ * Picks made on an ignored row, or in a family that is always skipped, do not count: an ignored
+ * row makes no decision. They stay in the draft, so restoring the row brings them back.
  */
 export function liveDraft(draft: DecisionDraft): DecisionDraft {
-  const skippedRowIds = new Set(draft.skippedRowIds);
+  const ignoredRowIds = new Set(draft.ignoredRowIds);
   const alwaysSkipKeys = new Set(draft.alwaysSkipMerchantKeys);
   const isLive = ({ rowId, merchantKey }: { rowId: string; merchantKey: string }) =>
-    !skippedRowIds.has(rowId) && !alwaysSkipKeys.has(merchantKey);
+    !ignoredRowIds.has(rowId) && !alwaysSkipKeys.has(merchantKey);
   return {
     ...draft,
     vendorPicks: draft.vendorPicks.filter(isLive),
@@ -116,7 +116,8 @@ export function buildFamilyView({
     vendorId: vendorPick?.vendorId ?? family.mapping?.vendorId ?? null,
     isVendorFromDraft: vendorPick !== undefined,
     defaultAccountId: family.mapping?.defaultAccountId ?? firstAccountPick?.accountId ?? null,
-    isDefaultAccountFromDraft: family.mapping === null && firstAccountPick !== undefined,
+    // A half-mapping with no default account takes the first pick, like a family with no mapping.
+    isDefaultAccountFromDraft: !family.mapping?.defaultAccountId && firstAccountPick !== undefined,
     isAlwaysSkip,
     pendingCount: family.rows.length,
   };

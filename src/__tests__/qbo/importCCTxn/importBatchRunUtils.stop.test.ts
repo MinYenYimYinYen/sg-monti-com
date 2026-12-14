@@ -94,7 +94,14 @@ describe("describeStop", () => {
 
 describe("summarizeRun", () => {
   function run(overrides: Partial<PostRowsResult>): PostRowsResult {
-    return { results: [], blockedRows: [], notAttemptedRowIds: [], stopReason: null, ...overrides };
+    return {
+      results: [],
+      blockedRows: [],
+      notAttemptedRowIds: [],
+      stopReason: null,
+      dismissedCount: 0,
+      ...overrides,
+    };
   }
 
   it("counts what posted and totals it in cents, so it can be compared with the statement", () => {

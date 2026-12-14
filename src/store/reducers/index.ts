@@ -54,7 +54,7 @@ import seasonIncreasesReducer from "@/app/priceIncrease/seasonIncreases/seasonIn
 import storedImageReducer from "@/app/storedImage/storedImageSlice";
 import studyDeckReducer from "@/app/studyDecks/studyDeckSlice";
 import studySectionReducer from "@/app/studyDecks/studySections/studySectionSlice";
-import deckCardReducer from "@/app/studyDecks/studySections/studyCards/studyCardSlice";
+import studyCardReducer from "@/app/studyDecks/studySections/studyCards/studyCardSlice";
 import deckAssignmentReducer from "@/app/studyDecks/deckAssignments/deckAssignmentSlice";
 import studySessionReducer from "@/app/studyDecks/studySession/studySessionSlice";
 import studyProgressReducer from "@/app/studyDecks/studyProgress/studyProgressSlice";
@@ -99,8 +99,7 @@ import { importCCTxnMappingReducer } from "@/app/qbo/importCCTxn/importCCTxnMapp
 import { importRowReducer } from "@/app/qbo/importCCTxn/rows/importRowSlice";
 import { importPostReducer } from "@/app/qbo/importCCTxn/post/importPostSlice";
 import { importDecisionReducer } from "@/app/qbo/importCCTxn/decisions/importDecisionSlice";
-import { studyReducer } from "@/app/study/studySlice";
-import { studyCardReducer } from "@/app/study/studyCardSlice";
+import { ccTxnEntryReducer } from "@/app/qbo/ccTxnEntry/ccTxnEntrySlice";
 
 const rootReducer = combineReducers({
   globalSettings: globalSettingsReducer,
@@ -183,6 +182,7 @@ const rootReducer = combineReducers({
   importRow: importRowReducer,
   importPost: importPostReducer,
   importDecision: importDecisionReducer,
+  ccTxnEntry: ccTxnEntryReducer,
   topic: topicReducer,
   topicDetail: topicDetailReducer,
   topicEditor: topicEditorReducer,
@@ -192,15 +192,13 @@ const rootReducer = combineReducers({
   storedImage: storedImageReducer,
   studyDeck: studyDeckReducer,
   studySection: studySectionReducer,
-  studyCard: deckCardReducer,
+  studyCard: studyCardReducer,
   deckAssignment: deckAssignmentReducer,
   studySession: studySessionReducer,
   studyProgress: studyProgressReducer,
   storedPdf: storedPdfReducer,
   storedPdfPageCache: storedPdfPageCacheReducer,
   pastedImage: pastedImageReducer,
-  study_DEP: studyReducer,
-  studyCard_DEP: studyCardReducer,
   askAway: askAwayReducer,
   claudeCards: claudeCardsReducer,
   capabilityBundle: capabilityBundleReducer,

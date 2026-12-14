@@ -4,6 +4,7 @@ import {
   BlockedRow,
   ImportRow,
   ImportRowStatus,
+  RowsPreview,
 } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
 import { parseIsoDate } from "@/app/qbo/importCCTxn/_lib/importCsvValues";
 
@@ -75,6 +76,16 @@ export function pickRowsInRange({
     );
 }
 
+/** Charges that can be posted, oldest first. Anything else among the rows is left out. */
+export function pickPostableRows(rows: ImportRow[]): ImportRow[] {
+  return rows
+    .filter((row) => isPostableStatus(row.status) && row.kind === "charge")
+    .sort(
+      (a, b) =>
+        a.transactionDate.localeCompare(b.transactionDate) || a.rowId.localeCompare(b.rowId),
+    );
+}
+
 export function toBlockedRow({
   row,
   problems,
@@ -106,27 +117,21 @@ export type BatchCandidate = {
 };
 
 /**
- * What a range would post. Rows with a problem are listed, not sent. The ready rows are cut to
- * the per-request cap, and the total, count and batch count describe only what will be sent.
+ * What a set of rows would post. Rows with a problem are listed, not sent. The ready rows are cut
+ * to the per-request cap, and the total, count and batch count describe only what will be sent.
  */
-export function summarizeBatchPreview({
+export function summarizeRowsPreview({
   candidates,
-  startDate,
-  endDate,
   unsettledRowCount,
 }: {
   candidates: BatchCandidate[];
-  startDate: string;
-  endDate: string;
   unsettledRowCount: number;
-}): BatchPreview {
+}): RowsPreview {
   const ready = candidates.filter((candidate) => candidate.problems.length === 0);
   const blocked = candidates.filter((candidate) => candidate.problems.length > 0);
   const toSend = ready.slice(0, MAX_ROWS_PER_REQUEST);
 
   return {
-    startDate,
-    endDate,
     readyRowIds: toSend.map((candidate) => candidate.row.rowId),
     readyCount: toSend.length,
     readyTotalCents: toSend.reduce((total, candidate) => total + candidate.row.amountCents, 0),
@@ -139,6 +144,21 @@ export function summarizeBatchPreview({
     ),
     unsettledRowCount,
   };
+}
+
+/** The same summary for a date range. Goes with the Post tab when that is removed. */
+export function summarizeBatchPreview({
+  candidates,
+  startDate,
+  endDate,
+  unsettledRowCount,
+}: {
+  candidates: BatchCandidate[];
+  startDate: string;
+  endDate: string;
+  unsettledRowCount: number;
+}): BatchPreview {
+  return { startDate, endDate, ...summarizeRowsPreview({ candidates, unsettledRowCount }) };
 }
 
 /**

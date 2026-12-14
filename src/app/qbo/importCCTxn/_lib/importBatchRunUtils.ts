@@ -99,6 +99,7 @@ export type PostRunSummary = {
   pendingCount: number;
   blockedCount: number;
   notAttemptedCount: number;
+  dismissedCount: number;
 };
 
 export function summarizeRun(run: PostRowsResult): PostRunSummary {
@@ -112,10 +113,11 @@ export function summarizeRun(run: PostRowsResult): PostRunSummary {
     pendingCount: counts.pending,
     blockedCount: run.blockedRows.length,
     notAttemptedCount: run.notAttemptedRowIds.length,
+    dismissedCount: run.dismissedCount,
   };
 }
 
 /** A run made only of settled rows, such as the result of looking rows up in QuickBooks. */
 export function settledRun(results: PostResult[]): PostRowsResult {
-  return { results, blockedRows: [], notAttemptedRowIds: [], stopReason: null };
+  return { results, blockedRows: [], notAttemptedRowIds: [], stopReason: null, dismissedCount: 0 };
 }

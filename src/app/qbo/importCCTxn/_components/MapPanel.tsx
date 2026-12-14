@@ -27,7 +27,8 @@ export function MapPanel() {
             <p className="text-sm text-muted-foreground">
               Choosing a vendor or account on one transaction fills in the same merchant&apos;s other
               transactions. Those are shaded and offer a tick to confirm. Nothing is saved until you
-              press Save.
+              press Save, and you can save before every row is finished. Ignore a row to leave it
+              for QuickBooks; that is not saved.
             </p>
             {displayRowIds.map((rowId) => (
               <MapRowLine key={rowId} rowId={rowId} />

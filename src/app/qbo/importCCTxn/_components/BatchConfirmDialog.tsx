@@ -132,7 +132,7 @@ export function BatchConfirmDialog() {
         <AlertDialogFooter>
           <AlertDialogCancel>{canPost ? "Cancel" : "Close"}</AlertDialogCancel>
           {canPost && (
-            <AlertDialogAction disabled={!mayPost} onClick={() => postRows(readyRowIds)}>
+            <AlertDialogAction disabled={!mayPost} onClick={() => postRows({ rowIds: readyRowIds })}>
               Post {readyCount} expense{readyCount === 1 ? "" : "s"}
             </AlertDialogAction>
           )}

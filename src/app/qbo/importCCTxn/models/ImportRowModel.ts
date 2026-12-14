@@ -1,6 +1,18 @@
 import { Schema } from "mongoose";
 import { createModel } from "@/lib/mongoose/createModel";
-import { ImportRow } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
+import {
+  ENTRY_FLAG_REASONS,
+  EntryFlag,
+  ImportRow,
+} from "@/app/qbo/importCCTxn/types/ImportRowTypes";
+
+const EntryFlagSchema = new Schema<EntryFlag>(
+  {
+    reason: { type: String, required: true, enum: [...ENTRY_FLAG_REASONS] },
+    proposedVendorId: { type: String },
+  },
+  { _id: false },
+);
 
 const ImportRowSchema = new Schema<ImportRow>(
   {
@@ -19,10 +31,12 @@ const ImportRowSchema = new Schema<ImportRow>(
     status: {
       type: String,
       required: true,
-      enum: ["pending", "skipped", "posting", "posted", "failed", "unknown"],
+      enum: ["pending", "skipped", "dismissed", "posting", "posted", "failed", "unknown"],
     },
     skipReason: { type: String },
     accountId: { type: String },
+    entryFlag: { type: EntryFlagSchema },
+    cardholderNote: { type: String },
     possibleDuplicateOfHash: { type: String },
     importBatchId: { type: String, required: true },
     fileName: { type: String, required: true },

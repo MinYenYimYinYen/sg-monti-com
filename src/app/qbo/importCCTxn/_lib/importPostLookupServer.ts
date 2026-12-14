@@ -12,7 +12,12 @@ import {
   FormatAccount,
   MerchantMapping,
 } from "@/app/qbo/importCCTxn/types/ImportCCTxnMappingTypes";
-import { BatchPreview, ImportRow, PostPreview } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
+import {
+  BatchPreview,
+  ImportRow,
+  PostPreview,
+  RowsPreview,
+} from "@/app/qbo/importCCTxn/types/ImportRowTypes";
 import { ImportRowModel } from "@/app/qbo/importCCTxn/models/ImportRowModel";
 import {
   ImportCardAssignmentModel,
@@ -24,8 +29,10 @@ import {
   resolveCardAccountId,
 } from "@/app/qbo/importCCTxn/_lib/importMappingUtils";
 import {
+  pickPostableRows,
   pickRowsInRange,
   summarizeBatchPreview,
+  summarizeRowsPreview,
   validateBatchRange,
 } from "@/app/qbo/importCCTxn/_lib/importBatchPlanUtils";
 import { buildCandidates, PostContext } from "@/app/qbo/importCCTxn/_lib/importPostContextUtils";
@@ -74,7 +81,7 @@ export async function buildCheckInput(row: ImportRow): Promise<PostCheckInput> {
   const cardAccountId = resolveCardAccountId({ cardAssignment, formatAccount });
 
   const [vendors, accounts, preferencesResponse] = await Promise.all([
-    mapping
+    mapping?.vendorId
       ? qboQueryAll<QboVendor>({ entity: "Vendor", where: `Id = '${mapping.vendorId}'` })
       : Promise.resolve([] as QboVendor[]),
     qboQueryAll<QboAccount>({ entity: "Account", where: "Active IN (true, false)" }),
@@ -165,6 +172,24 @@ export async function loadPostContext(): Promise<PostContext> {
     bookCloseDate: preferencesResponse.Preferences.AccountingInfoPrefs?.BookCloseDate ?? null,
   };
 }
+
+/**
+ * What posting these rows would send, without writing anything. Only charges that can still be
+ * posted are looked at; anything else among the ids is left out. The rows listed as ready are
+ * exactly the ones the confirmation posts. QuickBooks is not read at all when no row qualifies.
+ */
+export async function previewRows({ rowIds }: { rowIds: string[] }): Promise<RowsPreview> {
+  const rows = pickPostableRows(await loadRowsById([...new Set(rowIds)]));
+  await connectToMongoDB();
+  const unsettledRowCount = await ImportRowModel.countDocuments({
+    status: { $in: ["unknown", "posting"] },
+  });
+
+  if (rows.length === 0) return summarizeRowsPreview({ candidates: [], unsettledRowCount });
+  const context = await loadPostContext();
+  return summarizeRowsPreview({ candidates: buildCandidates({ rows, context }), unsettledRowCount });
+}
+
 
 /**
  * What posting a date range would send, without writing anything. Looks only at charges that can

@@ -7,9 +7,9 @@ import { importDecisionSelect } from "@/app/qbo/importCCTxn/decisions/importDeci
 import { useImportDecision } from "@/app/qbo/importCCTxn/decisions/useImportDecision";
 
 /**
- * Appears next to a skipped row. Ticking it skips every pending transaction of the merchant, now
+ * Appears next to an ignored row. Ticking it skips every pending transaction of the merchant, now
  * and in future imports, so the label says how many are waiting. It is not shown by default:
- * a merchant that sells both items and expenses (Amazon) should be skipped one row at a time.
+ * a merchant that sells both items and expenses (Amazon) should be ignored one row at a time.
  */
 export function SkipAlwaysCheckbox({ rowId }: { rowId: string }) {
   const view = useSelector(
@@ -18,7 +18,7 @@ export function SkipAlwaysCheckbox({ rowId }: { rowId: string }) {
   );
   const { setAlwaysSkip } = useImportDecision();
 
-  if (!view || !view.isSkipped) return null;
+  if (!view || !view.isIgnored) return null;
 
   const otherPendingCount = view.familyPendingCount - 1;
   const effect =

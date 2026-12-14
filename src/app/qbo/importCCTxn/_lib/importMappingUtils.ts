@@ -74,9 +74,14 @@ export function validateCardAssignment({
 export function validateMerchantMapping(merchantMapping: MerchantMapping): string[] {
   const problems: string[] = [];
   if (!merchantMapping.merchantKey.trim()) problems.push("Merchant key is required.");
-  if (!merchantMapping.vendorId) problems.push("A vendor is required.");
-  if (!merchantMapping.defaultAccountId) problems.push("A default account is required.");
-  if (merchantMapping.otherAccountIds.includes(merchantMapping.defaultAccountId)) {
+  // A half-mapping is allowed (a cardholder may know only one part), but an empty one says nothing.
+  if (!merchantMapping.vendorId && !merchantMapping.defaultAccountId) {
+    problems.push("A vendor or a default account is required.");
+  }
+  if (
+    merchantMapping.defaultAccountId &&
+    merchantMapping.otherAccountIds.includes(merchantMapping.defaultAccountId)
+  ) {
     problems.push("The default account should not also be listed as an other account.");
   }
   // A confirmation is only meaningful for a description that belongs to this merchant's family,

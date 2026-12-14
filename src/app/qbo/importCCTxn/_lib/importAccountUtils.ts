@@ -23,7 +23,7 @@ export function resolveRowAccountId({
   mapping: Pick<MerchantMapping, "defaultAccountId"> | null;
 }): string | null {
   if (rowAccountId) return rowAccountId;
-  return mapping ? mapping.defaultAccountId : null;
+  return mapping?.defaultAccountId ?? null;
 }
 
 /**
@@ -76,7 +76,8 @@ export function shouldRememberAccount({
 
 /** The merchant's default first, then the other accounts. These are listed first in the dropdown. */
 export function accountIdsUsedForMerchant(mapping: MappingAccounts): Set<string> {
-  return new Set([mapping.defaultAccountId, ...mapping.otherAccountIds]);
+  const defaultAccountIds = mapping.defaultAccountId ? [mapping.defaultAccountId] : [];
+  return new Set([...defaultAccountIds, ...mapping.otherAccountIds]);
 }
 
 /** Names of the other accounts, for the indicator's tooltip. An account QuickBooks no longer lists shows by id. */

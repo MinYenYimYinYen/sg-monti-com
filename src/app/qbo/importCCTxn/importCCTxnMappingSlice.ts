@@ -62,6 +62,11 @@ const confirmMerchant = createStandardThunk<ImportCCTxnMappingContract, "confirm
   apiPath: API_PATH,
   opName: "confirmMerchant",
 });
+const clearMappingPart = createStandardThunk<ImportCCTxnMappingContract, "clearMappingPart">({
+  typePrefix: "importCCTxnMapping/clearMappingPart",
+  apiPath: API_PATH,
+  opName: "clearMappingPart",
+});
 const deleteMerchantMapping = createStandardThunk<
   ImportCCTxnMappingContract,
   "deleteMerchantMapping"
@@ -154,6 +159,24 @@ const importCCTxnMappingSlice = createSlice({
       if (index === -1) state.merchantMappings.push(saved);
       else state.merchantMappings[index] = saved;
     });
+    // The server returns the mappings that kept something and the ones left empty and deleted, so
+    // the list matches the database without a reload.
+    builder.addCase(clearMappingPart.fulfilled, (state, action) => {
+      const { saved, deleted } = action.payload;
+      for (const mapping of saved) {
+        const index = state.merchantMappings.findIndex(
+          (m) => m.merchantKey === mapping.merchantKey && m.ownerUserName === mapping.ownerUserName,
+        );
+        if (index === -1) state.merchantMappings.push(mapping);
+        else state.merchantMappings[index] = mapping;
+      }
+      state.merchantMappings = state.merchantMappings.filter(
+        (m) =>
+          !deleted.some(
+            (gone) => gone.merchantKey === m.merchantKey && gone.ownerUserName === m.ownerUserName,
+          ),
+      );
+    });
     builder.addCase(deleteMerchantMapping.fulfilled, (state, action) => {
       const deleted = action.payload;
       state.merchantMappings = state.merchantMappings.filter(
@@ -209,6 +232,7 @@ export const importCCTxnMappingActions = {
   getMerchantMappings,
   upsertMerchantMapping,
   confirmMerchant,
+  clearMappingPart,
   deleteMerchantMapping,
   getSkipRules,
   upsertSkipRule,

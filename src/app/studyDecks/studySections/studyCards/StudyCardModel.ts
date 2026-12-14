@@ -2,8 +2,7 @@ import { Schema } from "mongoose";
 import { createModel } from "@/lib/mongoose/createModel";
 import type { StudyCardDoc } from "@/app/studyDecks/studySections/studyCards/StudyCardTypes";
 
-// Types live in StudyCardTypes.ts. The old `study` module's card model is named StudyCard_DEP, so
-// this name is free.
+// Types live in StudyCardTypes.ts.
 
 const CardImageCropSchema = new Schema(
   {

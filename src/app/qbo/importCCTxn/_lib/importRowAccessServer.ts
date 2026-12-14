@@ -29,7 +29,9 @@ export async function getImportingUserName(): Promise<string> {
 }
 
 /**
- * Rows that still need a decision or a retry. Posted rows are history and are not loaded.
+ * Rows that still need a decision or a retry. Posted, skipped and dismissed rows are history (or
+ * handled outside this app) and are not loaded. They stay stored, so their hash still blocks a
+ * re-import.
  *
  * A row stores the merchant key it was imported under. If the key rules have changed since, the
  * stored key is brought up to date here, so the row matches mappings and skip rules made under
@@ -39,7 +41,7 @@ export async function getImportingUserName(): Promise<string> {
 export async function loadOpenImportRows(): Promise<ImportRow[]> {
   await connectToMongoDB();
   const docs = await ImportRowModel.find({
-    status: { $in: ["pending", "failed", "unknown", "posting", "skipped"] },
+    status: { $in: ["pending", "failed", "unknown", "posting"] },
   })
     .sort({ transactionDate: 1, rowId: 1 })
     .lean();
@@ -125,6 +127,51 @@ export async function setImportRowAccount({
   ).lean();
   if (!saved) throw validationError("That row is being posted, so its account cannot change.");
   return cleanMongoObject(saved) as ImportRow;
+}
+
+/**
+ * Clears a cardholder's help flag on one row, so the row can post. Only a row that can still be
+ * posted (pending, or failed) changes. The row must already have a vendor and an expense account
+ * in stored data (its own account, else the merchant's default): resolving a flag on a row that
+ * still cannot post would only hide the question. The status is in the filter, so a row claimed
+ * for posting a moment ago is not changed.
+ */
+export async function resolveImportRowFlag({
+  rowId,
+  hasVendor,
+  hasAccount,
+}: {
+  rowId: string;
+  hasVendor: boolean;
+  hasAccount: boolean;
+}): Promise<ImportRow> {
+  if (!hasVendor || !hasAccount) {
+    throw validationError("Choose a vendor and an expense account before resolving the flag.");
+  }
+  await connectToMongoDB();
+  const saved = await ImportRowModel.findOneAndUpdate(
+    { rowId, status: { $in: ["pending", "failed"] }, entryFlag: { $exists: true } },
+    { $unset: { entryFlag: 1 } },
+    { new: true },
+  ).lean();
+  if (!saved) throw validationError("That row has no flag to resolve, or it is being posted.");
+  return cleanMongoObject(saved) as ImportRow;
+}
+
+/**
+ * Marks rows the accountant ignored as `dismissed`: handled in QuickBooks directly, never loaded
+ * for review again, and kept so the row hash still blocks a re-import. Only a row that can still
+ * be posted (pending or failed) changes, so a row that is posting, posted or unknown is never
+ * touched, and the status filter keeps a row claimed a moment ago safe. Returns how many changed.
+ */
+export async function dismissImportRows({ rowIds }: { rowIds: string[] }): Promise<number> {
+  if (rowIds.length === 0) return 0;
+  await connectToMongoDB();
+  const result = await ImportRowModel.updateMany(
+    { rowId: { $in: rowIds }, status: { $in: ["pending", "failed"] } },
+    { $set: { status: "dismissed" } },
+  );
+  return result.modifiedCount;
 }
 
 /**

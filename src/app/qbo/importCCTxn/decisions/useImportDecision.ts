@@ -32,8 +32,11 @@ export function useImportDecision() {
     accountId: string;
   }) => dispatch(importDecisionActions.pickAccount({ rowId, merchantKey, accountId }));
 
-  const setRowSkipped = ({ rowId, isSkipped }: { rowId: string; isSkipped: boolean }) =>
-    dispatch(importDecisionActions.setRowSkipped({ rowId, isSkipped }));
+  const setRowIgnored = ({ rowId, isIgnored }: { rowId: string; isIgnored: boolean }) =>
+    dispatch(importDecisionActions.setRowIgnored({ rowId, isIgnored }));
+
+  const setFlagResolved = ({ rowId, isResolved }: { rowId: string; isResolved: boolean }) =>
+    dispatch(importDecisionActions.setFlagResolved({ rowId, isResolved }));
 
   const setAlwaysSkip = ({
     merchantKey,
@@ -69,7 +72,8 @@ export function useImportDecision() {
   return {
     pickVendor,
     pickAccount,
-    setRowSkipped,
+    setRowIgnored,
+    setFlagResolved,
     setAlwaysSkip,
     setRowConfirmed,
     saveDecisions,

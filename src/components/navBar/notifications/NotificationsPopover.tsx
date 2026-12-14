@@ -19,7 +19,10 @@ import {
 import { knowledgeBaseSelect } from "@/app/knowledgeBase/editor/knowledgeBaseSelect";
 import { TopicDetailReviewDialog } from "@/app/knowledgeBase/editor/_components/TopicDetailReviewDialog";
 import { studyCardSelect } from "@/app/studyDecks/studySections/studyCards/studyCardSelect";
+import { ccTxnEntrySelect } from "@/app/qbo/ccTxnEntry/ccTxnEntrySelect";
 import { CardComplaintsLoader } from "./CardComplaintsLoader";
+import { CcTxnEntryLoader } from "./CcTxnEntryLoader";
+import { CcTxnEntryNotice } from "./CcTxnEntryNotice";
 import { KnowledgeBaseApprovalsLoader } from "./KnowledgeBaseApprovalsLoader";
 import { NotificationSection } from "./NotificationSection";
 import { PendingApprovalsList } from "./PendingApprovalsList";
@@ -34,11 +37,14 @@ export function NotificationsPopover() {
     knowledgeBaseSelect.detailsPendingMyApproval,
   );
   const openComplaintCount = useSelector(studyCardSelect.openComplaintCount);
+  // Zero for anyone who is not a cardholder: nothing loads for them, so the list stays empty.
+  const unmappedCardTransactionCount = useSelector(ccTxnEntrySelect.myUnmappedCount);
   const totalPending =
     pendingUsers.length +
     pendingResets.length +
     pendingApprovals.length +
-    openComplaintCount;
+    openComplaintCount +
+    unmappedCardTransactionCount;
   const [open, setOpen] = useState(false);
   // Held here, not in the list: the popover content unmounts when it closes, and the dialog must outlive it.
   const [reviewDetailKey, setReviewDetailKey] = useState<string | null>(null);
@@ -52,6 +58,7 @@ export function NotificationsPopover() {
       <Popover open={open} onOpenChange={setOpen}>
         <KnowledgeBaseApprovalsLoader />
         <CardComplaintsLoader />
+        <CcTxnEntryLoader />
         <PopoverTrigger asChild>
           <Button
             variant="accent"
@@ -105,6 +112,17 @@ export function NotificationsPopover() {
                 >
                   <CardComplaintsNotice onCloseAction={() => setOpen(false)} />
                 </NotificationSection>
+              </GatedPanel>
+              <GatedPanel requirement={can.ccTransactionEntries.read} renderNull>
+                <GatedPanel requirement={can.ccMerchantMappings.read} renderNull>
+                  <NotificationSection
+                    value="ccTxnEntry"
+                    title="Credit Card Transactions"
+                    count={unmappedCardTransactionCount}
+                  >
+                    <CcTxnEntryNotice onCloseAction={() => setOpen(false)} />
+                  </NotificationSection>
+                </GatedPanel>
               </GatedPanel>
               <GatedPanel requirement={can.knowledgeTopics.read} renderNull>
                 <GatedPanel requirement={can.knowledgeSettings.read} renderNull>

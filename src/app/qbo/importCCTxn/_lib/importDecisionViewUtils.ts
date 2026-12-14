@@ -55,8 +55,8 @@ function buildRowView({
   vendorMap: Map<string, QboVendorSummary>;
   accountMap: Map<string, QboAccount>;
 }): RowDecisionView {
-  const isRowSkipped = draft.skippedRowIds.includes(row.rowId);
-  const isSkipped = isRowSkipped || family.isAlwaysSkip;
+  const isRowIgnored = draft.ignoredRowIds.includes(row.rowId);
+  const isIgnored = isRowIgnored || family.isAlwaysSkip;
 
   const vendor = resolveVendor({ row, family, live });
   const account = resolveAccount({ row, family, live });
@@ -72,7 +72,7 @@ function buildRowView({
   const isVendorConfirmed = canConfirmVendor && isDraftConfirmed;
 
   const ownVendorPick = live.vendorPicks.find((pick) => pick.rowId === row.rowId);
-  const problem = isSkipped
+  const problem = isIgnored
     ? null
     : findProblem({
         vendorId: vendor.vendorId,
@@ -80,6 +80,10 @@ function buildRowView({
         vendorMap,
         accountMap,
       });
+
+  // Both a vendor and an account, and nothing wrong with either: what Resolve and posting need.
+  const isFilledIn = vendor.vendorId !== "" && account.accountId !== "" && problem === null;
+  const isFlagResolved = draft.resolvedFlagRowIds.includes(row.rowId);
 
   return {
     rowId: row.rowId,
@@ -89,22 +93,28 @@ function buildRowView({
     storedVendorId: mapping?.vendorId ?? "",
     accountId: account.accountId,
     accountSource: account.source,
-    canConfirmVendor: canConfirmVendor && !isSkipped,
+    canConfirmVendor: canConfirmVendor && !isIgnored,
     isVendorConfirmed,
-    needsConfirmation: canConfirmVendor && !isVendorConfirmed && !isSkipped,
+    needsConfirmation: canConfirmVendor && !isVendorConfirmed && !isIgnored,
     replacesStoredVendor:
-      ownVendorPick !== undefined && mapping !== null && mapping.vendorId !== ownVendorPick.vendorId,
-    isAccountInferred: account.source === "inferred" && !isSkipped,
+      ownVendorPick !== undefined &&
+      mapping?.vendorId !== undefined &&
+      mapping.vendorId !== ownVendorPick.vendorId,
+    isAccountInferred: account.source === "inferred" && !isIgnored,
     isDefaultAccountWorthALook:
       account.source === "stored" &&
       !row.accountId &&
-      !isSkipped &&
+      !isIgnored &&
       (mapping?.otherAccountIds.length ?? 0) > 0,
-    isSkipped,
-    skipSource: family.isAlwaysSkip ? "rule" : isRowSkipped ? "row" : "none",
+    isIgnored,
+    ignoreSource: family.isAlwaysSkip ? "rule" : isRowIgnored ? "row" : "none",
     isAlwaysSkip: family.isAlwaysSkip,
     familyPendingCount: family.pendingCount,
-    isReady: isSkipped || (vendor.vendorId !== "" && account.accountId !== "" && problem === null),
+    hasOpenFlag: row.entryFlag !== undefined && !isFlagResolved,
+    isFlagResolved: row.entryFlag !== undefined && isFlagResolved,
+    canResolveFlag: row.entryFlag !== undefined && !isFlagResolved && !isIgnored && isFilledIn,
+    // A cardholder's request for help keeps the row from being ready until it is resolved.
+    isReady: isIgnored || (isFilledIn && (row.entryFlag === undefined || isFlagResolved)),
     problem,
   };
 }

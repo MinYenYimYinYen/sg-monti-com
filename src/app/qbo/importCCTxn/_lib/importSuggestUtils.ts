@@ -53,7 +53,7 @@ export function suggestAccountIds({
   const suggestedIds = new Set<string>();
   for (const mapping of merchantMappings) {
     if (buildMerchantSuggestionKey(mapping.merchantKey) !== suggestionKey) continue;
-    suggestedIds.add(mapping.defaultAccountId);
+    if (mapping.defaultAccountId) suggestedIds.add(mapping.defaultAccountId);
     mapping.otherAccountIds.forEach((accountId) => suggestedIds.add(accountId));
   }
   return suggestedIds;
@@ -68,9 +68,10 @@ export function suggestVendorIdsFromMappings({
   merchantKey: string;
 }): Set<string> {
   const suggestionKey = buildMerchantSuggestionKey(merchantKey);
-  return new Set(
-    merchantMappings
-      .filter((mapping) => buildMerchantSuggestionKey(mapping.merchantKey) === suggestionKey)
-      .map((mapping) => mapping.vendorId),
-  );
+  const suggestedIds = new Set<string>();
+  for (const mapping of merchantMappings) {
+    if (buildMerchantSuggestionKey(mapping.merchantKey) !== suggestionKey) continue;
+    if (mapping.vendorId) suggestedIds.add(mapping.vendorId);
+  }
+  return suggestedIds;
 }

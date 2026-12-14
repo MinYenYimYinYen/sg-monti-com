@@ -1,6 +1,7 @@
 import type { GroupDefinition } from "@/permission/groupTypes";
 import { accountingGroup } from "@/permission/groups/accounting";
 import { aiAssistantGroup } from "@/permission/groups/aiAssistant";
+import { cardEntryGroup } from "@/permission/groups/cardEntry";
 import { customerContactGroup } from "@/permission/groups/customerContact";
 import { knowledgeBaseTopicsGroup } from "@/permission/groups/knowledgeBaseTopics";
 import { realGreenCustomersGroup } from "@/permission/groups/realGreenCustomers";
@@ -8,7 +9,6 @@ import { realGreenMetadataGroup } from "@/permission/groups/realGreenMetadata";
 import { realGreenProductsGroup } from "@/permission/groups/realGreenProducts";
 import { schedulingGroup } from "@/permission/groups/scheduling";
 import { siteAdminGroup } from "@/permission/groups/siteAdmin";
-import { studyGroup } from "@/permission/groups/study";
 import { studyDecksGroup } from "@/permission/groups/studyDecks";
 import { storedDocumentsGroup } from "@/permission/groups/storedDocuments";
 
@@ -21,9 +21,9 @@ export const permissionGroups = [
   realGreenCustomersGroup,
   schedulingGroup,
   accountingGroup,
+  cardEntryGroup,
   customerContactGroup,
   knowledgeBaseTopicsGroup,
-  studyGroup,
   studyDecksGroup,
   storedDocumentsGroup,
   aiAssistantGroup,

@@ -10,12 +10,12 @@ import {
 import { collapseDescription } from "@/app/qbo/importCCTxn/_lib/importMerchantKey";
 import { groupRowsIntoFamilies, liveDraft } from "@/app/qbo/importCCTxn/_lib/importDecisionFamilyUtils";
 
-// Turns the draft into the one batch a Save sends. Only rows that are not skipped make decisions.
+// Turns the draft into the one batch a Save sends. Only rows that are not ignored make decisions.
 
 export const emptySavePayload: SaveDecisionsParams = {
   mappingDecisions: [],
   rowAccountDecisions: [],
-  skippedRowIds: [],
+  resolveFlagRowIds: [],
   skipRuleMerchantKeys: [],
 };
 
@@ -23,7 +23,7 @@ export function isSavePayloadEmpty(payload: SaveDecisionsParams): boolean {
   return (
     payload.mappingDecisions.length === 0 &&
     payload.rowAccountDecisions.length === 0 &&
-    payload.skippedRowIds.length === 0 &&
+    payload.resolveFlagRowIds.length === 0 &&
     payload.skipRuleMerchantKeys.length === 0
   );
 }
@@ -72,16 +72,16 @@ function buildMappingDecisions({
   for (const family of groupRowsIntoFamilies({ pendingRows, merchantMappingMap })) {
     const familyView = views.familyViews.get(family.merchantKey);
     if (!familyView || familyView.isAlwaysSkip) continue;
-    if (familyView.vendorId === null || familyView.defaultAccountId === null) continue;
+    // A family with neither part decided has nothing to save. One part is enough: a half-mapping
+    // is stored as a suggestion and finished later.
+    const { vendorId, defaultAccountId } = familyView;
+    if (vendorId === null && defaultAccountId === null) continue;
 
-    const liveRows = family.rows.filter((row) => !draft.skippedRowIds.includes(row.rowId));
+    const liveRows = family.rows.filter((row) => !draft.ignoredRowIds.includes(row.rowId));
     if (liveRows.length === 0) continue;
 
-    const confirmedDescriptions = collectConfirmedDescriptions({
-      rows: liveRows,
-      vendorId: familyView.vendorId,
-      live,
-    });
+    const confirmedDescriptions =
+      vendorId === null ? [] : collectConfirmedDescriptions({ rows: liveRows, vendorId, live });
     const hasChange =
       familyView.isVendorFromDraft ||
       familyView.isDefaultAccountFromDraft ||
@@ -90,8 +90,8 @@ function buildMappingDecisions({
 
     mappingDecisions.push({
       merchantKey: family.merchantKey,
-      vendorId: familyView.vendorId,
-      defaultAccountId: familyView.defaultAccountId,
+      ...(vendorId === null ? {} : { vendorId }),
+      ...(defaultAccountId === null ? {} : { defaultAccountId }),
       confirmedDescriptions,
     });
   }
@@ -129,6 +129,30 @@ function buildRowAccountDecisions({
   return decisions;
 }
 
+/**
+ * The flags to clear: rows the accountant resolved that still have one, are not ignored, and can
+ * still be resolved (filled in, with nothing wrong). A flag resolved before the vendor or account
+ * went missing again is left alone, and the server checks the same thing against stored data.
+ */
+function buildResolveFlagRowIds({
+  pendingRows,
+  draft,
+  views,
+}: {
+  pendingRows: ImportRow[];
+  draft: DecisionDraft;
+  views: DecisionViews;
+}): string[] {
+  const resolved = new Set(draft.resolvedFlagRowIds);
+  return pendingRows
+    .filter((row) => resolved.has(row.rowId) && row.entryFlag !== undefined)
+    .filter((row) => {
+      const view = views.rowViews.get(row.rowId);
+      return view !== undefined && !view.isIgnored && view.isReady;
+    })
+    .map((row) => row.rowId);
+}
+
 export function buildSavePayload({
   pendingRows,
   merchantMappingMap,
@@ -140,19 +164,12 @@ export function buildSavePayload({
   draft: DecisionDraft;
   views: DecisionViews;
 }): SaveDecisionsParams {
-  const pendingRowIds = new Set(pendingRows.map((row) => row.rowId));
-  const alwaysSkipKeys = new Set(draft.alwaysSkipMerchantKeys);
   const pendingKeys = new Set(pendingRows.map((row) => row.merchantKey));
 
   return {
     mappingDecisions: buildMappingDecisions({ pendingRows, merchantMappingMap, draft, views }),
     rowAccountDecisions: buildRowAccountDecisions({ pendingRows, draft, views }),
-    // A family that is always skipped needs no row-by-row skips: its rule covers every row.
-    skippedRowIds: draft.skippedRowIds.filter((rowId) => {
-      if (!pendingRowIds.has(rowId)) return false;
-      const row = pendingRows.find((pendingRow) => pendingRow.rowId === rowId);
-      return row ? !alwaysSkipKeys.has(row.merchantKey) : false;
-    }),
+    resolveFlagRowIds: buildResolveFlagRowIds({ pendingRows, draft, views }),
     skipRuleMerchantKeys: draft.alwaysSkipMerchantKeys.filter((key) => pendingKeys.has(key)),
   };
 }

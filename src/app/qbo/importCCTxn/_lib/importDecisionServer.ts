@@ -1,7 +1,12 @@
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
-import { cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
+import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
 import { AppError } from "@/lib/errors/AppError";
-import { ImportSkipRuleModel } from "@/app/qbo/importCCTxn/models/ImportCCTxnMappingModels";
+import { ImportRowModel } from "@/app/qbo/importCCTxn/models/ImportRowModel";
+import {
+  ImportMerchantMappingModel,
+  ImportSkipRuleModel,
+} from "@/app/qbo/importCCTxn/models/ImportCCTxnMappingModels";
+import { buildMerchantKey } from "@/app/qbo/importCCTxn/_lib/importMerchantKey";
 import { MerchantMapping, SkipRule } from "@/app/qbo/importCCTxn/types/ImportCCTxnMappingTypes";
 import { ImportRow } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
 import {
@@ -16,8 +21,8 @@ import {
 } from "@/app/qbo/importCCTxn/_lib/importMappingUtils";
 import { storeMerchantMapping } from "@/app/qbo/importCCTxn/_lib/importMappingSaveServer";
 import {
+  resolveImportRowFlag,
   setImportRowAccount,
-  setImportRowSkip,
   skipPendingRowsForMerchant,
 } from "@/app/qbo/importCCTxn/_lib/importRowAccessServer";
 import { DEFAULT_MANUAL_SKIP_REASON } from "@/app/qbo/importCCTxn/_lib/importSkipUtils";
@@ -43,8 +48,10 @@ async function saveMappingDecisions(
     const problems = validateMerchantMapping({
       merchantKey: decision.merchantKey,
       ownerUserName: null,
-      vendorId: decision.vendorId,
-      defaultAccountId: decision.defaultAccountId,
+      ...(decision.vendorId === undefined ? {} : { vendorId: decision.vendorId }),
+      ...(decision.defaultAccountId === undefined
+        ? {}
+        : { defaultAccountId: decision.defaultAccountId }),
       otherAccountIds: [],
       confirmedMerchants: decision.confirmedDescriptions,
     });
@@ -72,8 +79,7 @@ async function saveMappingDecisions(
 
 async function saveRowChanges({
   rowAccountDecisions,
-  skippedRowIds,
-}: Pick<SaveDecisionsParams, "rowAccountDecisions" | "skippedRowIds">): Promise<{
+}: Pick<SaveDecisionsParams, "rowAccountDecisions">): Promise<{
   rows: ImportRow[];
   failures: DecisionFailure[];
 }> {
@@ -87,11 +93,44 @@ async function saveRowChanges({
       failures.push({ merchantKey: null, rowId, message: messageOf(error) });
     }
   }
-  for (const rowId of skippedRowIds) {
+  return { rows, failures };
+}
+
+/**
+ * Clears the flags the accountant resolved. It runs after the mappings and row accounts are
+ * stored, and judges each row against what is stored now (the merchant's mapping, the row's own
+ * account), not against what the browser says, so a flag is never cleared on a row that still
+ * cannot post. A refused row is reported and keeps its flag.
+ */
+async function resolveFlags(
+  resolveFlagRowIds: string[],
+): Promise<{ rows: ImportRow[]; failures: DecisionFailure[] }> {
+  const rows: ImportRow[] = [];
+  const failures: DecisionFailure[] = [];
+  if (resolveFlagRowIds.length === 0) return { rows, failures };
+
+  const docs = await ImportRowModel.find({ rowId: { $in: resolveFlagRowIds } }).lean();
+  const storedRows = cleanMongoArray(docs) as ImportRow[];
+  const mappingDocs = await ImportMerchantMappingModel.find({
+    ownerUserName: null,
+    merchantKey: { $in: [...new Set(storedRows.map((row) => buildMerchantKey(row.description)))] },
+  }).lean();
+  const mappingMap = new Map(
+    (cleanMongoArray(mappingDocs) as MerchantMapping[]).map((mapping) => [mapping.merchantKey, mapping]),
+  );
+
+  for (const row of storedRows) {
+    const mapping = mappingMap.get(buildMerchantKey(row.description));
     try {
-      rows.push(await setImportRowSkip({ rowId, skipReason: DEFAULT_MANUAL_SKIP_REASON }));
+      rows.push(
+        await resolveImportRowFlag({
+          rowId: row.rowId,
+          hasVendor: Boolean(mapping?.vendorId),
+          hasAccount: Boolean(row.accountId || mapping?.defaultAccountId),
+        }),
+      );
     } catch (error) {
-      failures.push({ merchantKey: null, rowId, message: messageOf(error) });
+      failures.push({ merchantKey: null, rowId: row.rowId, message: messageOf(error) });
     }
   }
   return { rows, failures };
@@ -131,12 +170,20 @@ export async function saveDecisions(params: SaveDecisionsParams): Promise<SaveDe
 
   const mappingResult = await saveMappingDecisions(params.mappingDecisions);
   const rowResult = await saveRowChanges(params);
+  // After the mappings and row accounts: a flag is only cleared against what is stored now.
+  const flagResult = await resolveFlags(params.resolveFlagRowIds);
   const skipRuleResult = await saveSkipRules(params.skipRuleMerchantKeys);
 
   return {
     merchantMappings: mappingResult.merchantMappings,
     skipRules: skipRuleResult.skipRules,
-    rows: rowResult.rows,
-    failures: [...mappingResult.failures, ...rowResult.failures, ...skipRuleResult.failures],
+    // A row can appear twice (its account, then its cleared flag): the later copy is the newer.
+    rows: [...rowResult.rows, ...flagResult.rows],
+    failures: [
+      ...mappingResult.failures,
+      ...rowResult.failures,
+      ...flagResult.failures,
+      ...skipRuleResult.failures,
+    ],
   };
 }

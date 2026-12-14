@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { shallowEqual, useSelector } from "react-redux";
 import { AppState } from "@/store";
 import { cn } from "@/style/utils";
+import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
+import { can } from "@/permission/can";
 import { qboAccountSelect } from "@/app/qbo/account/qboAccountSelect";
 import { importMapSelect } from "@/app/qbo/importCCTxn/importMapSelect";
 import { importCCTxnMappingSelect } from "@/app/qbo/importCCTxn/importCCTxnMappingSelect";
@@ -12,6 +15,7 @@ import { accountIdsUsedForMerchant } from "@/app/qbo/importCCTxn/_lib/importAcco
 import { suggestAccountIds } from "@/app/qbo/importCCTxn/_lib/importSuggestUtils";
 import { OptionPicker } from "@/app/qbo/importCCTxn/_components/OptionPicker";
 import { OtherAccountsIndicator } from "@/app/qbo/importCCTxn/_components/OtherAccountsIndicator";
+import { ClearSuggestionDialog } from "@/app/qbo/importCCTxn/_components/ClearSuggestionDialog";
 
 /**
  * The expense account for one transaction. The first account picked in a family becomes the
@@ -29,6 +33,11 @@ export function MapRowAccountPicker({ rowId }: { rowId: string }) {
   const merchantMappings = useSelector(importCCTxnMappingSelect.merchantMappings);
   const merchantMappingMap = useSelector(importCCTxnMappingSelect.merchantMappingMap);
   const { pickAccount } = useImportDecision();
+  const [accountToRemove, setAccountToRemove] = useState<string | null>(null);
+  // Removing a saved suggestion changes it for everyone, so it is the accountant's alone (A3).
+  const canRemoveSuggestion = useSelector(userCapabilitiesSelect.allows)(
+    can.ccMerchantMappings.delete,
+  );
 
   if (!view) return null;
 
@@ -60,9 +69,24 @@ export function MapRowAccountPicker({ rowId }: { rowId: string }) {
           onSelectAction={(accountId) =>
             pickAccount({ rowId, merchantKey: view.merchantKey, accountId })
           }
+          disabled={view.isIgnored}
+          // Every account suggestion comes from a saved mapping, so every one can be removed.
+          removableIds={canRemoveSuggestion ? suggestedAccountIds : undefined}
+          onRemoveAction={setAccountToRemove}
         />
       </div>
-      {view.isDefaultAccountWorthALook && <OtherAccountsIndicator mapping={mapping} isCompact />}
+      {view.isDefaultAccountWorthALook && !view.isIgnored && (
+        <OtherAccountsIndicator mapping={mapping} isCompact />
+      )}
+      {accountToRemove !== null && (
+        <ClearSuggestionDialog
+          merchantKey={view.merchantKey}
+          part="account"
+          id={accountToRemove}
+          label={accountMap.get(accountToRemove)?.FullyQualifiedName ?? accountToRemove}
+          onCloseAction={() => setAccountToRemove(null)}
+        />
+      )}
     </div>
   );
 }

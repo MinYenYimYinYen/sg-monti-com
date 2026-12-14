@@ -5,6 +5,7 @@ import { qboConst } from "@/app/qbo/_lib/qboConst";
 import {
   CardAssignment,
   FormatAccount,
+  MappingPart,
   MerchantMapping,
   SkipRule,
 } from "@/app/qbo/importCCTxn/types/ImportCCTxnMappingTypes";
@@ -62,6 +63,23 @@ export function useImportCCTxnMapping({ autoLoad }: { autoLoad: boolean }) {
       }),
     );
 
+  // The picker X: removes one suggestion from the merchant's mapping and its look-alikes.
+  const clearMappingPart = ({
+    merchantKey,
+    part,
+    id,
+  }: {
+    merchantKey: string;
+    part: MappingPart;
+    id: string;
+  }) =>
+    dispatch(
+      importCCTxnMappingActions.clearMappingPart({
+        params: { merchantKey, part, id },
+        config: { loadingMsg: "Removing suggestion...", force: true },
+      }),
+    );
+
   const deleteMerchantMapping = ({
     merchantKey,
     ownerUserName,
@@ -97,6 +115,7 @@ export function useImportCCTxnMapping({ autoLoad }: { autoLoad: boolean }) {
     saveCardAssignment,
     saveMerchantMapping,
     confirmMerchant,
+    clearMappingPart,
     deleteMerchantMapping,
     saveSkipRule,
     deleteSkipRule,

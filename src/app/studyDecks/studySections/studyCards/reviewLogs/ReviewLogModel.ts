@@ -4,7 +4,6 @@ import { REVIEW_OUTCOMES } from "@/app/studyDecks/studySections/studyCards/revie
 import type { ReviewLogDoc } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogTypes";
 
 // Types live in ReviewLogTypes.ts, which also records why there is no stored schedule.
-// The old `study` module's model of the same purpose is named ReviewLog_DEP, so this name is free.
 
 const ReviewLogSchema = new Schema<ReviewLogDoc>(
   {

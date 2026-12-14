@@ -1,5 +1,6 @@
 "use client";
 
+import { ReactNode } from "react";
 import { useSelector } from "react-redux";
 import { Button } from "@/style/components/button";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
@@ -11,11 +12,11 @@ import {
 } from "@/app/qbo/importCCTxn/decisions/useImportDecision";
 
 /**
- * The one place the Map tab saves. Save stays disabled until every transaction is ready (a
- * skipped one counts as ready), and then sends all the decisions in a single request. Parts the
- * server refuses stay in the draft and are listed here.
+ * The one place the Map tab saves. Save is allowed with rows still not ready (a partial save),
+ * and sends all the decisions in a single request. Parts the server refuses stay in the draft and
+ * are listed here.
  */
-export function MapSaveBar() {
+export function MapSaveBar({ runSlot }: { runSlot?: ReactNode }) {
   const progress = useSelector(importDecisionSelect.progress);
   const savePayload = useSelector(importDecisionSelect.savePayload);
   const hasChanges = useSelector(importDecisionSelect.hasChanges);
@@ -30,7 +31,7 @@ export function MapSaveBar() {
   useResetImportDecisionStatus();
 
   const mappingCount = savePayload.mappingDecisions.length;
-  const skipCount = savePayload.skippedRowIds.length + savePayload.skipRuleMerchantKeys.length;
+  const skipCount = savePayload.skipRuleMerchantKeys.length;
 
   return (
     <div className="sticky top-0 z-10 space-y-2 border-b border-border bg-background px-6 py-3">
@@ -39,8 +40,8 @@ export function MapSaveBar() {
           {progress.readyRowCount} of {progress.totalRowCount} ready
           {hasChanges && (
             <>
-              . Unsaved: {mappingCount} merchant{mappingCount === 1 ? "" : "s"}, {skipCount} skip
-              {skipCount === 1 ? "" : "s"}.
+              . Unsaved: {mappingCount} merchant{mappingCount === 1 ? "" : "s"}, {skipCount} always-skip
+              rule{skipCount === 1 ? "" : "s"}.
             </>
           )}
           {saveStatus === "success" && " Saved."}
@@ -51,6 +52,7 @@ export function MapSaveBar() {
         <Button variant="primary" disabled={!canSave} onClick={() => saveDecisions(savePayload)}>
           Save
         </Button>
+        {runSlot}
       </div>
       {saveFailures.length > 0 && (
         <ul className="space-y-0.5 text-xs text-destructive">

@@ -40,8 +40,13 @@ export type CardAssignment = {
 export type MerchantMapping = {
   merchantKey: string;
   ownerUserName: string | null;
-  vendorId: string;
-  defaultAccountId: string;
+  /**
+   * Both are optional because a cardholder may know only one of them. A half-mapping still
+   * counts as a suggestion for everyone (it prefills the part it has). "Mapped" means both are
+   * present, and posting needs both.
+   */
+  vendorId?: string;
+  defaultAccountId?: string;
   /** Other expense accounts this merchant has been posted to; offered first in the dropdown. */
   otherAccountIds: string[];
   /**
@@ -50,6 +55,21 @@ export type MerchantMapping = {
    * person can confirm it. Never blocks posting. Reset when the vendor changes.
    */
   confirmedMerchants: string[];
+};
+
+/**
+ * One half of a merchant mapping that the picker X can remove: the vendor, or an expense account
+ * (the default account, or one of the other accounts).
+ */
+export type MappingPart = "vendor" | "account";
+
+/**
+ * What removing one suggestion did. `saved` are the mappings that lost that part and still hold
+ * something else. `deleted` are mappings left with nothing at all, which were removed.
+ */
+export type ClearMappingPartResult = {
+  saved: MerchantMapping[];
+  deleted: { merchantKey: string; ownerUserName: string | null }[];
 };
 
 /** Natural key: merchantKey. "Always skip this merchant". */

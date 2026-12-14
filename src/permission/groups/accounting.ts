@@ -51,9 +51,9 @@ export const accountingGroup = defineGroup({
       verbs: ["read", "write", "delete"],
     },
     ccSkipRules: { name: "Credit card skip rules", verbs: ["read", "write", "delete"] },
-    // The Map tab saves merchant mappings, row accounts, row skips and skip rules in one request.
-    // It has its own verb so holding `ccMerchantMappings.write` alone never lets someone skip rows
-    // or add skip rules through it.
+    // The review page saves merchant mappings, row accounts and skip rules in one request. It has
+    // its own verb so holding `ccMerchantMappings.write` alone never lets someone change row
+    // accounts or add skip rules through it.
     ccMapDecisions: { name: "Credit card map decisions", verbs: ["write"] },
     // Asks QuickBooks what a post would do and sends nothing.
     ccExpensePlans: { name: "Credit card expense plans", source: "qbo", verbs: ["read"] },

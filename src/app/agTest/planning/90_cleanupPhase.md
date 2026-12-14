@@ -4,14 +4,23 @@ The checklist for removing the old code once agTest replaces it. Add a line here
 
 > **Agents:** do not start this until the user says agTest is ready. Until then, only add lines.
 
+## Manual todos (the user does these)
+
+Started 2026-12-11. The code removal and doc touch-ups are done (the `study` folder, `ignoreThis/` and `groups/study.ts` deleted; reducers, `deleteUserReferences` and `groups/index.ts` updated; `tsc` shows no error from the deletion, only stale `.next/dev/types` that `next dev` regenerates). What is left needs the user.
+
+- [x] Delete the old files. Decided: `managerReportingPlan.md` went with the folder, `ignoreThis/` was deleted, old review history is discarded.
+- [ ] Bundles and users: in Users and Bundles (`/permission/users`), find who held `studyCardAdmin` or `studyCardStudent` and give them the new `studyDecks` capabilities. Removing the group drops the old ones, so do this right after deploy.
+- [ ] Mongo: drop `studydeck_deps`, `studycard_deps`, `studyimage_deps`, `studyimport_deps`, `cardschedule_deps`, `reviewlog_deps` (confirm the exact names in Compass first).
+- [ ] Smoke test in the dev server: `/learn`, `/learn/admin`, and the Users and Bundles screen.
+
 ## Old `study` module
 
-- [ ] Move `src/app/study/managerReportingPlan.md` into `agTest/planning` if the later report phases (per-person detail, hardest cards, a per-deck exam date) are still wanted: step 5a was built from a fresh design (`03_assignmentAndReportingUx.md`), so it is reference only now. The user chose to keep it where it is for now. Then delete `src/app/study/` whole.
-- [ ] Port or discard what `study/_lib` holds for the Anthropic side (`submitCardsTool`, prompts, `runGenerateCards`). AI tools belong in agTest.
-- [ ] Remove the `study_DEP` and `studyCard_DEP` reducer keys and their imports in `src/store/reducers/index.ts`.
-- [ ] Remove the two `study` rows from the table in `00_overview.md` ("Other planning docs").
-- [ ] `src/app/agTest/ignoreThis/` (`CatA.txt`, `CatASupplement.txt`, `CatE.txt`): decide whether to keep, move or delete.
-- [ ] The old paste pipeline (`study/usePicturePaste.ts`, `studyPasteLogic.ts`, `studyImageSqueeze.ts`, `imageEncoder.ts`) is superseded by `src/app/storedImage/pastedImage/`. Nothing to port; it goes with the folder.
+- [x] `src/app/study/` deleted whole (2026-12-11), including `managerReportingPlan.md`: the user chose not to keep the later report phases (per-person detail, hardest cards, a per-deck exam date).
+- [x] `study/_lib` Anthropic side (`submitCardsTool`, prompts, `runGenerateCards`) discarded; the AI tools live in `learn/admin/claude/`.
+- [x] Removed the `study_DEP` and `studyCard_DEP` reducer keys and their imports in `src/store/reducers/index.ts`.
+- [x] Removed the two `study` rows from the table in `00_overview.md` ("Other planning docs").
+- [x] `src/app/agTest/ignoreThis/` deleted.
+- [x] The old paste pipeline (`study/usePicturePaste.ts`, `studyPasteLogic.ts`, `studyImageSqueeze.ts`, `imageEncoder.ts`) is superseded by `src/app/storedImage/pastedImage/`. Nothing to port; it goes with the folder.
 
 ## Test surface
 
@@ -25,11 +34,11 @@ The old models were renamed with a `_DEP` suffix in `src/app/study/StudyModels.t
 
 ## `deleteUserReferences`
 
-- [ ] `src/app/auth/_lib/deleteUserReferences.ts` still imports `CardScheduleModel` and `ReviewLogModel` from `@/app/study/StudyModels`. Delete those two imports and their two lines. The new review log is already there (as `AssignmentReviewLogModel`), and there is no new schedule model, because schedules are derived. Update the comment above the function.
+- [x] `src/app/auth/_lib/deleteUserReferences.ts`: the old `CardScheduleModel` and `ReviewLogModel` imports and their lines were removed, the new `ReviewLogModel` is un-aliased, and the comment is updated.
 
 ## Permissions
 
-- [ ] Remove the `studyCardAdmin` and `studyCardStudent` resources and the whole `study` group (`src/permission/groups/study.ts`, and its entry in `groups/index.ts`).
+- [x] Removed the `studyCardAdmin` and `studyCardStudent` resources and the whole `study` group (`src/permission/groups/study.ts`, and its entry in `groups/index.ts`).
 - [ ] Before removing them, check which bundles (Users and Bundles, `/permission/users`) and users hold those capabilities, and give them the new `studyDecks` capabilities instead.
 
 ## Left behind by the build (add as we go)
@@ -42,7 +51,7 @@ The old models were renamed with a `_DEP` suffix in `src/app/study/StudyModels.t
 - [ ] Engine quirk: with a cycle, `assessDeletion` lists the record being deleted as its own cascade (documented in `relationalDelete.assessCascade.test.ts`). It is still deleted once. No cycle exists in the study graph. If one ever does, seed the plan with the starting keys.
 - [ ] Optional tests: the pure image and paste logic (`pastedImageSqueeze.ts` including the tall-image width cap, `shouldCapturePaste`, `findClipboardImage`, `detectImageMimeType`, `maxBase64Length`). Only the deletion engine has tests so far.
 - [ ] Test pictures: the meaningless pictures stored while trying `/storedImage` are deleted by hand through the page.
-- [ ] `src/app/study/pdfChunker.ts` and `studyChunkPlan.ts` (multi-page chunks for Claude) are not reused by `storedPDF`, which cuts one page at a time in `src/app/storedPDF/_lib/pdfPageSplitter.ts`. They go with the `study` folder.
+- [x] `src/app/study/pdfChunker.ts` and `studyChunkPlan.ts` (multi-page chunks for Claude) are not reused by `storedPDF`, which cuts one page at a time in `src/app/storedPDF/_lib/pdfPageSplitter.ts`. They go with the `study` folder.
 - [ ] `src/app/storedPDF/page.tsx` and `_components/StoredPdfWorkspace.tsx` are a test surface like `/storedImage`: decide whether to keep, fold into `learn/admin`, or delete. In no nav menu.
 - [ ] `react-pdf` is in `package.json` but nothing in the code imports it. If the `StoredPdf` component ends up using a plain `<iframe>` or link, decide whether to keep the dependency.
 - [ ] `storedPdfClient.ts` and `storedPdfUploadThunk.ts` call the route without `createStandardThunk`, because a request's pages (about 4 MB of base64) would sit in an action's `meta.arg`. This is the second use of that pattern (the old `study` import is the first). If it appears again, consider a thunk factory option that keeps the params out of the action.
@@ -54,19 +63,18 @@ The old models were renamed with a `_DEP` suffix in `src/app/study/StudyModels.t
 - [ ] The page cache (`storedPDF/pageCache/`) is a second use of "Redux holds the status, a module-level `Map` holds the bytes" (the first is `storedImage/pastedImage/`). If it appears a third time, consider a shared helper. Hot-reload behavior of the cache module was not tested; the viewer offers "Load it again" if the store says loaded but the cache is empty.
 - [ ] An unfinished PDF upload whose uploader never returns stays in the list forever. There is no age limit or sweep. Delete it by hand on `/storedPDF`.
 - [x] The `studyDecks` permission group file was deleted (a group may not be empty). Recreated with the `studyDecks` resource.
-- [ ] `src/store/reducers/index.ts` imports the new card slice as `deckCardReducer` (key `studyCard`) because the old `studyCardReducer` import, whose key is `studyCard_DEP`, is still there. After the old one is removed, rename it to `studyCardReducer`.
-- [ ] The old `study` module's `StudyDeck` and `StudyCard` in `StudyTypes.ts` share TypeScript names with the new ones. That is fine until the old folder is deleted.
+- [x] `src/store/reducers/index.ts` card slice import renamed back to `studyCardReducer`.
+- [x] The old `StudyDeck` and `StudyCard` types (name clash with the new ones) went with the folder.
 - [ ] `studyCards` `save` imports `StudyDeckModel` and `StoredImageModel` for existence checks (a child reading its parent's model, see the nesting rule in `01_dataRequirements.md`). If more modules need it, consider a small shared "exists" helper.
 - [ ] The old `study` group (`studyCardAdmin`, `studyCardStudent`) and the new `studyDecks` group both appear in Users and Bundles until the old one is removed. Bundles need the new `studyDecks` capabilities added by hand.
 - [ ] Two modules read `StudyDeckModel` and the user model for existence checks only: `studyCards` `save` (deck, picture) and `deckAssignments` `save` (deck, user). That is now three or four copies of "does this key exist". If it grows again, add the small shared "exists" helper noted above.
 - [ ] `deckAssignments` `save` replaces an assignment by deleting the old one first, then inserting (not a transaction). If the insert fails the user is left with no assignment. Accepted on purpose over two live ones; revisit if it ever bites.
 - [x] `deckAssignments` `assessRemove` was added with `reviewLogs`, so unassigning and replacing can warn with the review count.
-- [ ] `deleteUserReferences` now imports both the old `ReviewLogModel` and the new one (aliased `AssignmentReviewLogModel`). When the old `study` module goes, drop the old import and its two lines (`CardScheduleModel`, `ReviewLogModel`), and un-alias the new one back to `ReviewLogModel`.
+- [x] `deleteUserReferences` old imports dropped and the new `ReviewLogModel` un-aliased (see above).
 - [ ] The old `study` module's `CardScheduleModel` and `ReviewLogModel` are keyed on `userName` alone. The new design has no stored schedule and keys the log on the assignment; the old collections are dropped under "Mongo".
-- [ ] Old review history is not migrated: the old module kept it per user and the new one per assignment, and nothing in the new module reads the old collections. Decide before the old module is deleted whether any real history needs carrying over.
-- [ ] The planning docs live in `src/app/agTest/planning/` but the UI is in `src/app/learn/`. When they move (to `src/app/learn/planning/` or similar), update every path in them and the comment at the top of `src/permission/groups/studyDecks.ts`, which still points at `src/app/agTest/planning`. The folder `src/app/agTest/ignoreThis/` is listed under "Old `study` module" above.
-- [ ] `usePasteCapture` (the Ctrl+V listener in `src/app/storedImage/pastedImage/`) is used only by the `/storedImage` test page since the card editor chose a Paste picture button. If that page is deleted, decide whether to keep the hook. The `/storedImage` and `/storedPDF` test pages were **kept on purpose** at the end of step 4.
-- [ ] `src/app/study/review/_components/AnswerField.tsx` and `EditCardDialog.tsx` (old module) were the model for the new answer editor and card form, which were rewritten in `src/app/learn/admin/_components/` (`AnswerEditor`, `LineListEditor`, `CardFormDialog`). Nothing to port; they go with the `study` folder.
+- [x] Old review history is not migrated (decided 2026-12-11: discard). The old module kept it per user and the new one per assignment.
+- [ ] The planning docs live in `src/app/agTest/planning/` but the UI is in `src/app/learn/`. When they move (to `src/app/learn/planning/` or similar), update every path in them and the comment at the top of `src/permission/groups/studyDecks.ts`, which still points at `src/app/agTest/planning`.- [ ] `usePasteCapture` (the Ctrl+V listener in `src/app/storedImage/pastedImage/`) is used only by the `/storedImage` test page since the card editor chose a Paste picture button. If that page is deleted, decide whether to keep the hook. The `/storedImage` and `/storedPDF` test pages were **kept on purpose** at the end of step 4.
+- [x] `src/app/study/review/_components/AnswerField.tsx` and `EditCardDialog.tsx` (old module) were the model for the new answer editor and card form, which were rewritten in `src/app/learn/admin/_components/` (`AnswerEditor`, `LineListEditor`, `CardFormDialog`). Nothing to port; they go with the `study` folder.
 - [ ] `userCapabilities.listUsers` (a `UserSummary` list, gated by `userCapabilities.read`) now overlaps with `auth` `getAllUsers` (`users.read`, a `User` list with no hash). The permission screens could read `authSelect.users` instead and `listUsers` could go. Not done on purpose: it is a refactor of a working screen, and the two have different gates.
 - [ ] `grantDirectCapabilities` is shared by `userCapabilities` `addDirect` and `deckAssignments` `save`. `STUDY_LEARNER_CAPABILITIES` in `deckAssignmentConst.ts` will need `studySession` additions if step 7 gives the learner anything else to call. Update it with that step, and update the manager-bundle reminder in `01_dataRequirements.md`.
 - [ ] The Assignments and Progress tabs name people through the client-side learner join (`learnerSelect`), so they need `users.read` and `employees.read` on top of their own reads. If that proves awkward for a manager, the alternative is a server-side join in `getDeckProgress`, which would then need no names on the client.

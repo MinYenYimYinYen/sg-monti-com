@@ -1,7 +1,11 @@
 import { HandlerMap } from "@/lib/api/types/rpcUtils";
 import { createQboRpcHandler } from "@/app/qbo/_lib/api/createQboRpcHandler";
 import { ImportPostContract } from "@/app/qbo/importCCTxn/post/api/ImportPostContract";
-import { previewBatch, previewPost } from "@/app/qbo/importCCTxn/_lib/importPostLookupServer";
+import {
+  previewBatch,
+  previewPost,
+  previewRows,
+} from "@/app/qbo/importCCTxn/_lib/importPostLookupServer";
 import { postRows } from "@/app/qbo/importCCTxn/_lib/importPostServer";
 import { reconcileRow } from "@/app/qbo/importCCTxn/_lib/importReconcileServer";
 import { getImportingUserName } from "@/app/qbo/importCCTxn/_lib/importRowAccessServer";
@@ -30,11 +34,22 @@ const handlers: HandlerMap<ImportPostContract> = {
       return { success: true, payload: await previewBatch({ startDate, endDate }) };
     },
   },
+  previewRows: {
+    capability: can.ccExpensePlans.read,
+    handler: async ({ rowIds }) => {
+      return { success: true, payload: await previewRows({ rowIds }) };
+    },
+  },
+  // Dismissing is a write to our own data, but it is only ever part of a posting request, so it
+  // needs the posting capability too.
   postRows: {
     capability: can.qboExpensePostings.write,
-    handler: async ({ rowIds }) => {
+    handler: async ({ rowIds, dismissRowIds }) => {
       const postedByUserName = await getImportingUserName();
-      return { success: true, payload: await postRows({ rowIds, postedByUserName }) };
+      return {
+        success: true,
+        payload: await postRows({ rowIds, dismissRowIds, postedByUserName }),
+      };
     },
   },
   reconcileRow: {

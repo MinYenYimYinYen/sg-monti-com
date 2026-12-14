@@ -27,6 +27,7 @@ import {
 import { skipPendingRowsForMerchant } from "@/app/qbo/importCCTxn/_lib/importRowAccessServer";
 import { validateConfirmation } from "@/app/qbo/importCCTxn/_lib/importConfirmUtils";
 import { storeMerchantMapping } from "@/app/qbo/importCCTxn/_lib/importMappingSaveServer";
+import { clearMappingPart } from "@/app/qbo/importCCTxn/_lib/importMappingClearServer";
 import { can } from "@/permission/can";
 import { loadUserNamesWithAccess } from "@/app/permission/_lib/capabilityLoaders";
 
@@ -171,12 +172,21 @@ const handlers: HandlerMap<ImportCCTxnMappingContract> = {
       if (problem) failIfInvalid([problem]);
       await connectToMongoDB();
       const saved = await ImportMerchantMappingModel.findOneAndUpdate(
-        { merchantKey, ownerUserName: null },
+        // A half-mapping has no vendor to confirm a description against.
+        { merchantKey, ownerUserName: null, vendorId: { $exists: true, $ne: "" } },
         { $addToSet: { confirmedMerchants: confirmedDescription } },
         { new: true },
       ).lean();
       if (!saved) failIfInvalid(["That merchant has no vendor mapped yet."]);
       return { success: true, payload: cleanMongoObject(saved!) as MerchantMapping };
+    },
+  },
+  // Accountant only (A3): the same capability as deleting a mapping, because it removes saved
+  // suggestions for everyone.
+  clearMappingPart: {
+    capability: can.ccMerchantMappings.delete,
+    handler: async ({ merchantKey, part, id }) => {
+      return { success: true, payload: await clearMappingPart({ merchantKey, part, id }) };
     },
   },
   deleteMerchantMapping: {

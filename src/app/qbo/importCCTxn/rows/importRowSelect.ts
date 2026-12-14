@@ -2,6 +2,10 @@ import { createSelector } from "@reduxjs/toolkit";
 import { AppState } from "@/store";
 import { Grouper } from "@/lib/primatives/typeUtils/Grouper";
 import { countAutoSkipped, isRestorableSkip } from "@/app/qbo/importCCTxn/_lib/importSkipUtils";
+import {
+  isEditableStatus,
+  isReviewableStatus,
+} from "@/app/qbo/importCCTxn/_lib/importReviewRunUtils";
 
 const selectOpenRows = (state: AppState) => state.importRow.openRows;
 const selectFile = (state: AppState) => state.importRow.file;
@@ -13,6 +17,16 @@ const selectLastCommit = (state: AppState) => state.importRow.lastCommit;
 
 const selectPendingRows = createSelector([selectOpenRows], (openRows) =>
   openRows.filter((row) => row.status === "pending"),
+);
+
+/** Rows whose vendor and account can still be edited: pending and failed. */
+const selectEditableRows = createSelector([selectOpenRows], (openRows) =>
+  openRows.filter((row) => isEditableStatus(row.status)),
+);
+
+/** Everything the review page lists: pending, failed, unknown and posting rows. */
+const selectReviewRows = createSelector([selectOpenRows], (openRows) =>
+  openRows.filter((row) => isReviewableStatus(row.status)),
 );
 
 const selectSkippedRows = createSelector([selectOpenRows], (openRows) =>
@@ -51,6 +65,8 @@ const selectConfirmedDuplicateRowNumberSet = createSelector(
 export const importRowSelect = {
   openRows: selectOpenRows,
   pendingRows: selectPendingRows,
+  editableRows: selectEditableRows,
+  reviewRows: selectReviewRows,
   skippedRows: selectSkippedRows,
   restorableSkippedRows: selectRestorableSkippedRows,
   autoSkippedCount: selectAutoSkippedCount,

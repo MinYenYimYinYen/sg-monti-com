@@ -35,6 +35,7 @@ import {
   validationError,
 } from "@/app/qbo/importCCTxn/_lib/importPostLookupServer";
 import { recordDecision } from "@/app/qbo/importCCTxn/_lib/importRowSettleServer";
+import { dismissImportRows } from "@/app/qbo/importCCTxn/_lib/importRowAccessServer";
 
 // Server only. The ONLY code that writes purchases to QuickBooks (POST /batch).
 //
@@ -47,6 +48,8 @@ import { recordDecision } from "@/app/qbo/importCCTxn/_lib/importRowSettleServer
 //    they were, so a surprise never spreads across a whole month.
 // 4. A request that dies after sending leaves its rows "unknown", never "failed", and they are
 //    looked up by Ref no. before any retry.
+// 5. Rows the accountant ignored are dismissed (our own data only, nothing sent to QuickBooks)
+//    in the same request, first. Only pending or failed rows, never one that is being posted.
 
 /**
  * Moves the row to "posting" only if it is still pending or failed, so two clicks or two users
@@ -159,17 +162,31 @@ async function claimBatch({
  */
 export async function postRows({
   rowIds,
+  dismissRowIds = [],
   postedByUserName,
 }: {
   rowIds: string[];
+  /** Rows the accountant ignored. A row named in `rowIds` is never dismissed. */
+  dismissRowIds?: string[];
   postedByUserName: string;
 }): Promise<PostRowsResult> {
   const uniqueRowIds = [...new Set(rowIds)];
-  if (uniqueRowIds.length === 0) throw validationError("Choose at least one row to post.");
+  const postingRowIds = new Set(uniqueRowIds);
+  const uniqueDismissRowIds = [...new Set(dismissRowIds)].filter((rowId) => !postingRowIds.has(rowId));
+  if (uniqueRowIds.length === 0 && uniqueDismissRowIds.length === 0) {
+    throw validationError("Choose at least one row to post or dismiss.");
+  }
   if (uniqueRowIds.length > MAX_ROWS_PER_REQUEST) {
     throw validationError(
       `At most ${MAX_ROWS_PER_REQUEST} rows can be posted in one go. Post the rest afterwards.`,
     );
+  }
+
+  // Dismissed first, once the request is known to be valid: the person confirmed "post N,
+  // dismiss M" in one step, so the dismissals stand even if posting stops part way.
+  const dismissedCount = await dismissImportRows({ rowIds: uniqueDismissRowIds });
+  if (uniqueRowIds.length === 0) {
+    return { results: [], blockedRows: [], notAttemptedRowIds: [], stopReason: null, dismissedCount };
   }
 
   const rows = await loadRowsById(uniqueRowIds);
@@ -220,5 +237,5 @@ export async function postRows({
     .slice(sentBatchCount)
     .flat()
     .map((ready) => ready.row.rowId);
-  return { results, blockedRows, notAttemptedRowIds, stopReason };
+  return { results, blockedRows, notAttemptedRowIds, stopReason, dismissedCount };
 }

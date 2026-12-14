@@ -42,7 +42,7 @@ src/lib/relationalDelete/   (the deletion engine, not study specific)
 - Data modules export only their `Doc` type. A hydrated type is defined only when a screen needs it, in the lowest module that contains everything it joins (see the nesting rule), and in agTest only if it is specific to one screen.
 - Not loaded = empty array or base object, never `undefined` or `null` checks.
 - Image bytes are never hydrated or put in Redux, and the client never holds them in JS. The browser fetches them from a plain GET route, `/storedImage/api/<imageKey>`, and renders them with `StoredImage` (`next/image` with `unoptimized`, because the optimizer cannot send the user's cookies). Uploads still go through the RPC `create` op.
-- Mongo model names: the new modules use clean names (`StudyDeck`, `StudyCard`, `CardSchedule`, `ReviewLog`, `StoredImage`). The old `study` module's models carry a `_DEP` suffix so they cannot collide (see `90_cleanupPhase.md`).
+- Mongo model names: the new modules use clean names (`StudyDeck`, `StudyCard`, `CardSchedule`, `ReviewLog`, `StoredImage`). The old `study` module's models (suffix `_DEP`) were deleted on 2026-12-11; their collections are dropped by hand (see `90_cleanupPhase.md`).
 - Authored content stores `saId` and is kept when a user is deleted. Per-user records store `userName` and are deleted with the user.
 
 ## Modules

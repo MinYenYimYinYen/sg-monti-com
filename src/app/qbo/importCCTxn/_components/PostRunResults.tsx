@@ -39,6 +39,9 @@ export function PostRunResults() {
         {summary.pendingCount > 0 && (
           <Stat label="Sent back unposted" value={String(summary.pendingCount)} />
         )}
+        {summary.dismissedCount > 0 && (
+          <Stat label="Dismissed" value={String(summary.dismissedCount)} />
+        )}
         {summary.blockedCount > 0 && <Stat label="Not sent" value={String(summary.blockedCount)} />}
         {summary.notAttemptedCount > 0 && (
           <Stat label="Held back" value={String(summary.notAttemptedCount)} />

@@ -102,11 +102,12 @@ const importRowSlice = createSlice({
       state.preview = null;
       state.file = { stage: "idle" };
       state.confirmedDuplicateRowNumbers = [];
-      // The newly stored rows join the open list without a reload.
+      // The newly stored rows join the open list without a reload. Skipped rows are stored but,
+      // as on a reload, are not part of the open list.
       const storedIds = new Set(action.payload.insertedRows.map((row) => row.rowId));
       state.openRows = [
         ...state.openRows.filter((row) => !storedIds.has(row.rowId)),
-        ...action.payload.insertedRows,
+        ...action.payload.insertedRows.filter((row) => row.status !== "skipped"),
       ];
     });
     builder.addCase(getOpenRows.fulfilled, (state, action) => {

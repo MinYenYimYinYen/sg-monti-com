@@ -19,6 +19,7 @@ import {
 } from "@/app/qbo/importCCTxn/_lib/importSuggestUtils";
 import { OptionPicker } from "@/app/qbo/importCCTxn/_components/OptionPicker";
 import { NewVendorDialog } from "@/app/qbo/importCCTxn/_components/NewVendorDialog";
+import { ClearSuggestionDialog } from "@/app/qbo/importCCTxn/_components/ClearSuggestionDialog";
 
 /**
  * The vendor for one transaction. Picking one maps the whole merchant family, so the other rows
@@ -39,12 +40,22 @@ export function MapRowVendorPicker({ rowId }: { rowId: string }) {
   );
   const { pickVendor } = useImportDecision();
   const [isNewVendorOpen, setIsNewVendorOpen] = useState(false);
+  const [vendorToRemove, setVendorToRemove] = useState<string | null>(null);
+  // Removing a saved suggestion changes it for everyone, so it is the accountant's alone (A3).
+  const canRemoveSuggestion = useSelector(userCapabilitiesSelect.allows)(
+    can.ccMerchantMappings.delete,
+  );
 
   if (!row || !view) return null;
 
+  // Suggestions a saved mapping put here can be removed; name matches from the vendor list cannot.
+  const savedVendorIds = suggestVendorIdsFromMappings({
+    merchantMappings,
+    merchantKey: view.merchantKey,
+  });
   const suggestedVendorIds = new Set([
     ...suggestVendorIds({ vendors: vendorChoices, merchantKey: view.merchantKey }),
-    ...suggestVendorIdsFromMappings({ merchantMappings, merchantKey: view.merchantKey }),
+    ...savedVendorIds,
   ]);
 
   const choose = (vendorId: string) =>
@@ -65,14 +76,19 @@ export function MapRowVendorPicker({ rowId }: { rowId: string }) {
         selectedLabel={vendorMap.get(view.vendorId)?.DisplayName ?? null}
         placeholder="Vendor"
         onSelectAction={choose}
+        disabled={view.isIgnored}
+        removableIds={canRemoveSuggestion ? savedVendorIds : undefined}
+        onRemoveAction={setVendorToRemove}
       />
-      {canCreateVendor && (
+      {canCreateVendor && !view.isIgnored && (
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
+                // A cardholder who does not know the vendor leaves the accountant to find it or
+                // add it, so the button stands out on that row.
                 variant="primary"
-                intensity="soft"
+                intensity={row.entryFlag?.reason === "unknownVendor" ? "solid" : "soft"}
                 size="icon"
                 className="shrink-0"
                 aria-label="New vendor"
@@ -81,9 +97,22 @@ export function MapRowVendorPicker({ rowId }: { rowId: string }) {
                 <Plus />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>New vendor</TooltipContent>
+            <TooltipContent>
+              {row.entryFlag?.reason === "unknownVendor"
+                ? "The cardholder does not know this vendor. Check the list, or add it."
+                : "New vendor"}
+            </TooltipContent>
           </Tooltip>
         </TooltipProvider>
+      )}
+      {vendorToRemove !== null && (
+        <ClearSuggestionDialog
+          merchantKey={view.merchantKey}
+          part="vendor"
+          id={vendorToRemove}
+          label={vendorMap.get(vendorToRemove)?.DisplayName ?? vendorToRemove}
+          onCloseAction={() => setVendorToRemove(null)}
+        />
       )}
       {isNewVendorOpen && (
         <NewVendorDialog

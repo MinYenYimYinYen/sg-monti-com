@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { Button } from "@/style/components/button";
 import { Input } from "@/style/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/style/components/popover";
@@ -15,7 +15,8 @@ export type PickerOption = {
 /**
  * A searchable single-choice list. Suggested options are listed first and highlighted, and also
  * stay in their natural place in the full list (also highlighted), so the list never reorders
- * under a user who knows where something is.
+ * under a user who knows where something is. A suggestion can offer an X to remove it
+ * (`removableIds` with `onRemoveAction`); the owner decides what removing means.
  */
 export function OptionPicker({
   options,
@@ -25,6 +26,9 @@ export function OptionPicker({
   placeholder,
   onSelectAction,
   className,
+  disabled,
+  removableIds,
+  onRemoveAction,
 }: {
   options: PickerOption[];
   suggestedIds: Set<string>;
@@ -35,6 +39,12 @@ export function OptionPicker({
   onSelectAction: (id: string) => void;
   /** Sizes the button. The default is a fixed width; pass "w-full" to fill a grid cell. */
   className?: string;
+  /** For a row that is ignored: the picker shows its value but cannot be opened. */
+  disabled?: boolean;
+  /** Suggested options that get an X. Leave out to show none (name matches never get one). */
+  removableIds?: Set<string>;
+  /** Called with the option id when its X is pressed. The picker closes first. */
+  onRemoveAction?: (id: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -57,26 +67,51 @@ export function OptionPicker({
     handleOpenChange(false);
   };
 
-  const renderOption = (option: PickerOption, section: string) => (
-    <button
-      key={`${section}:${option.id}`}
-      type="button"
-      onClick={() => choose(option.id)}
-      className={cn(
-        "w-full rounded px-2 py-1.5 text-left text-sm hover:bg-accent/20",
-        suggestedIds.has(option.id) && "bg-primary/10 font-medium",
-        option.id === value && "ring-1 ring-primary",
-      )}
-    >
-      {option.label}
-    </button>
-  );
+  const renderOption = (option: PickerOption, section: string) => {
+    const choice = (
+      <button
+        type="button"
+        onClick={() => choose(option.id)}
+        className={cn(
+          "w-full rounded px-2 py-1.5 text-left text-sm hover:bg-accent/20",
+          suggestedIds.has(option.id) && "bg-primary/10 font-medium",
+          option.id === value && "ring-1 ring-primary",
+        )}
+      >
+        {option.label}
+      </button>
+    );
+    // The X is only for a suggestion that a saved mapping put here, and only in the Suggested
+    // section, so the full list stays free of it. It is a sibling of the choice, never inside it.
+    const isRemovable =
+      onRemoveAction !== undefined && section === "suggested" && removableIds?.has(option.id);
+    if (!isRemovable) return <div key={`${section}:${option.id}`}>{choice}</div>;
+
+    return (
+      <div key={`${section}:${option.id}`} className="flex items-center gap-1">
+        <div className="min-w-0 flex-1">{choice}</div>
+        <button
+          type="button"
+          aria-label={`Remove the suggestion ${option.label}`}
+          title="Remove this suggestion"
+          onClick={() => {
+            handleOpenChange(false);
+            onRemoveAction(option.id);
+          }}
+          className="shrink-0 rounded p-1 text-muted-foreground hover:bg-destructive/20 hover:text-foreground"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  };
 
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
+          disabled={disabled}
           className={cn("w-64 justify-between font-normal", className)}
           aria-label={placeholder}
         >

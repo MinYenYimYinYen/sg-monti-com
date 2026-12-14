@@ -2,9 +2,8 @@ import { ImportCardAssignmentModel } from "@/app/qbo/importCCTxn/models/ImportCC
 import { KnowledgeBaseSettingModel } from "@/app/knowledgeBase/knowledgeBaseSettings/KnowledgeBaseSettingsModel";
 import { loadApproverUserNames } from "@/app/knowledgeBase/knowledgeBaseSettings/_lib/loadApproverUserNames";
 import { completePendingApprovals } from "@/app/knowledgeBase/topicDetail/_lib/completePendingApprovals";
-import { CardScheduleModel, ReviewLogModel } from "@/app/study/StudyModels";
 import { DeckAssignmentModel } from "@/app/studyDecks/deckAssignments/DeckAssignmentModel";
-import { ReviewLogModel as AssignmentReviewLogModel } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogModel";
+import { ReviewLogModel } from "@/app/studyDecks/studySections/studyCards/reviewLogs/ReviewLogModel";
 
 /**
  * Removes the records that exist only to point at one user, so nothing is left referring to a
@@ -19,13 +18,12 @@ import { ReviewLogModel as AssignmentReviewLogModel } from "@/app/studyDecks/stu
  * The knowledge base approver list names the users who may approve documents. A name nobody can act as
  * would block unanimous approval for good, so the deleted user is pulled from it.
  *
- * Study progress (a card schedule and the review log) belongs to the person studying and has no
- * meaning without them, so both are deleted. The decks and cards they imported stay. So do the
- * decks assigned to them: an assignment names the user it is for, so it goes too (its `assignedBySaId`
- * on other users' assignments is history and stays). This deletes by name and does not go through
- * the deletion registry, so it does not cascade: the new review logs carry `userName` too and have
- * their own line here (`AssignmentReviewLogModel`, aliased because the old module's model above is
- * also called `ReviewLogModel`). There is no stored schedule in the new design.
+ * Study progress (the review log) belongs to the person studying and has no meaning without them,
+ * so it is deleted. The decks and cards they imported stay. So do the decks assigned to them: an
+ * assignment names the user it is for, so it goes too (its `assignedBySaId` on other users'
+ * assignments is history and stays). This deletes by name and does not go through the deletion
+ * registry, so it does not cascade: the review logs carry `userName` too and have their own line
+ * here. There is no stored schedule in the design.
  *
  * History that merely records who did something (import rows, journal postings, inventory
  * checks, the QBO connection) is deliberately kept, as is shared content (templates, configs),
@@ -34,10 +32,8 @@ import { ReviewLogModel as AssignmentReviewLogModel } from "@/app/studyDecks/stu
  */
 export async function deleteUserReferences({ userName }: { userName: string }): Promise<void> {
   await ImportCardAssignmentModel.deleteMany({ userName });
-  await CardScheduleModel.deleteMany({ userName });
-  await ReviewLogModel.deleteMany({ userName });
   await DeckAssignmentModel.deleteMany({ userName });
-  await AssignmentReviewLogModel.deleteMany({ userName });
+  await ReviewLogModel.deleteMany({ userName });
   await KnowledgeBaseSettingModel.updateOne(
     { settingKey: "approvers" },
     { $pull: { "value.approverUserNames": userName } },

@@ -2,6 +2,8 @@ import { ApiContract } from "@/lib/api/types/ApiContract";
 import { DataResponse } from "@/lib/api/types/responses";
 import {
   AssignableUser,
+  ClearMappingPartResult,
+  MappingPart,
   CardAssignment,
   FormatAccount,
   MerchantMapping,
@@ -45,6 +47,13 @@ export interface ImportCCTxnMappingContract extends ApiContract {
   confirmMerchant: {
     params: { merchantKey: string; description: string };
     result: DataResponse<MerchantMapping>;
+  };
+  // The picker X: removes one suggestion (the vendor, or an account) from the merchant's mapping
+  // and from every look-alike merchant's mapping that holds it. A mapping left empty is deleted.
+  // Never touches a row or QuickBooks.
+  clearMappingPart: {
+    params: { merchantKey: string; part: MappingPart; id: string };
+    result: DataResponse<ClearMappingPartResult>;
   };
   deleteMerchantMapping: {
     params: { merchantKey: string; ownerUserName: string | null };

@@ -2,7 +2,7 @@
 
 Settled with the user in the step 7 planning conversations. **Pieces 1 and 2 are built (see "Status"); pieces 3 to 6 are not.** Where this file and `02_deckCreationUx.md` or `03_assignmentAndReportingUx.md` disagree about the learner side, this file wins.
 
-> **Agents:** read `00_overview.md` first, then this file when planning or building the learner screens, the scheduler, the study queue or pacing. Read `01_dataRequirements.md` ("studyCards", "cardSchedules", "reviewLogs", "deckAssignments", "Access") before changing any module named here. Read `src/app/study/study.readme.md` section 8 only to understand the old scheduler and queue. **Never import from `study`.**
+> **Agents:** read `00_overview.md` first, then this file when planning or building the learner screens, the scheduler, the study queue or pacing. Read `01_dataRequirements.md` ("studyCards", "cardSchedules", "reviewLogs", "deckAssignments", "Access") before changing any module named here. The old `study` module (and its readme) was deleted on 2026-12-11; its scheduler and queue are in git history only.
 
 ## Goal
 

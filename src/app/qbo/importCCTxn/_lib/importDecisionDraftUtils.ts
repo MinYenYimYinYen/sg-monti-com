@@ -9,18 +9,39 @@ export const emptyDraft: DecisionDraft = {
   vendorPicks: [],
   accountPicks: [],
   confirmedRows: [],
-  skippedRowIds: [],
+  ignoredRowIds: [],
+  resolvedFlagRowIds: [],
   alwaysSkipMerchantKeys: [],
 };
 
+/** Ignored rows are not a change: nothing about them is saved. A resolved flag is. */
 export function hasDraftChanges(draft: DecisionDraft): boolean {
   return (
     draft.vendorPicks.length > 0 ||
     draft.accountPicks.length > 0 ||
     draft.confirmedRows.length > 0 ||
-    draft.skippedRowIds.length > 0 ||
+    draft.resolvedFlagRowIds.length > 0 ||
     draft.alwaysSkipMerchantKeys.length > 0
   );
+}
+
+/** Marks a row's cardholder help flag as resolved (or takes the mark back). */
+export function setFlagResolvedInDraft({
+  draft,
+  rowId,
+  isResolved,
+}: {
+  draft: DecisionDraft;
+  rowId: string;
+  isResolved: boolean;
+}): DecisionDraft {
+  const others = draft.resolvedFlagRowIds.filter((resolvedId) => resolvedId !== rowId);
+  return { ...draft, resolvedFlagRowIds: isResolved ? [...others, rowId] : others };
+}
+
+/** Discarding the picks leaves the ignored rows alone: they are a separate, per-row choice. */
+export function discardPicksFromDraft(draft: DecisionDraft): DecisionDraft {
+  return { ...emptyDraft, ignoredRowIds: draft.ignoredRowIds };
 }
 
 /**
@@ -79,17 +100,17 @@ export function pickAccountInDraft({
   return { ...draft, accountPicks };
 }
 
-export function setRowSkippedInDraft({
+export function setRowIgnoredInDraft({
   draft,
   rowId,
-  isSkipped,
+  isIgnored,
 }: {
   draft: DecisionDraft;
   rowId: string;
-  isSkipped: boolean;
+  isIgnored: boolean;
 }): DecisionDraft {
-  const others = draft.skippedRowIds.filter((skippedId) => skippedId !== rowId);
-  return { ...draft, skippedRowIds: isSkipped ? [...others, rowId] : others };
+  const others = draft.ignoredRowIds.filter((ignoredId) => ignoredId !== rowId);
+  return { ...draft, ignoredRowIds: isIgnored ? [...others, rowId] : others };
 }
 
 export function setAlwaysSkipInDraft({
@@ -136,7 +157,7 @@ export function clearSavedFromDraft({
   draft: DecisionDraft;
   failures: DecisionFailure[];
 }): DecisionDraft {
-  if (failures.length === 0) return emptyDraft;
+  if (failures.length === 0) return discardPicksFromDraft(draft);
 
   const failedKeys = new Set(failures.flatMap((failure) => (failure.merchantKey ? [failure.merchantKey] : [])));
   const failedRowIds = new Set(failures.flatMap((failure) => (failure.rowId ? [failure.rowId] : [])));
@@ -147,7 +168,9 @@ export function clearSavedFromDraft({
     vendorPicks: draft.vendorPicks.filter(isKept),
     accountPicks: draft.accountPicks.filter(isKept),
     confirmedRows: draft.confirmedRows.filter(isKept),
-    skippedRowIds: draft.skippedRowIds.filter((rowId) => failedRowIds.has(rowId)),
+    // Ignoring is never saved, so a save neither clears it nor fails it.
+    ignoredRowIds: draft.ignoredRowIds,
+    resolvedFlagRowIds: draft.resolvedFlagRowIds.filter((rowId) => failedRowIds.has(rowId)),
     alwaysSkipMerchantKeys: draft.alwaysSkipMerchantKeys.filter((key) => failedKeys.has(key)),
   };
 }

@@ -66,14 +66,26 @@ export function checkRowReadyToPost(input: PostCheckInput): PostCheck {
     problems.push("The amount must be greater than zero.");
   }
 
+  // Both paths into the pre-flight (assembleCheckInput and buildCheckInput) end here, so this is
+  // the one place a cardholder's request for help blocks a row.
+  if (row.entryFlag) {
+    problems.push("A cardholder asked for help with this row. Resolve it before posting.");
+  }
+
   if (!mapping) {
     problems.push("The merchant has no vendor and account mapped yet.");
   } else {
-    if (!vendor) problems.push("The mapped vendor is not in QuickBooks.");
+    if (!mapping.vendorId) problems.push("The merchant has no vendor mapped yet.");
+    else if (!vendor) problems.push("The mapped vendor is not in QuickBooks.");
     else if (!vendor.Active) problems.push(`The vendor "${vendor.DisplayName}" is inactive.`);
 
-    if (!expenseAccount) problems.push("The expense account is not in QuickBooks.");
-    else if (!expenseAccount.Active) {
+    if (!expenseAccount) {
+      problems.push(
+        !mapping.defaultAccountId && !row.accountId
+          ? "The merchant has no expense account chosen yet."
+          : "The expense account is not in QuickBooks.",
+      );
+    } else if (!expenseAccount.Active) {
       problems.push(`The expense account "${expenseAccount.FullyQualifiedName}" is inactive.`);
     } else if (expenseAccount.Classification !== "Expense") {
       // A row's own account is chosen in the browser, so the server checks the kind again.

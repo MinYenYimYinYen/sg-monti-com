@@ -7,12 +7,14 @@ import {
 } from "@/app/qbo/importCCTxn/types/ImportDecisionTypes";
 import {
   clearSavedFromDraft,
+  discardPicksFromDraft,
   emptyDraft,
   pickAccountInDraft,
   pickVendorInDraft,
   setAlwaysSkipInDraft,
+  setFlagResolvedInDraft,
   setRowConfirmedInDraft,
-  setRowSkippedInDraft,
+  setRowIgnoredInDraft,
 } from "@/app/qbo/importCCTxn/_lib/importDecisionDraftUtils";
 
 const API_PATH = "/qbo/importCCTxn/decisions/api";
@@ -62,8 +64,13 @@ const importDecisionSlice = createSlice({
       state.draft = pickAccountInDraft({ draft: state.draft, ...action.payload });
       state.saveStatus = "idle";
     },
-    setRowSkipped(state, action: PayloadAction<{ rowId: string; isSkipped: boolean }>) {
-      state.draft = setRowSkippedInDraft({ draft: state.draft, ...action.payload });
+    // Session only: ignoring changes nothing in the database until a post run is confirmed.
+    setRowIgnored(state, action: PayloadAction<{ rowId: string; isIgnored: boolean }>) {
+      state.draft = setRowIgnoredInDraft({ draft: state.draft, ...action.payload });
+    },
+    // Saved with everything else on Save: clearing the flag is what lets the row post.
+    setFlagResolved(state, action: PayloadAction<{ rowId: string; isResolved: boolean }>) {
+      state.draft = setFlagResolvedInDraft({ draft: state.draft, ...action.payload });
       state.saveStatus = "idle";
     },
     setAlwaysSkip(state, action: PayloadAction<{ merchantKey: string; isAlwaysSkip: boolean }>) {
@@ -83,7 +90,7 @@ const importDecisionSlice = createSlice({
       state.saveStatus = "idle";
     },
     discardDraft(state) {
-      state.draft = emptyDraft;
+      state.draft = discardPicksFromDraft(state.draft);
       state.saveFailures = [];
       state.saveStatus = "idle";
     },

@@ -1,6 +1,6 @@
 ﻿# agTest: overview
 
-agTest replaces `src/app/study`. **Never import from `study`**: it will be deleted once agTest is better. TypeScript name collisions with it are fine, but Mongo model names are global at runtime: the old models carry a `_DEP` suffix, and a new model must never reuse an old name (see `90_cleanupPhase.md`).
+agTest replaced the old `src/app/study` module, which was deleted on 2026-12-11 (see `90_cleanupPhase.md`). Old Mongo collections with a `_DEP` suffix may still exist until they are dropped by hand.
 agTest is a feature module, not a data module. It defines the prompt instructions for `src/app/anthropic`, and may define tools (other modules may define tools too).
 
 > **Agents:** read this file first in every conversation. Read other planning files only when the table at the bottom says to.
@@ -124,8 +124,6 @@ Step 1 done. Step 2 has started, and `storedImage` is finished: RPC `getAll`, `c
 
 **Earlier note, written before steps 3 and 4 were done (the algorithm is still to build, with step 7):** The remaining step 2 work is not a data module. When the study screen needs it, create `src/app/studyDecks/studySections/studyCards/cardSchedules/` (the name was kept on purpose) with the pure scheduler (a port of the old SM-2 in `src/app/study/studyScheduler.ts`: learning steps of 1 and 10 minutes, ease 2.5, floor 1.3, intervals 1 to 365 days, relearning step 10 minutes), `isDue`, the goal-date cap and a select file. The select file takes `goalDate` as an argument and reads no assignment slice; the selector in `studySession` that joins logs and the assignment passes it in. Decided there: add `src/lib/primatives/dates/dateTimeStrings.ts` beside `dateStrings.ts` for ISO instants (`now`, `addMinutes`, `addDays`, `isAtOrBefore`, `dayOf`), so no `Date` object leaks out of the helpers, and the goal cap is "no card due later than 2 days before `goalDate`, none earlier than the minimum interval from now" (it only moves a due date earlier, so it does not change SM-2's interval or ease, and it bunches cards before the goal, which step 7's pacing must expect). Review-phase cards may be due on an instant or on a calendar day as Anki does: because the schedule is derived, that can be switched later with no migration. **Open until step 7:** where the fold runs (browser or server) and whether a long history is too heavy to send (about 5,000 rows for a 500-card deck, a guess), and how daily pacing from `goalDate` replaces the old fixed 20 new cards a day.
 
-**A reducer name note:** `src/store/reducers/index.ts` imports the new card reducer as `deckCardReducer` because the old module's `studyCardReducer` import is still there. Rename it back when the old `study` module is removed (see `90_cleanupPhase.md`).
-
 **The downstream plan, outside `storedPDF`.** The user draws a box around a chapter's learning objectives on its first page and sets the chapter's page range. The AI reads the box, uses the range to find where each objective is answered, and makes a flash card per objective. **Decided: the AI will treat pages as pictures and accept the higher token cost**, because the documents have useful figures and not every PDF has OCR (the one tried does). That is the AI step's work, with its own planning: render a page to an image, crop the box, and send it (see `01_dataRequirements.md`, "Downstream"). `StoredPdfPageCanvas` already takes an `overlay` slot and reports the page's size for it.
 
 Not verified, so do not assume it works:
@@ -153,7 +151,5 @@ For the user to do: add the `storedDocuments` capabilities (`storedImage` and `s
 | `src/app/agTest/planning/04_LearnerUXPlan.md` | When planning or building anything for the learner (step 7): the `/learn` screens, the study card view and preview, the scheduler and queue, pacing, interval hints, `getMyDeckCards` |
 | `src/app/agTest/planning/claudePlan/00_claudePlan.md` | When planning or building anything about Claude writing cards from a PDF (step 8), or changing `src/app/anthropic/` for it (caching, documents, tool attachments). Its `01_openQuestions.md` lists what is unverified |
 | `src/app/agTest/planning/90_cleanupPhase.md` | When leaving anything old behind (add a line), and when the user says it is time to remove the old code |
-| `src/app/study/study.readme.md` | Only to understand an old behavior before deciding what to rebuild. Never import from it |
-| `src/app/study/managerReportingPlan.md` | Step 5a is built (counts only, designed fresh in `03_assignmentAndReportingUx.md`). Read this only when planning the later report phases: per-person detail, hardest cards, a per-deck exam date. The user chose to keep it for now |
 
 Add rows here as planning files are created, each with when an agent must read it.

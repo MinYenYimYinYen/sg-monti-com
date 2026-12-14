@@ -6,7 +6,7 @@ import { ImportRow } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
 // skipPendingRowsForMerchant (importRowAccessServer), using the same rule: only this merchant's
 // pending rows change. Keep the two in step.
 
-/** The only reason a person can give today. Item purchases are not expenses and are not handled yet. */
+/** The only reason a person can give today. Inventory purchases (QuickBooks calls them items) are not expenses and are not handled yet. */
 export const DEFAULT_MANUAL_SKIP_REASON: ImportSkipReason = "inventoryPurchase";
 
 /** Payments and refunds are always skipped and never come back. Every other skip can be undone. */

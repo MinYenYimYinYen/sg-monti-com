@@ -34,12 +34,36 @@ export function useImportPost() {
       }),
     );
 
+  // The review page's run: remember which rows were ignored, then ask what posting the ready rows
+  // would send. The ignored rows are only dismissed when the person confirms (postRows).
+  const previewRows = ({
+    rowIds,
+    dismissRowIds,
+  }: {
+    rowIds: string[];
+    dismissRowIds: string[];
+  }) => {
+    dispatch(importPostActions.setRunDismissRowIds(dismissRowIds));
+    return dispatch(
+      importPostActions.previewRows({
+        params: { rowIds },
+        config: { force: true, loadingMsg: "Checking the rows against QuickBooks..." },
+      }),
+    );
+  };
+
   // Forced: a post must never be swallowed by deduplication, and never sent twice by it. The
   // server settles every row it sent, so reload the list to show each row's real state.
-  const postRows = (rowIds: string[]) =>
+  const postRows = ({
+    rowIds,
+    dismissRowIds = [],
+  }: {
+    rowIds: string[];
+    dismissRowIds?: string[];
+  }) =>
     dispatch(
       importPostActions.postRows({
-        params: { rowIds },
+        params: { rowIds, dismissRowIds },
         config: { force: true, loadingMsg: "Posting to QuickBooks..." },
       }),
     ).then(() => {
@@ -52,7 +76,7 @@ export function useImportPost() {
       return reloadMerchantMappings();
     });
 
-  const postRow = (rowId: string) => postRows([rowId]);
+  const postRow = (rowId: string) => postRows({ rowIds: [rowId] });
 
   const reconcileRow = (rowId: string) =>
     dispatch(
@@ -71,16 +95,19 @@ export function useImportPost() {
 
   const closePreview = () => dispatch(importPostActions.closePreview());
   const closeBatchPreview = () => dispatch(importPostActions.closeBatchPreview());
+  const closeRowsPreview = () => dispatch(importPostActions.closeRowsPreview());
   const clearResults = () => dispatch(importPostActions.clearResults());
 
   return {
     previewPost,
     previewBatch,
+    previewRows,
     postRow,
     postRows,
     reconcileRow,
     closePreview,
     closeBatchPreview,
+    closeRowsPreview,
     clearResults,
   };
 }
