@@ -1,11 +1,7 @@
 import { HandlerMap } from "@/lib/api/types/rpcUtils";
 import { createQboRpcHandler } from "@/app/qbo/_lib/api/createQboRpcHandler";
 import { ImportPostContract } from "@/app/qbo/importCCTxn/post/api/ImportPostContract";
-import {
-  previewBatch,
-  previewPost,
-  previewRows,
-} from "@/app/qbo/importCCTxn/_lib/importPostLookupServer";
+import { previewRows } from "@/app/qbo/importCCTxn/_lib/importPostLookupServer";
 import { postRows } from "@/app/qbo/importCCTxn/_lib/importPostServer";
 import { reconcileRow } from "@/app/qbo/importCCTxn/_lib/importReconcileServer";
 import { getImportingUserName } from "@/app/qbo/importCCTxn/_lib/importRowAccessServer";
@@ -22,18 +18,6 @@ export const maxDuration = 300;
 // phase), so `expensePostings.write` is its own capability. Assign it deliberately, never by
 // copying what the import or mapping capabilities hold.
 const handlers: HandlerMap<ImportPostContract> = {
-  previewPost: {
-    capability: can.ccExpensePlans.read,
-    handler: async ({ rowId }) => {
-      return { success: true, payload: await previewPost({ rowId }) };
-    },
-  },
-  previewBatch: {
-    capability: can.ccExpensePlans.read,
-    handler: async ({ startDate, endDate }) => {
-      return { success: true, payload: await previewBatch({ startDate, endDate }) };
-    },
-  },
   previewRows: {
     capability: can.ccExpensePlans.read,
     handler: async ({ rowIds }) => {

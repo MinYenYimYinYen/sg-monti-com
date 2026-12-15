@@ -6,7 +6,6 @@ import {
   CardAssignment,
   FormatAccount,
   MappingPart,
-  MerchantMapping,
   SkipRule,
 } from "@/app/qbo/importCCTxn/types/ImportCCTxnMappingTypes";
 
@@ -40,29 +39,6 @@ export function useImportCCTxnMapping({ autoLoad }: { autoLoad: boolean }) {
       }),
     );
 
-  const saveMerchantMapping = (merchantMapping: MerchantMapping) =>
-    dispatch(
-      importCCTxnMappingActions.upsertMerchantMapping({
-        params: { merchantMapping },
-        config: { loadingMsg: "Saving merchant mapping..." },
-      }),
-    );
-
-  // Ticking a description as seen next to the vendor. It never changes the vendor or accounts.
-  const confirmMerchant = ({
-    merchantKey,
-    description,
-  }: {
-    merchantKey: string;
-    description: string;
-  }) =>
-    dispatch(
-      importCCTxnMappingActions.confirmMerchant({
-        params: { merchantKey, description },
-        config: { loadingMsg: "Confirming..." },
-      }),
-    );
-
   // The picker X: removes one suggestion from the merchant's mapping and its look-alikes.
   const clearMappingPart = ({
     merchantKey,
@@ -77,20 +53,6 @@ export function useImportCCTxnMapping({ autoLoad }: { autoLoad: boolean }) {
       importCCTxnMappingActions.clearMappingPart({
         params: { merchantKey, part, id },
         config: { loadingMsg: "Removing suggestion...", force: true },
-      }),
-    );
-
-  const deleteMerchantMapping = ({
-    merchantKey,
-    ownerUserName,
-  }: {
-    merchantKey: string;
-    ownerUserName: string | null;
-  }) =>
-    dispatch(
-      importCCTxnMappingActions.deleteMerchantMapping({
-        params: { merchantKey, ownerUserName },
-        config: { loadingMsg: "Deleting merchant mapping..." },
       }),
     );
 
@@ -113,10 +75,7 @@ export function useImportCCTxnMapping({ autoLoad }: { autoLoad: boolean }) {
   return {
     saveFormatAccount,
     saveCardAssignment,
-    saveMerchantMapping,
-    confirmMerchant,
     clearMappingPart,
-    deleteMerchantMapping,
     saveSkipRule,
     deleteSkipRule,
   };

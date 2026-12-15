@@ -28,17 +28,6 @@ const getOpenRows = createStandardThunk<ImportRowContract, "getOpenRows">({
   apiPath: API_PATH,
   opName: "getOpenRows",
 });
-const setRowSkip = createStandardThunk<ImportRowContract, "setRowSkip">({
-  typePrefix: "importRow/setRowSkip",
-  apiPath: API_PATH,
-  opName: "setRowSkip",
-});
-
-const setRowAccount = createStandardThunk<ImportRowContract, "setRowAccount">({
-  typePrefix: "importRow/setRowAccount",
-  apiPath: API_PATH,
-  opName: "setRowAccount",
-});
 
 /**
  * Parse errors and the parsed file live here (not in the component) so the page and its
@@ -113,16 +102,6 @@ const importRowSlice = createSlice({
     builder.addCase(getOpenRows.fulfilled, (state, action) => {
       state.openRows = action.payload;
     });
-    builder.addCase(setRowSkip.fulfilled, (state, action) => {
-      const saved = action.payload;
-      const index = state.openRows.findIndex((row) => row.rowId === saved.rowId);
-      if (index !== -1) state.openRows[index] = saved;
-    });
-    builder.addCase(setRowAccount.fulfilled, (state, action) => {
-      const saved = action.payload;
-      const index = state.openRows.findIndex((row) => row.rowId === saved.rowId);
-      if (index !== -1) state.openRows[index] = saved;
-    });
     // A new "always skip this merchant" rule skips that merchant's pending rows on the server.
     // Applying the same rule here keeps the open rows in step without a reload.
     builder.addCase(importCCTxnMappingActions.upsertSkipRule.fulfilled, (state, action) => {
@@ -145,7 +124,5 @@ export const importRowActions = {
   previewImport,
   commitImport,
   getOpenRows,
-  setRowSkip,
-  setRowAccount,
 };
 export const importRowReducer = importRowSlice.reducer;

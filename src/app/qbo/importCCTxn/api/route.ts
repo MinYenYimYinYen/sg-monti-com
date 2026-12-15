@@ -21,12 +21,9 @@ import {
 import {
   validateCardAssignment,
   validateFormatAccount,
-  validateMerchantMapping,
   validateSkipRule,
 } from "@/app/qbo/importCCTxn/_lib/importMappingUtils";
 import { skipPendingRowsForMerchant } from "@/app/qbo/importCCTxn/_lib/importRowAccessServer";
-import { validateConfirmation } from "@/app/qbo/importCCTxn/_lib/importConfirmUtils";
-import { storeMerchantMapping } from "@/app/qbo/importCCTxn/_lib/importMappingSaveServer";
 import { clearMappingPart } from "@/app/qbo/importCCTxn/_lib/importMappingClearServer";
 import { can } from "@/permission/can";
 import { loadUserNamesWithAccess } from "@/app/permission/_lib/capabilityLoaders";
@@ -148,53 +145,12 @@ const handlers: HandlerMap<ImportCCTxnMappingContract> = {
       return { success: true, payload: cleanMongoArray(docs) as MerchantMapping[] };
     },
   },
-  upsertMerchantMapping: {
-    capability: can.ccMerchantMappings.write,
-    handler: async ({ merchantMapping }) => {
-      failIfInvalid(validateMerchantMapping(merchantMapping));
-      // The browser sends the descriptions it is showing. See storeMerchantMapping for how the
-      // confirmed list is added to or started over.
-      const saved = await storeMerchantMapping({
-        merchantKey: merchantMapping.merchantKey,
-        ownerUserName: merchantMapping.ownerUserName,
-        vendorId: merchantMapping.vendorId,
-        defaultAccountId: merchantMapping.defaultAccountId,
-        otherAccountIds: merchantMapping.otherAccountIds,
-        confirmedMerchants: merchantMapping.confirmedMerchants,
-      });
-      return { success: true, payload: saved };
-    },
-  },
-  confirmMerchant: {
-    capability: can.ccMerchantMappings.write,
-    handler: async ({ merchantKey, description }) => {
-      const { confirmedDescription, problem } = validateConfirmation({ merchantKey, description });
-      if (problem) failIfInvalid([problem]);
-      await connectToMongoDB();
-      const saved = await ImportMerchantMappingModel.findOneAndUpdate(
-        // A half-mapping has no vendor to confirm a description against.
-        { merchantKey, ownerUserName: null, vendorId: { $exists: true, $ne: "" } },
-        { $addToSet: { confirmedMerchants: confirmedDescription } },
-        { new: true },
-      ).lean();
-      if (!saved) failIfInvalid(["That merchant has no vendor mapped yet."]);
-      return { success: true, payload: cleanMongoObject(saved!) as MerchantMapping };
-    },
-  },
   // Accountant only (A3): the same capability as deleting a mapping, because it removes saved
   // suggestions for everyone.
   clearMappingPart: {
     capability: can.ccMerchantMappings.delete,
     handler: async ({ merchantKey, part, id }) => {
       return { success: true, payload: await clearMappingPart({ merchantKey, part, id }) };
-    },
-  },
-  deleteMerchantMapping: {
-    capability: can.ccMerchantMappings.delete,
-    handler: async ({ merchantKey, ownerUserName }) => {
-      await connectToMongoDB();
-      await ImportMerchantMappingModel.deleteOne({ merchantKey, ownerUserName });
-      return { success: true, payload: { merchantKey, ownerUserName } };
     },
   },
 

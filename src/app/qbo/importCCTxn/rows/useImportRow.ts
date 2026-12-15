@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { useAppDispatch } from "@/lib/hooks/redux";
 import { importRowActions } from "@/app/qbo/importCCTxn/rows/importRowSlice";
 import { parseImportCsvFile } from "@/app/qbo/importCCTxn/_lib/importCsvParser";
-import { ImportRowSkipReason } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
 import { ImportCsvRow } from "@/app/qbo/importCCTxn/types/ImportCCTxnTypes";
 
 /**
@@ -73,29 +72,6 @@ export function useImportRow({ autoLoad }: { autoLoad: boolean }) {
       }),
     );
 
-  const setSkip = ({
-    rowId,
-    skipReason,
-  }: {
-    rowId: string;
-    skipReason: ImportRowSkipReason | null;
-  }) =>
-    dispatch(
-      importRowActions.setRowSkip({
-        params: { rowId, skipReason },
-        config: { loadingMsg: "Saving..." },
-      }),
-    );
-
-  // A null accountId clears the row's own choice, so it uses the merchant's default again.
-  const setAccount = ({ rowId, accountId }: { rowId: string; accountId: string | null }) =>
-    dispatch(
-      importRowActions.setRowAccount({
-        params: { rowId, accountId },
-        config: { loadingMsg: "Saving..." },
-      }),
-    );
-
   const setConfirmedDuplicateRowNumbers = (rowNumbers: number[]) =>
     dispatch(importRowActions.setConfirmedDuplicateRowNumbers(rowNumbers));
 
@@ -105,8 +81,6 @@ export function useImportRow({ autoLoad }: { autoLoad: boolean }) {
     loadFile,
     refreshPreview,
     commit,
-    setSkip,
-    setAccount,
     setConfirmedDuplicateRowNumbers,
     reset,
   };

@@ -57,9 +57,6 @@ export type EntryFlag = {
  */
 export type ImportRowSkipReason = "payment" | "refund" | "duplicate" | ImportSkipReason;
 
-/** Skip reasons a person may set or clear on a row after import. */
-export const MANUAL_SKIP_REASONS: ImportRowSkipReason[] = ["inventoryPurchase", "duplicate"];
-
 /**
  * One persisted CSV row. Natural key: rowId. Every row from a file is kept, skipped ones
  * included, so a transaction that appears in a CSV is always logged.
@@ -98,23 +95,6 @@ export type ImportRow = Omit<ImportCsvRow, "rowNumber"> & {
   postedByUserName?: string;
   /** Why the last post failed or is unknown, or what reconciliation found. */
   postMessage?: string;
-};
-
-/** What a post would send, for the confirmation dialog. Null when the row cannot be posted. */
-export type PostPreviewSummary = {
-  vendorName: string;
-  expenseAccountName: string;
-  cardAccountName: string;
-  transactionDate: string;
-  amountCents: number;
-  docNumber: string;
-};
-
-export type PostPreview = {
-  rowId: string;
-  problems: string[];
-  warnings: string[];
-  summary: PostPreviewSummary | null;
 };
 
 /** `posted` and `failed` are certain; `unknown` needs reconciling before any retry. */
@@ -173,12 +153,6 @@ export type RowsPreview = {
   blockedRows: BlockedRow[];
   /** Rows anywhere that are unknown or stuck posting. They are not in this run. */
   unsettledRowCount: number;
-};
-
-/** The same preview for a date range. Replaced by `RowsPreview` when the Post tab is removed. */
-export type BatchPreview = RowsPreview & {
-  startDate: string;
-  endDate: string;
 };
 
 export type PossibleDuplicate = {

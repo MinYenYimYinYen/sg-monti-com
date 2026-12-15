@@ -1,25 +1,8 @@
 import { ApiContract } from "@/lib/api/types/ApiContract";
 import { DataResponse } from "@/lib/api/types/responses";
-import {
-  BatchPreview,
-  PostPreview,
-  PostResult,
-  PostRowsResult,
-  RowsPreview,
-} from "@/app/qbo/importCCTxn/types/ImportRowTypes";
+import { PostResult, PostRowsResult, RowsPreview } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
 
 export interface ImportPostContract extends ApiContract {
-  // A read: what would be sent, and what is wrong. Writes nothing.
-  previewPost: {
-    params: { rowId: string };
-    result: DataResponse<PostPreview>;
-  };
-  // A read: what posting a date range would send. Writes nothing. The ready row ids it returns
-  // are exactly what postRows should be given.
-  previewBatch: {
-    params: { startDate: string; endDate: string };
-    result: DataResponse<BatchPreview>;
-  };
   // A read: what posting exactly these rows would send. Writes nothing. The ready row ids it
   // returns are exactly what postRows should be given. An empty list is allowed (a run that only
   // dismisses rows).

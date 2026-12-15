@@ -5,8 +5,6 @@ import { commitImport, previewImport } from "@/app/qbo/importCCTxn/_lib/importRo
 import {
   getImportingUserName,
   loadOpenImportRows,
-  setImportRowAccount,
-  setImportRowSkip,
 } from "@/app/qbo/importCCTxn/_lib/importRowAccessServer";
 import { can } from "@/permission/can";
 
@@ -31,20 +29,6 @@ const handlers: HandlerMap<ImportRowContract> = {
     capability: can.ccImportRows.read,
     handler: async () => {
       return { success: true, payload: await loadOpenImportRows() };
-    },
-  },
-  setRowSkip: {
-    capability: can.ccImportRows.write,
-    handler: async ({ rowId, skipReason }) => {
-      return { success: true, payload: await setImportRowSkip({ rowId, skipReason }) };
-    },
-  },
-  // Choosing an account is a mapping decision, not a write to QuickBooks, so it is not the
-  // posting capability.
-  setRowAccount: {
-    capability: can.ccImportRows.write,
-    handler: async ({ rowId, accountId }) => {
-      return { success: true, payload: await setImportRowAccount({ rowId, accountId }) };
     },
   },
 };

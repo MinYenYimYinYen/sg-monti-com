@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isPostableStatus,
   isReconcilable,
-  pickRowsInRange,
+  pickPostableRows,
   STUCK_POSTING_MS,
 } from "@/app/qbo/importCCTxn/_lib/importBatchPlanUtils";
 import { makeRow } from "@/__tests__/qbo/importCCTxn/importTestHelpers";
@@ -17,29 +17,25 @@ describe("isPostableStatus", () => {
   });
 });
 
-describe("pickRowsInRange", () => {
-  const range = { startDate: "2026-10-01", endDate: "2026-10-31" };
-
-  it("keeps postable charges inside the range, both end dates included", () => {
+describe("pickPostableRows", () => {
+  it("keeps postable charges of any date", () => {
     const rows = [
       makeRow({ rowId: "a:1", transactionDate: "2026-10-01" }),
-      makeRow({ rowId: "b:1", transactionDate: "2026-10-31" }),
       makeRow({ rowId: "c:1", transactionDate: "2026-09-30" }),
-      makeRow({ rowId: "d:1", transactionDate: "2026-11-01" }),
     ];
-    expect(pickRowsInRange({ rows, ...range }).map((row) => row.rowId)).toEqual(["a:1", "b:1"]);
+    expect(pickPostableRows(rows).map((row) => row.rowId)).toEqual(["c:1", "a:1"]);
   });
 
   it("leaves out rows that are not pending or failed", () => {
     const rows = (["posted", "posting", "skipped", "unknown"] as const).map((status) =>
       makeRow({ rowId: `${status}:1`, status, transactionDate: "2026-10-10" }),
     );
-    expect(pickRowsInRange({ rows, ...range })).toEqual([]);
+    expect(pickPostableRows(rows)).toEqual([]);
   });
 
   it("includes a failed row, which is certain not to be in QuickBooks", () => {
     const rows = [makeRow({ rowId: "f:1", status: "failed", transactionDate: "2026-10-10" })];
-    expect(pickRowsInRange({ rows, ...range })).toHaveLength(1);
+    expect(pickPostableRows(rows)).toHaveLength(1);
   });
 
   it("leaves out payments and refunds", () => {
@@ -47,7 +43,7 @@ describe("pickRowsInRange", () => {
       makeRow({ rowId: "p:1", kind: "payment", transactionDate: "2026-10-10" }),
       makeRow({ rowId: "r:1", kind: "refund", transactionDate: "2026-10-10" }),
     ];
-    expect(pickRowsInRange({ rows, ...range })).toEqual([]);
+    expect(pickPostableRows(rows)).toEqual([]);
   });
 
   it("orders by date, then by row id, and does not change the list it was given", () => {
@@ -56,7 +52,7 @@ describe("pickRowsInRange", () => {
       makeRow({ rowId: "b:1", transactionDate: "2026-10-05" }),
       makeRow({ rowId: "m:1", transactionDate: "2026-10-02" }),
     ];
-    expect(pickRowsInRange({ rows, ...range }).map((row) => row.rowId)).toEqual([
+    expect(pickPostableRows(rows).map((row) => row.rowId)).toEqual([
       "m:1",
       "b:1",
       "z:1",

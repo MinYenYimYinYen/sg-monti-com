@@ -183,7 +183,6 @@ export function sortRowIdsForDisplay(pendingRows: ImportRow[]): string[] {
 export type DecisionProgress = {
   totalRowCount: number;
   readyRowCount: number;
-  notReadyRowCount: number;
 };
 
 export function summarizeProgress(rowViews: Map<string, RowDecisionView>): DecisionProgress {
@@ -192,6 +191,5 @@ export function summarizeProgress(rowViews: Map<string, RowDecisionView>): Decis
   return {
     totalRowCount: rowViews.size,
     readyRowCount,
-    notReadyRowCount: rowViews.size - readyRowCount,
   };
 }

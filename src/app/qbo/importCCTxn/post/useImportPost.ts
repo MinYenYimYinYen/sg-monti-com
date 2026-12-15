@@ -18,22 +18,6 @@ export function useImportPost() {
       }),
     );
 
-  const previewPost = (rowId: string) =>
-    dispatch(
-      importPostActions.previewPost({
-        params: { rowId },
-        config: { force: true, loadingMsg: "Checking the row against QuickBooks..." },
-      }),
-    );
-
-  const previewBatch = ({ startDate, endDate }: { startDate: string; endDate: string }) =>
-    dispatch(
-      importPostActions.previewBatch({
-        params: { startDate, endDate },
-        config: { force: true, loadingMsg: "Checking the rows against QuickBooks..." },
-      }),
-    );
-
   // The review page's run: remember which rows were ignored, then ask what posting the ready rows
   // would send. The ignored rows are only dismissed when the person confirms (postRows).
   const previewRows = ({
@@ -76,8 +60,6 @@ export function useImportPost() {
       return reloadMerchantMappings();
     });
 
-  const postRow = (rowId: string) => postRows({ rowIds: [rowId] });
-
   const reconcileRow = (rowId: string) =>
     dispatch(
       importPostActions.reconcileRow({
@@ -93,20 +75,13 @@ export function useImportPost() {
       ),
     );
 
-  const closePreview = () => dispatch(importPostActions.closePreview());
-  const closeBatchPreview = () => dispatch(importPostActions.closeBatchPreview());
   const closeRowsPreview = () => dispatch(importPostActions.closeRowsPreview());
   const clearResults = () => dispatch(importPostActions.clearResults());
 
   return {
-    previewPost,
-    previewBatch,
     previewRows,
-    postRow,
     postRows,
     reconcileRow,
-    closePreview,
-    closeBatchPreview,
     closeRowsPreview,
     clearResults,
   };

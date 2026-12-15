@@ -1,32 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   applySkipRuleToRows,
-  countAutoSkipped,
-  isRestorableSkip,
   isSkippableByRule,
   sortSkipRules,
 } from "@/app/qbo/importCCTxn/_lib/importSkipUtils";
 import { makeRow } from "@/__tests__/qbo/importCCTxn/importTestHelpers";
 
 const skipRule = { merchantKey: "HOBBY SUPPLY", reason: "inventoryPurchase" } as const;
-
-describe("isRestorableSkip", () => {
-  it("lets a person restore a row skipped as an inventory purchase", () => {
-    expect(isRestorableSkip({ status: "skipped", skipReason: "inventoryPurchase" })).toBe(true);
-  });
-
-  it("lets a person restore a possible duplicate they left out", () => {
-    expect(isRestorableSkip({ status: "skipped", skipReason: "duplicate" })).toBe(true);
-  });
-
-  it.each(["payment", "refund"] as const)("never restores a %s", (skipReason) => {
-    expect(isRestorableSkip({ status: "skipped", skipReason })).toBe(false);
-  });
-
-  it("is false for a row that is not skipped", () => {
-    expect(isRestorableSkip({ status: "pending", skipReason: undefined })).toBe(false);
-  });
-});
 
 describe("isSkippableByRule", () => {
   it("skips a pending row of the merchant", () => {
@@ -76,22 +56,6 @@ describe("applySkipRuleToRows", () => {
 
   it("returns an empty list for no rows", () => {
     expect(applySkipRuleToRows({ rows: [], skipRule })).toEqual([]);
-  });
-});
-
-describe("countAutoSkipped", () => {
-  it("counts only the payments and refunds, which cannot be restored", () => {
-    const rows = [
-      { status: "skipped", skipReason: "payment" },
-      { status: "skipped", skipReason: "refund" },
-      { status: "skipped", skipReason: "inventoryPurchase" },
-      { status: "skipped", skipReason: "duplicate" },
-    ] as const;
-    expect(countAutoSkipped([...rows])).toBe(2);
-  });
-
-  it("is zero when nothing is skipped", () => {
-    expect(countAutoSkipped([])).toBe(0);
   });
 });
 

@@ -1,7 +1,6 @@
 import { createSelector } from "@reduxjs/toolkit";
 import { AppState } from "@/store";
 import { Grouper } from "@/lib/primatives/typeUtils/Grouper";
-import { countAutoSkipped, isRestorableSkip } from "@/app/qbo/importCCTxn/_lib/importSkipUtils";
 import {
   isEditableStatus,
   isReviewableStatus,
@@ -28,17 +27,6 @@ const selectEditableRows = createSelector([selectOpenRows], (openRows) =>
 const selectReviewRows = createSelector([selectOpenRows], (openRows) =>
   openRows.filter((row) => isReviewableStatus(row.status)),
 );
-
-const selectSkippedRows = createSelector([selectOpenRows], (openRows) =>
-  openRows.filter((row) => row.status === "skipped"),
-);
-
-/** Skipped rows a person can bring back. Payments and refunds are not in this list. */
-const selectRestorableSkippedRows = createSelector([selectSkippedRows], (skippedRows) =>
-  skippedRows.filter(isRestorableSkip),
-);
-
-const selectAutoSkippedCount = createSelector([selectSkippedRows], countAutoSkipped);
 
 const selectRowsNeedingAttention = createSelector([selectOpenRows], (openRows) =>
   openRows.filter((row) => row.status === "failed" || row.status === "unknown"),
@@ -67,9 +55,6 @@ export const importRowSelect = {
   pendingRows: selectPendingRows,
   editableRows: selectEditableRows,
   reviewRows: selectReviewRows,
-  skippedRows: selectSkippedRows,
-  restorableSkippedRows: selectRestorableSkippedRows,
-  autoSkippedCount: selectAutoSkippedCount,
   rowsNeedingAttention: selectRowsNeedingAttention,
   postableRows: selectPostableRows,
   unknownRows: selectUnknownRows,

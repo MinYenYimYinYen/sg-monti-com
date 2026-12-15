@@ -66,8 +66,8 @@ export function checkRowReadyToPost(input: PostCheckInput): PostCheck {
     problems.push("The amount must be greater than zero.");
   }
 
-  // Both paths into the pre-flight (assembleCheckInput and buildCheckInput) end here, so this is
-  // the one place a cardholder's request for help blocks a row.
+  // Every path into the pre-flight (assembleCheckInput) ends here, so this is the one place a
+  // cardholder's request for help blocks a row.
   if (row.entryFlag) {
     problems.push("A cardholder asked for help with this row. Resolve it before posting.");
   }

@@ -3,11 +3,7 @@ import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { cleanMongoObject, cleanMongoArray } from "@/lib/mongoose/cleanMongoObj";
 import { AppError } from "@/lib/errors/AppError";
 import UserModel from "@/app/auth/_models/UserModel";
-import {
-  ImportRow,
-  ImportRowSkipReason,
-  MANUAL_SKIP_REASONS,
-} from "@/app/qbo/importCCTxn/types/ImportRowTypes";
+import { ImportRow } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
 import { ImportRowModel } from "@/app/qbo/importCCTxn/models/ImportRowModel";
 import { ImportSkipReason } from "@/app/qbo/importCCTxn/types/ImportCCTxnMappingTypes";
 import { findRowsNeedingNewKey } from "@/app/qbo/importCCTxn/_lib/importMerchantKey";
@@ -61,38 +57,6 @@ export async function loadOpenImportRows(): Promise<ImportRow[]> {
     return rows.map((row) => ({ ...row, merchantKey: newKeys.get(row.rowId) ?? row.merchantKey }));
   }
   return rows;
-}
-
-/**
- * Sets or clears a manual skip. Payment and refund skips are permanent, and a row that is
- * posted or in flight can no longer change.
- */
-export async function setImportRowSkip({
-  rowId,
-  skipReason,
-}: {
-  rowId: string;
-  skipReason: ImportRowSkipReason | null;
-}): Promise<ImportRow> {
-  await connectToMongoDB();
-  const row = await ImportRowModel.findOne({ rowId }).lean();
-  if (!row) throw validationError("That row no longer exists.");
-  if (row.status !== "pending" && row.status !== "skipped") {
-    throw validationError(`A ${row.status} row cannot be skipped or restored.`);
-  }
-  if (row.skipReason === "payment" || row.skipReason === "refund") {
-    throw validationError("Payments and refunds are always skipped.");
-  }
-  if (skipReason !== null && !MANUAL_SKIP_REASONS.includes(skipReason)) {
-    throw validationError(`"${skipReason}" cannot be set by hand.`);
-  }
-
-  const update =
-    skipReason === null
-      ? { $set: { status: "pending" }, $unset: { skipReason: 1 } }
-      : { $set: { status: "skipped", skipReason } };
-  const saved = await ImportRowModel.findOneAndUpdate({ rowId }, update, { new: true }).lean();
-  return cleanMongoObject(saved!) as ImportRow;
 }
 
 /**

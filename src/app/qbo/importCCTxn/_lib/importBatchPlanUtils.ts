@@ -1,14 +1,12 @@
 import {
-  BatchPreview,
   BatchPreviewMessage,
   BlockedRow,
   ImportRow,
   ImportRowStatus,
   RowsPreview,
 } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
-import { parseIsoDate } from "@/app/qbo/importCCTxn/_lib/importCsvValues";
 
-// Pure planning for posting a date range. Nothing here touches the network, the database or the
+// Pure planning for posting a set of rows. Nothing here touches the network, the database or the
 // store, so the rules that keep a month of posting safe can be tested directly.
 
 /** Intuit's limit on items in one /batch request. */
@@ -32,48 +30,9 @@ export function chunkItems<T>({ items, size }: { items: T[]; size: number }): T[
   return chunks;
 }
 
-/** A message for the user, or null when both are real YYYY-MM-DD dates in order. Strict: the dates reach a query. */
-export function validateBatchRange({
-  startDate,
-  endDate,
-}: {
-  startDate: string;
-  endDate: string;
-}): string | null {
-  if (parseIsoDate(startDate) !== startDate || parseIsoDate(endDate) !== endDate) {
-    return "Choose a start date and an end date.";
-  }
-  if (startDate > endDate) return "The start date must be on or before the end date.";
-  return null;
-}
-
 /** A pending row, or a failed one (certain not to be in QuickBooks). */
 export function isPostableStatus(status: ImportRowStatus): boolean {
   return status === "pending" || status === "failed";
-}
-
-/** Charges that can be posted and fall in the inclusive date range, oldest first. */
-export function pickRowsInRange({
-  rows,
-  startDate,
-  endDate,
-}: {
-  rows: ImportRow[];
-  startDate: string;
-  endDate: string;
-}): ImportRow[] {
-  return rows
-    .filter(
-      (row) =>
-        isPostableStatus(row.status) &&
-        row.kind === "charge" &&
-        row.transactionDate >= startDate &&
-        row.transactionDate <= endDate,
-    )
-    .sort(
-      (a, b) =>
-        a.transactionDate.localeCompare(b.transactionDate) || a.rowId.localeCompare(b.rowId),
-    );
 }
 
 /** Charges that can be posted, oldest first. Anything else among the rows is left out. */
@@ -144,21 +103,6 @@ export function summarizeRowsPreview({
     ),
     unsettledRowCount,
   };
-}
-
-/** The same summary for a date range. Goes with the Post tab when that is removed. */
-export function summarizeBatchPreview({
-  candidates,
-  startDate,
-  endDate,
-  unsettledRowCount,
-}: {
-  candidates: BatchCandidate[];
-  startDate: string;
-  endDate: string;
-  unsettledRowCount: number;
-}): BatchPreview {
-  return { startDate, endDate, ...summarizeRowsPreview({ candidates, unsettledRowCount }) };
 }
 
 /**

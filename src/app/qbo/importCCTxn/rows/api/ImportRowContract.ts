@@ -5,7 +5,6 @@ import {
   ImportCommitResult,
   ImportPreview,
   ImportRow,
-  ImportRowSkipReason,
 } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
 
 export interface ImportRowContract extends ApiContract {
@@ -20,14 +19,5 @@ export interface ImportRowContract extends ApiContract {
   getOpenRows: {
     params: Record<string, never>;
     result: DataResponse<ImportRow[]>;
-  };
-  setRowSkip: {
-    params: { rowId: string; skipReason: ImportRowSkipReason | null };
-    result: DataResponse<ImportRow>;
-  };
-  // Null clears the row's own choice, so it uses the merchant's default account again.
-  setRowAccount: {
-    params: { rowId: string; accountId: string | null };
-    result: DataResponse<ImportRow>;
   };
 }

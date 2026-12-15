@@ -9,11 +9,6 @@ import { ImportRow } from "@/app/qbo/importCCTxn/types/ImportRowTypes";
 /** The only reason a person can give today. Inventory purchases (QuickBooks calls them items) are not expenses and are not handled yet. */
 export const DEFAULT_MANUAL_SKIP_REASON: ImportSkipReason = "inventoryPurchase";
 
-/** Payments and refunds are always skipped and never come back. Every other skip can be undone. */
-export function isRestorableSkip(row: Pick<ImportRow, "status" | "skipReason">): boolean {
-  return row.status === "skipped" && row.skipReason !== "payment" && row.skipReason !== "refund";
-}
-
 /** Only a pending row can be skipped by a rule. A row that is posting, posted, failed or unknown is left alone. */
 export function isSkippableByRule({
   row,
@@ -38,11 +33,6 @@ export function applySkipRuleToRows({
       ? { ...row, status: "skipped" as const, skipReason: skipRule.reason }
       : row,
   );
-}
-
-/** Payments and refunds, counted separately because they cannot be restored. */
-export function countAutoSkipped(rows: Pick<ImportRow, "status" | "skipReason">[]): number {
-  return rows.filter((row) => row.status === "skipped" && !isRestorableSkip(row)).length;
 }
 
 export function sortSkipRules(skipRules: SkipRule[]): SkipRule[] {
