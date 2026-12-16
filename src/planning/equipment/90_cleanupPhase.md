@@ -1,0 +1,7 @@
+﻿# Equipment maintenance: cleanup phase
+
+> **Agents:** add a line here whenever something is left behind. Act on this file only when the user says it is time to clean up.
+
+## To do
+
+- [ ] Reword the "No IDs: use natural keys" rule in `AGENTS.md`. It was poorly written and is being misinterpreted. The intent: no bare `id` property; name it `thingId`. `Key` is allowed only where a real-world id and a storage key must be told apart (the equipment case: `equipmentId` vs `equipmentKey`). The same section in `src/lib/mongoose/mongo.readme.md` and the `data-module` skill may repeat the old wording: check them too.
