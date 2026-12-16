@@ -93,8 +93,7 @@ const knowledgeSection: NavSection = {
       capability: can.knowledgeTopics.read,
     },
     // The studying user's own screen: it reads only their own assignments (`studySession`), so it is
-    // gated on that and not on the manager's `studyDecks.read`. The screen itself is step 7 of
-    // src/app/agTest/planning/00_overview.md and is not built yet.
+    // gated on that and not on the manager's `studyDecks.read`.
     {
       title: "Flash Cards",
       href: "/learn",

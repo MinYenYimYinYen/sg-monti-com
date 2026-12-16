@@ -13,8 +13,7 @@ import { ReviewLogModel } from "@/app/studyDecks/studySections/studyCards/review
 // Server only. The one place that knows how every study record relates to the others when
 // something is deleted. It sits above the study modules because it has to import all of their
 // models, and a child module never imports its parent. The rules and the reasoning are in
-// src/lib/relationalDelete/relationalDelete.readme.md, and the planned outcomes are in
-// src/app/agTest/planning/01_dataRequirements.md ("Deletion").
+// src/lib/relationalDelete/relationalDelete.readme.md.
 //
 // Add each module here when it is built: its entity, then a `children` entry on whatever it points
 // at. A new module is not finished until its delete rules are in this file.

@@ -4,16 +4,14 @@ import { useEffect, type ReactNode } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 import { PDF_PAGE_DISPLAY_WIDTH_PX } from "@/app/storedPDF/storedPdfConst";
+import { setOwnPdfWorker } from "@/app/storedPDF/_lib/pdfWorker";
 import { markPageUsed } from "@/app/storedPDF/pageCache/pageCacheBytes";
 import type { PdfPageRef } from "@/app/storedPDF/pageCache/pageCacheTypes";
 import type { PdfPageDimensions } from "@/app/storedPDF/StoredPdfTypes";
 
 // The worker is set in this module, because react-pdf requires it to be set where <Document> and
-// <Page> are used. It comes from a CDN at the exact version of the installed PDF.js, so the two can
-// never differ. pnpm keeps `pdfjs-dist` out of our own node_modules, so the usual `new URL(...)`
-// import of the worker cannot resolve it. To serve it from our own origin later, add `pdfjs-dist` as
-// a direct dependency at the same version and use that import instead.
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+// <Page> are used.
+setOwnPdfWorker(pdfjs);
 
 type StoredPdfPageCanvasProps = {
   pageRef: PdfPageRef;

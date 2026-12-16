@@ -109,7 +109,7 @@ export type MyReview = Pick<ReviewLogDoc, "reviewKey" | "cardKey" | "outcome" | 
  * leaves out who assigned it, which a student has no use for.
  *
  * A domain read model, not a screen: it lives in `studySession`, the lowest module that holds
- * everything it joins (see the nesting rule in src/app/agTest/planning/01_dataRequirements.md).
+ * everything it joins.
  */
 export type MyDeckAssignment = {
   assignmentKey: string;

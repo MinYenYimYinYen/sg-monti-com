@@ -6,22 +6,8 @@ import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
 import { createRpcHandler } from "@/lib/api/createRpcHandler";
 import { AppError } from "@/lib/errors/AppError";
-import { headers } from "next/headers";
+import { getCurrentUserSaId } from "@/app/auth/_lib/currentUserServer";
 import { can } from "@/permission/can";
-
-/** Reads the current user's saId from the proxy-injected header. */
-async function getCurrentUserSaId(): Promise<string> {
-  const headerStore = await headers();
-  const saId = headerStore.get("x-user-id");
-  if (!saId) {
-    throw new AppError({
-      message: "Authentication required",
-      type: "AUTH_ERROR",
-      statusCode: 401,
-    });
-  }
-  return saId;
-}
 
 /** Derives a stable upsellPrioritiesId slug from name + saId. */
 function makeUpsellPrioritiesId({ name, saId }: { name: string; saId: string }): string {

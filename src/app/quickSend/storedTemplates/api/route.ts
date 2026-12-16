@@ -14,22 +14,8 @@ import {
 import { createRpcHandler } from "@/lib/api/createRpcHandler";
 import { loadVerifiedCaller } from "@/app/permission/_lib/capabilityLoaders";
 import { AppError } from "@/lib/errors/AppError";
-import { headers } from "next/headers";
+import { getCurrentUserSaId } from "@/app/auth/_lib/currentUserServer";
 import { can } from "@/permission/can";
-
-/** Reads the current user's saId from the proxy-injected header. */
-async function getCurrentUserSaId(): Promise<string> {
-  const headerStore = await headers();
-  const saId = headerStore.get("x-user-id");
-  if (!saId) {
-    throw new AppError({
-      message: "Authentication required",
-      type: "AUTH_ERROR",
-      statusCode: 401,
-    });
-  }
-  return saId;
-}
 
 /** Derives a stable templateId slug from name + saId. */
 function makeTemplateId(name: string, saId: string): string {

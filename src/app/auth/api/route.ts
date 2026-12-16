@@ -13,14 +13,12 @@ import {
 import { User, UserWithPW } from "@/app/auth/_types/User";
 import { cookies } from "next/headers";
 import {
-  signAccessToken,
-  signRefreshToken,
-  buildTokenPayload,
   tokenPayloadFromUser,
   verifyAccessToken,
   verifyRefreshToken,
 } from "@/app/auth/_lib/tokenUtils";
 import { AUTH_CONST } from "@/app/auth/_lib/authConst";
+import { issueRenewedTokens, setSessionCookies } from "@/app/auth/_lib/refreshToken";
 import { CheckedId } from "@/app/auth/_types/authTypes";
 import PasswordResetRequestModel from "@/app/auth/_models/PasswordResetRequestModel";
 import { PasswordResetRequest } from "@/app/auth/_types/PasswordResetRequest";
@@ -283,27 +281,10 @@ const handlers: HandlerMap<AuthContract> = {
 
       // 3. Generate Tokens
       const payload = tokenPayloadFromUser({ user, hasCapabilities: await loadHasCapabilities(user) });
-      const accessToken = signAccessToken(payload);
-      const refreshToken = signRefreshToken(payload);
+      const tokens = issueRenewedTokens(payload);
 
       // 4. Set Cookies
-      const cookieStore = await cookies();
-
-      cookieStore.set(AUTH_CONST.COOKIE.ACCESS_TOKEN, accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        path: "/",
-        maxAge: AUTH_CONST.EXPIRATION.COOKIE.ACCESS,
-      });
-
-      cookieStore.set(AUTH_CONST.COOKIE.REFRESH_TOKEN, refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        path: "/",
-        maxAge: AUTH_CONST.EXPIRATION.COOKIE.REFRESH,
-      });
+      setSessionCookies(await cookies(), tokens);
 
       // 5. Return Safe User
       const { password: _, ...cleanUser } = user;
@@ -341,22 +322,12 @@ const handlers: HandlerMap<AuthContract> = {
       // 1. Verify Refresh Token
       const payload = verifyRefreshToken(refreshToken.value);
 
-      // 2. Issue New Access Token
+      // 2. Issue new access and refresh tokens (sliding session, same as proxy.ts)
       // We reuse the payload from the refresh token, hasCapabilities included, so that claim
       // stays as it was at sign-in until recheckAccess or a new login renews it.
-      // Ideally, we should check if the user still exists/is active in DB here
-      // but for sec90Feet, we can trust the signed refresh token for now.
-      const newPayload = buildTokenPayload(payload);
-      const newAccessToken = signAccessToken(newPayload);
-
-      // 3. Set New Access Cookie
-      cookieStore.set(AUTH_CONST.COOKIE.ACCESS_TOKEN, newAccessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        path: "/",
-        maxAge: AUTH_CONST.EXPIRATION.COOKIE.ACCESS,
-      });
+      // No database check on purpose: HR revokes terminated staff, so we trust the signed token.
+      // 3. Set both cookies
+      setSessionCookies(cookieStore, issueRenewedTokens(payload));
 
       return { success: true, payload: null };
     },
@@ -550,20 +521,7 @@ const handlers: HandlerMap<AuthContract> = {
 
       const hasCapabilities = await loadHasCapabilities(user);
       const newPayload = tokenPayloadFromUser({ user, hasCapabilities });
-      cookieStore.set(AUTH_CONST.COOKIE.ACCESS_TOKEN, signAccessToken(newPayload), {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        path: "/",
-        maxAge: AUTH_CONST.EXPIRATION.COOKIE.ACCESS,
-      });
-      cookieStore.set(AUTH_CONST.COOKIE.REFRESH_TOKEN, signRefreshToken(newPayload), {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        path: "/",
-        maxAge: AUTH_CONST.EXPIRATION.COOKIE.REFRESH,
-      });
+      setSessionCookies(cookieStore, issueRenewedTokens(newPayload));
 
       return { success: true, payload: { hasCapabilities } };
     },
@@ -642,24 +600,7 @@ const handlers: HandlerMap<AuthContract> = {
 
       // 4. Issue New Tokens (without the flag)
       const newPayload = tokenPayloadFromUser({ user, hasCapabilities: await loadHasCapabilities(user) });
-      const accessToken = signAccessToken(newPayload);
-      const refreshToken = signRefreshToken(newPayload);
-
-      cookieStore.set(AUTH_CONST.COOKIE.ACCESS_TOKEN, accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        path: "/",
-        maxAge: AUTH_CONST.EXPIRATION.COOKIE.ACCESS,
-      });
-
-      cookieStore.set(AUTH_CONST.COOKIE.REFRESH_TOKEN, refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        path: "/",
-        maxAge: AUTH_CONST.EXPIRATION.COOKIE.REFRESH,
-      });
+      setSessionCookies(cookieStore, issueRenewedTokens(newPayload));
 
       return { success: true, payload: null };
     },

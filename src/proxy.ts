@@ -3,7 +3,11 @@ import type { NextRequest } from "next/server";
 import { jwtVerify, JWTPayload } from "jose";
 import { AUTH_CONST } from "@/app/auth/_lib/authConst";
 import { TokenPayload } from "@/app/auth/_types/authTypes";
-import { buildTokenPayload, signAccessToken } from "@/app/auth/_lib/tokenUtils";
+import {
+  accessCookieOptions,
+  issueRenewedTokens,
+  refreshCookieOptions,
+} from "@/app/auth/_lib/refreshToken";
 
 // -----------------------------------------------------------------------------
 // Configuration & Helpers
@@ -48,26 +52,22 @@ async function verifyRefreshToken(
 
 async function tryRefreshToken(
   request: NextRequest,
-): Promise<{ user: CustomJwtPayload; newAccessToken: string } | null> {
+): Promise<{ user: CustomJwtPayload; newTokens: RenewedTokens } | null> {
   const refreshToken = request.cookies.get(AUTH_CONST.COOKIE.REFRESH_TOKEN)?.value;
   const refreshPayload = await verifyRefreshToken(refreshToken);
 
   if (!refreshPayload) return null;
 
-  // Generate new access token
-  const tokenPayload: TokenPayload = buildTokenPayload(refreshPayload);
-  const newAccessToken = signAccessToken(tokenPayload);
-
-  return {
-    user: refreshPayload,
-    newAccessToken,
-  };
+  // Sliding session: a new refresh token goes out with the new access token.
+  return { user: refreshPayload, newTokens: issueRenewedTokens(refreshPayload) };
 }
+
+type RenewedTokens = ReturnType<typeof issueRenewedTokens>;
 
 function nextWithHeaders(
   request: NextRequest,
   user: CustomJwtPayload | null,
-  newAccessToken?: string,
+  newTokens?: RenewedTokens,
 ) {
   const requestHeaders = new Headers(request.headers);
   if (user) {
@@ -76,15 +76,10 @@ function nextWithHeaders(
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
 
-  // If we refreshed the token, set the new access token cookie
-  if (newAccessToken) {
-    response.cookies.set(AUTH_CONST.COOKIE.ACCESS_TOKEN, newAccessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: AUTH_CONST.EXPIRATION.COOKIE.ACCESS,
-    });
+  // If we refreshed the session, set both new cookies
+  if (newTokens) {
+    response.cookies.set(AUTH_CONST.COOKIE.ACCESS_TOKEN, newTokens.accessToken, accessCookieOptions());
+    response.cookies.set(AUTH_CONST.COOKIE.REFRESH_TOKEN, newTokens.refreshToken, refreshCookieOptions());
   }
 
   return response;
@@ -100,14 +95,14 @@ export async function proxy(request: NextRequest) {
   // 1. GATHER CONTEXT
   const token = request.cookies.get(AUTH_CONST.COOKIE.ACCESS_TOKEN)?.value;
   let user = await verifyAccessToken(token);
-  let newAccessToken: string | undefined;
+  let newTokens: RenewedTokens | undefined;
 
   // If access token is invalid/expired, try to refresh using the refresh token
   if (!user) {
     const refreshResult = await tryRefreshToken(request);
     if (refreshResult) {
       user = refreshResult.user;
-      newAccessToken = refreshResult.newAccessToken;
+      newTokens = refreshResult.newTokens;
     }
   }
 
@@ -133,13 +128,13 @@ export async function proxy(request: NextRequest) {
 
   // GATE A: Infrastructure (Always Allow)
   if (isApi || isStatic || isOpen) {
-    return nextWithHeaders(request, user, newAccessToken);
+    return nextWithHeaders(request, user, newTokens);
   }
 
   // GATE B: The "Applied" Sandbox
   // If user is "applied", they are confined to the applied page.
   if (isAppliedUser) {
-    if (isAppliedPage) return nextWithHeaders(request, user, newAccessToken);
+    if (isAppliedPage) return nextWithHeaders(request, user, newTokens);
     return NextResponse.redirect(new URL("/auth/applied", request.url));
   }
 
@@ -147,7 +142,7 @@ export async function proxy(request: NextRequest) {
   // If user must change password, they are confined to the change-password page.
   if (mustChangePassword) {
     if (isChangePasswordPage)
-      return nextWithHeaders(request, user, newAccessToken);
+      return nextWithHeaders(request, user, newTokens);
     return NextResponse.redirect(new URL("/auth/changePassword", request.url));
   }
 
@@ -182,7 +177,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // GATE F: Default Pass-through
-  return nextWithHeaders(request, user, newAccessToken);
+  return nextWithHeaders(request, user, newTokens);
 }
 
 export const config = {

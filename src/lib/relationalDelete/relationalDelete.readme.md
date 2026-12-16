@@ -1,7 +1,6 @@
 ﻿# Relational delete
 
-How a delete respects the records that point at the thing being deleted. Written with the first module that needed it (`storedImage`). The planned outcomes for the study modules are in `src/app/agTest/planning/01_dataRequirements.md` ("Deletion").
-
+How a delete respects the records that point at the thing being deleted. Written with the first module that needed it (`storedImage`).
 > **Agents:** read this before adding or changing a `remove` op, or before adding a module that points at another record.
 
 ## The idea

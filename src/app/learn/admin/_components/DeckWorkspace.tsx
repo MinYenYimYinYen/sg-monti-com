@@ -9,8 +9,7 @@ import { studyDeckSelect } from "@/app/studyDecks/studyDeckSelect";
 
 /**
  * The deck screen: decks on the left, then the selected deck's sections, then the cards of the
- * selected section (agTest/planning/02_deckCreationUx.md, "Screen"). Each column scrolls on its own,
- * because the root layout clips overflow.
+ * selected section. Each column scrolls on its own, because the root layout clips overflow.
  *
  * The selection is only what the manager is looking at, so it stays local. A deck that no longer
  * exists (deleted) is simply not found, and the other columns ask for a selection again.

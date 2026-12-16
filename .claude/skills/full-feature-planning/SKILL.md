@@ -5,7 +5,7 @@ description: Plan a large, multi-module feature in phases with a folder of numbe
 
 # Full feature planning
 
-Distilled from `src/app/agTest/planning/` (the flash card system), which planned in phases and implemented well: we did not settle every detail up front, but built knowing what was coming, so the architecture stayed receptive.
+Distilled from the flash card system (`src/app/studyDecks/`; its planning docs are in git history), which planned in phases and implemented well: we did not settle every detail up front, but built knowing what was coming, so the architecture stayed receptive.
 
 Templates (copy, then fill in): `overviewTemplate.md`, `dataRequirementsTemplate.md`, `openQuestionsTemplate.md` in this skill's folder.
 
@@ -19,14 +19,14 @@ Templates (copy, then fill in): `overviewTemplate.md`, `dataRequirementsTemplate
 
 ## The folder
 
-Location is chosen per feature (agTest used `src/app/agTest/planning/`, equipment uses `src/planning/equipment/`). Names are numbered and fixed:
+Location is chosen per feature (equipment uses `src/planning/equipment/`). Names are numbered and fixed:
 
 | File | Job |
 |---|---|
 | `00_overview.md` | Entry point, always read first. Goal, module table, checkbox workflow, "Where we left off", rules, "read when" table |
 | `01_dataRequirements.md` | Settled structure and data rules only. Read before implementing or changing any module it lists |
 | `02_...` to `0N_...` | One per phase or screen group. Opens with an "Agents: read this when..." line and a status line, a numbered decisions table, and ends with a build log |
-| `<subFeature>/` | A sub-feature too big for a file (agTest's `claudePlan/`): `00` plan, `01_openQuestions`, `02_findings`, then one file per piece |
+| `<subFeature>/` | A sub-feature too big for a file (for example a `claudePlan/` folder): `00` plan, `01_openQuestions`, `02_findings`, then one file per piece |
 | `90_cleanupPhase.md` | Checklist of old things left behind. Add a line whenever something is left behind. Act on it only when the user says so |
 
 Every file after `00` has an **"Agents:"** blockquote at the top saying when to read it. Every row of the overview's "read when" table matches one.
@@ -61,4 +61,4 @@ Use separate words and do not merge them: **built**, **tried by hand**, **tested
 
 ## Keep the overview short
 
-Agents read it every conversation. The agTest overview grew to 157 lines of stacked, overlapping dated paragraphs and broke its own "keep this file short" rule. Detail belongs in topic files. If "Where we left off" is longer than a screen, fold it.
+Agents read it every conversation. The flash card overview grew to 157 lines of stacked, overlapping dated paragraphs and broke its own "keep this file short" rule. Detail belongs in topic files. If "Where we left off" is longer than a screen, fold it.

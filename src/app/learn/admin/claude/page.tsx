@@ -4,7 +4,7 @@ import { can } from "@/permission/can";
 
 /**
  * Not a tab of `learn/admin` and in no nav menu, reached by its URL until it is decided how card
- * writing joins the deck screen (`agTest/planning/claudePlan/03_conversationSliceAndThunk.md`). It
+ * writing joins the deck screen. It
  * sits inside the `learn/admin` layout, so `studyDecks.read` and the study header apply as well. On top
  * of that it needs the two capabilities its route checks: having a conversation with Claude, and
  * reading stored PDFs. The workspace fills the page and scrolls its own panes, because the root layout

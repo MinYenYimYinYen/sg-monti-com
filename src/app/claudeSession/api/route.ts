@@ -1,4 +1,4 @@
-import { headers } from "next/headers";
+import { getCurrentUserSaId } from "@/app/auth/_lib/currentUserServer";
 import { createRpcHandler } from "@/lib/api/createRpcHandler";
 import { HandlerMap } from "@/lib/api/types/rpcUtils";
 import { AppError } from "@/lib/errors/AppError";
@@ -10,16 +10,6 @@ import { buildSessionTitle, buildTotalsIncrement, isDuplicateKeyError } from "@/
 import { parseAppendTurnParams } from "@/app/claudeSession/claudeSessionSchema";
 import { ClaudeSessionModel, ClaudeSessionTurnModel } from "@/app/claudeSession/ClaudeSessionModel";
 import type { ClaudeSessionContract } from "@/app/claudeSession/api/ClaudeSessionContract";
-
-/** Reads the current user's saId from the proxy-injected header. */
-async function getCurrentUserSaId(): Promise<string> {
-  const headerStore = await headers();
-  const saId = headerStore.get("x-user-id");
-  if (!saId) {
-    throw new AppError({ message: "Authentication required", type: "AUTH_ERROR", statusCode: 401 });
-  }
-  return saId;
-}
 
 function notYourSessionError(): AppError {
   return new AppError({

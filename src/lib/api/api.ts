@@ -9,44 +9,9 @@ interface ApiConfig extends Omit<RequestInit, "body"> {
   body?: unknown;
 }
 
-// --- JWT DECODE UTILITY ---
-/**
- * Decodes a JWT token WITHOUT verification to extract the expiration time.
- * Used to check if a token is about to expire before making a request.
- * Returns null if the token is invalid or cannot be decoded.
- */
-function decodeJwtExpiration(token: string): number | null {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return null;
-
-    const payload = JSON.parse(atob(parts[1]));
-    return payload.exp || null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Gets the access token from document.cookie.
- * Returns null if not found.
- *
- * TODO(review): this can never find the token. The auth route and proxy.ts both set the access
- * cookie with `httpOnly: true`, which JavaScript cannot read, so this always returns null and
- * `ensureValidToken` always returns early. Only the reactive 401 retry in `fetchWithRetry` runs.
- * Decide whether to drop the proactive path or expose the expiry another way (for example a
- * separate non-httpOnly cookie holding only `exp`). Deliberately left alone: out of scope for the
- * storedImage work.
- */
-function getAccessTokenFromCookie(): string | null {
-  if (typeof document === "undefined") return null;
-
-  const cookies = document.cookie.split("; ");
-  const tokenCookie = cookies.find((c) => c.startsWith("sg_access_token="));
-  if (!tokenCookie) return null;
-
-  return tokenCookie.split("=")[1] || null;
-}
+// There is no proactive token refresh here. The cookies are httpOnly, so the browser cannot read the
+// expiry. Refresh is handled by proxy.ts (it renews both tokens on any request that arrives with an
+// expired access cookie) and by the 401 retry in fetchWithRetry below.
 
 // --- MUTEX FOR REFRESH ---
 let isRefreshing = false;
@@ -79,34 +44,6 @@ export async function refreshSession(): Promise<boolean> {
     })();
   }
   return (await refreshPromise) ?? false;
-}
-
-/**
- * Proactively refreshes the access token if it's expiring within the threshold.
- * This prevents 401 errors by ensuring the token is valid before making requests.
- *
- * @param thresholdSeconds - Refresh if token expires within this many seconds (default: 120)
- */
-async function ensureValidToken(thresholdSeconds: number = 120): Promise<void> {
-  // Skip if we're already refreshing
-  if (isRefreshing && refreshPromise) {
-    await refreshPromise;
-    return;
-  }
-
-  const token = getAccessTokenFromCookie();
-  if (!token) return; // No token means public request or logged out
-
-  const exp = decodeJwtExpiration(token);
-  if (!exp) return; // Cannot decode token, let the request proceed (will fail if invalid)
-
-  const nowInSeconds = Math.floor(Date.now() / 1000);
-  const timeUntilExpiry = exp - nowInSeconds;
-
-  // If token is expiring soon (or already expired), refresh it
-  if (timeUntilExpiry < thresholdSeconds) {
-    await refreshSession();
-  }
 }
 
 /**
@@ -231,9 +168,6 @@ export async function api<T>(
   url: string,
   config: ApiConfig = {},
 ): Promise<T | ErrorResponse> {
-  // Proactively refresh token if expiring soon (prevents 401 errors)
-  await ensureValidToken();
-
   const fetchConfig = prepareFetchConfig(config);
   const res = await fetchWithRetry(url, fetchConfig);
 
@@ -248,9 +182,6 @@ export async function apiStream(
   url: string,
   config: ApiConfig = {},
 ): Promise<ReadableStreamDefaultReader<Uint8Array>> {
-  // Proactively refresh token if expiring soon (prevents 401 errors)
-  await ensureValidToken();
-
   const fetchConfig = prepareFetchConfig(config);
   const res = await fetchWithRetry(url, fetchConfig);
 

@@ -4,7 +4,7 @@ Settled in the planning conversations. Fields marked "decide when building" are 
 
 > **Agents:** read this before implementing or changing any module listed here.
 
-Reference: `src/app/studyDecks/` (file layout of a data module) and `src/app/agTest/planning/01_dataRequirements.md` (a finished example). A deviation can be valid; discuss it with the user first.
+Reference: `src/app/studyDecks/` (file layout of a data module). A deviation can be valid; discuss it with the user first.
 
 ## Layout and nesting rule
 

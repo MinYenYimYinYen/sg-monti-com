@@ -1,7 +1,6 @@
 import { defineGroup } from "@/permission/defineGroup";
 
-// The agTest study system (src/app/agTest/planning). Decks, cards, assignments and each user's
-// progress are added here as their modules are built. Pictures and PDFs are not here: they know
+// Decks, cards, assignments and each user's progress. Pictures and PDFs are not here: they know
 // nothing about decks and live in `storedDocuments`.
 export const studyDecksGroup = defineGroup({
   key: "studyDecks",

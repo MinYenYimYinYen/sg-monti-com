@@ -1,13 +1,10 @@
 // Browser only: PDF.js cannot load on the server. Imported only by code that runs in a click handler or a
 // thunk, and it loads `react-pdf` on demand, so nothing PDF.js is pulled in when a screen is rendered.
 
+import { setOwnPdfWorker } from "@/app/storedPDF/_lib/pdfWorker";
+
 /** A box on a page as fractions (0 to 1) of the page's width and height, from the page's top left. */
 export type PageBox = { x: number; y: number; width: number; height: number };
-
-// The same worker, at the same version of PDF.js, that `StoredPdfPageCanvas` sets. Setting it again is harmless.
-function workerSrcFor(version: string): string {
-  return `//unpkg.com/pdfjs-dist@${version}/build/pdf.worker.min.mjs`;
-}
 
 /**
  * Draws only `box` of a stored page to a new canvas. Each stored page is a one-page PDF, so the page drawn is
@@ -28,7 +25,7 @@ export async function renderPageRegion({
   sizeFor: (pageSize: { widthPoints: number; heightPoints: number }) => { scale: number; widthPx: number; heightPx: number };
 }): Promise<HTMLCanvasElement> {
   const { pdfjs } = await import("react-pdf");
-  pdfjs.GlobalWorkerOptions.workerSrc = workerSrcFor(pdfjs.version);
+  setOwnPdfWorker(pdfjs); // the same worker `StoredPdfPageCanvas` sets; setting it again is harmless
 
   const data = new Uint8Array(await blob.arrayBuffer());
   const pdf = await pdfjs.getDocument({ data }).promise;

@@ -1,7 +1,7 @@
 import { defineGroup } from "@/permission/defineGroup";
 
-// Documents kept as bytes in the database, the pictures and the PDFs. They are used by the agTest
-// study system (src/app/agTest/planning) but know nothing about it, so they are not in a study group.
+// Documents kept as bytes in the database, the pictures and the PDFs. The study decks use them but
+// they know nothing about decks, so they are not in a study group.
 export const storedDocumentsGroup = defineGroup({
   key: "storedDocuments",
   name: "Stored documents",
