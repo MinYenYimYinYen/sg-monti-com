@@ -1,0 +1,77 @@
+import { createRpcHandler } from "@/lib/api/createRpcHandler";
+import { HandlerMap } from "@/lib/api/types/rpcUtils";
+import { AppError } from "@/lib/errors/AppError";
+import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
+import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
+import { can } from "@/permission/can";
+import { wouldCreateCycle } from "@/app/equipment/_lib/wouldCreateCycle";
+import { EquipmentClassModel } from "@/app/equipment/equipmentClass/EquipmentClassModel";
+import { PartModel } from "@/app/equipment/part/PartModel";
+import { isSamePartContent } from "@/app/equipment/part/partLogic";
+import { parseSaveParams } from "@/app/equipment/part/partSchema";
+import type { PartContract } from "@/app/equipment/part/api/PartContract";
+
+function validationError(message: string): AppError {
+  return new AppError({ message, type: "VALIDATION_ERROR", statusCode: 400 });
+}
+
+const handlers: HandlerMap<PartContract> = {
+  getAll: {
+    capability: can.parts.read,
+    handler: async () => {
+      await connectToMongoDB();
+      const docs = await PartModel.find().sort({ name: 1 }).lean();
+      return { success: true, payload: cleanMongoArray(docs) };
+    },
+  },
+
+  save: {
+    capability: can.parts.write,
+    handler: async (rawParams) => {
+      const parsed = parseSaveParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      const { partKey, classKey, parentPartKey, name, brands } = parsed.params;
+
+      await connectToMongoDB();
+
+      const stored = await PartModel.findOne({ partKey }).lean();
+      if (stored) {
+        if (stored.classKey !== classKey) {
+          throw validationError("A part stays with its class. Add a new part to use it in another class.");
+        }
+      } else if (!(await EquipmentClassModel.exists({ classKey }))) {
+        throw validationError("That equipment class no longer exists, so a part cannot be added to it.");
+      }
+
+      if (parentPartKey !== undefined) {
+        const parent = await PartModel.findOne({ partKey: parentPartKey }).select("classKey").lean();
+        if (!parent) throw validationError("That parent part no longer exists.");
+        if (parent.classKey !== classKey) throw validationError("A part and its parent must be in the same class.");
+
+        const classParts = await PartModel.find({ classKey }).select("partKey parentPartKey").lean();
+        const parentByKey = new Map(classParts.map((part) => [part.partKey, part.parentPartKey] as const));
+        if (wouldCreateCycle({ key: partKey, parentKey: parentPartKey, parentByKey })) {
+          throw validationError("A part cannot sit under itself or under one of its own parts.");
+        }
+      }
+
+      if (!stored || !isSamePartContent({ stored, incoming: parsed.params })) {
+        await PartModel.updateOne(
+          { partKey },
+          {
+            $set: { name, brands, ...(parentPartKey !== undefined && { parentPartKey }) },
+            ...(parentPartKey === undefined && { $unset: { parentPartKey: "" } }),
+            $setOnInsert: { classKey },
+          },
+          { upsert: true },
+        );
+      }
+
+      const saved = await PartModel.findOne({ partKey }).lean();
+      if (!saved) throw validationError("The part could not be saved. Try again.");
+      return { success: true, payload: cleanMongoObject(saved) };
+    },
+  },
+};
+
+export const POST = createRpcHandler(handlers);

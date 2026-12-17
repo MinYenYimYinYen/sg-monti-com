@@ -59,6 +59,11 @@ import deckAssignmentReducer from "@/app/studyDecks/deckAssignments/deckAssignme
 import studySessionReducer from "@/app/studyDecks/studySession/studySessionSlice";
 import studyProgressReducer from "@/app/studyDecks/studyProgress/studyProgressSlice";
 import storedPdfReducer from "@/app/storedPDF/storedPdfSlice";
+import equipmentClassReducer from "@/app/equipment/equipmentClass/equipmentClassSlice";
+import partReducer from "@/app/equipment/part/partSlice";
+import equipmentReducer from "@/app/equipment/equipment/equipmentSlice";
+import maintenanceRequestReducer from "@/app/equipment/maintenanceRequest/maintenanceRequestSlice";
+import maintenanceIssueReducer from "@/app/equipment/maintenanceIssue/maintenanceIssueSlice";
 import storedPdfPageCacheReducer from "@/app/storedPDF/pageCache/pageCacheSlice";
 import pastedImageReducer from "@/app/storedImage/pastedImage/pastedImageSlice";
 import priceIncreaseSettingsReducer from "@/app/priceIncrease/settings/settingsSlice";
@@ -197,6 +202,11 @@ const rootReducer = combineReducers({
   studySession: studySessionReducer,
   studyProgress: studyProgressReducer,
   storedPdf: storedPdfReducer,
+  equipmentClass: equipmentClassReducer,
+  part: partReducer,
+  equipment: equipmentReducer,
+  maintenanceRequest: maintenanceRequestReducer,
+  maintenanceIssue: maintenanceIssueReducer,
   storedPdfPageCache: storedPdfPageCacheReducer,
   pastedImage: pastedImageReducer,
   askAway: askAwayReducer,

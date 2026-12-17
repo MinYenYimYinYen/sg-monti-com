@@ -1,6 +1,6 @@
 ﻿# Data requirements
 
-Settled in the planning conversation of 2026-12-16. Stored types are intentionally minimal: add properties as they come up.
+Stored types are intentionally minimal: add properties as they come up.
 
 > **Agents:** read this before implementing or changing any module listed here.
 
@@ -13,12 +13,14 @@ src/app/
   equipment/
     equipmentClass/
     part/
+    equipment/
     maintenanceRequest/
+    maintenanceIssue/
+    graph/          (derived, no model)
+    _lib/           (shared helpers, such as wouldCreateCycle)
 ```
 
-This is a proposal for step 2 and is not yet decided. Confirm it with the user before creating folders.
-
-- **Dependency direction:** `equipmentClass` is imported by `part` and `equipment`. `part` and `equipment` are imported by `maintenanceRequest`. Nothing imports `maintenanceRequest` except the graph selector and screens.
+- **Dependency direction:** `equipmentClass` is imported by `part` and `equipment`. `part` and `equipment` are imported by `maintenanceIssue`. `maintenanceRequest` imports no other data module. Nothing imports `maintenanceRequest` or `maintenanceIssue` except each other's key checks in routes, the graph selector and screens.
 - **Data modules** (they own a model): a child holds a key string of what it points at, never the parent's types.
 - **The hydrated graph** is a derived module (no model): a leaf, imported by no data module.
 - Pure logic (tree walking, `workIncludingChildren`, date filtering) lives in pure helpers. The `x` classes and selectors are thin wrappers over them (`AGENTS.md`).
@@ -35,10 +37,11 @@ This is a proposal for step 2 and is not yet decided. Confirm it with the user b
 
 ## Equipment vs Part
 
-- **Equipment** is anything with a serial number (a VIN for vehicles; no code distinction). It is an instance with identity, such as Truck 8 or "the Toro". A carried thing (the Toro on Truck 8) is still its own Equipment.
-- **Part** is a class-level component node that has no serial number, such as a hose reel or its swivel. Parts nest because unserialized things have repairable sub-components.
-- **Why the split:** Kevin should not have to create a record for Truck 9's hose reel before recording its swivel. The serial line is what lets him skip instances. A merged `Part` + `PartClass` model was considered and declined on 2026-12-16 for that reason; revisit only if per-instance history of unserialized parts becomes a real need.
-- To serialize a class later (for example push spreaders), create Equipment records of that class. No migration is needed.
+- **Equipment** is an instance the shop can tell apart: it has a shop number (`equipmentId`) or a serial number (a VIN for vehicles; no code distinction), such as Truck 8 or "the Toro". A carried thing (the Toro on Truck 8) is still its own Equipment.
+- **Unnumbered equipment** (push spreaders with no number or serial) has no Equipment record. An issue about one names its class instead, and the class history (all work on parts of that class, all issues of that class) covers it.
+- **Part** is a class-level component node, such as a hose reel or its swivel. A part has no identity of its own. Parts nest because things have repairable sub-components.
+- **Why the split:** Kevin should not have to create a record for Truck 9's hose reel before recording its swivel. The line between a record and no record is what lets him skip instances. A merged `Part` + `PartClass` model was considered and declined for that reason; revisit only if per-instance history of unserialized parts becomes a real need.
+- If the shop later starts numbering a class (for example push spreaders), create Equipment records of that class. Earlier issues keep their `classKey`, so no migration is needed.
 
 ## Modules
 
@@ -57,38 +60,46 @@ This is a proposal for step 2 and is not yet decided. Confirm it with the user b
 - A `retired` flag is preferred over deleting.
 
 **maintenanceRequest**
-- `MaintenanceRequestDoc`: `requestId`, `techComment` (rich text with mention metadata, never rewritten by Kevin), `reportedBySaId`, `equipmentKeys[]`, `partKeys[]`, `shopComment?`, `closedOn?`, `partWork[]`.
-- `equipmentKeys[]` and `partKeys[]` are the editable truth Kevin maps or remaps. They are many-to-many and need no join collection. A request with no mentions is valid.
-- An Equipment + Part pair in one request carries the context ("Truck 8" + "HoseReel.Swivel"). No serial-level part mounting is stored.
-- `PartWork` (embedded in the request): `partKey`, `equipmentKey`, `workType: "fixed" | "replaced"`, `vendor?`, `price?`, `performedOn`.
-- Ops and capabilities per module: decide when building (use the `permission` skill).
+- `MaintenanceRequestDoc`: `requestId`, `techComment` (plain text), `reportedBySaId`. Filed once, never edited. A repeat save of the same key returns the stored request.
+- Status is derived from the request's issues, never stored: new (no issues), open (any issue open), closed (all closed).
+
+**maintenanceIssue**
+- `MaintenanceIssueDoc`: `issueId`, `requestId`, `equipmentKey?`, `classKey?`, `partKey?`, `shopComment`, `closedOn?`, `partWork[]`. Flat document; the request does not hold its issues.
+- Kevin reads a tech's note and splits it into issues. A note with two problems is two issues.
+- **Every issue names exactly one of `equipmentKey` or `classKey`** (the save refuses neither and refuses both). Equipment is a record the shop can tell apart (a shop number or a serial). Equipment with neither, such as push spreaders, gets no record: the issue names its class and the class history still works. When equipment is named the class comes from the equipment, so `classKey` is never stored beside it and cannot drift. The issue's class (`issue.class` in the graph) is the equipment's class, else `classKey`. `Equipment` stays strict: `equipmentId` is required, `serialNumber` optional, no placeholder per-class records.
+- `partKey` is an optional refinement of what is broken and is not part of class resolution. A part whose class differs from the issue's class is a UI warning only, never a save error.
+- `PartWork` (embedded in the issue): `partKey`, `equipmentKey?`, `workType: "fixed" | "replaced"`, `vendor?`, `price?`, `performedOn`. No serial-level part mounting is stored.
+- Own capability resource `maintenanceIssues` (read, write), separate from the request's, because the shop's rights differ from the techs'.
+- Keys are client-minted UUID strings (`requestId`, `issueId`), so no "next id" lookup.
 
 ## The work record (`PartWork`)
 
-- **Stored once, on the request.** `Equipment.parts` and `equipmentsFixed` are derived and never stored, so the two copies cannot drift.
+- **Stored once, on the issue.** `Equipment.parts` and `equipmentsFixed` are derived and never stored, so the two copies cannot drift.
 - **Leaf only.** A line stores the most specific part touched (the swivel), not the path. Hierarchy (hoseReel[swivel]) comes from `parentPartKey`, so reparenting or fixing the tree never rewrites history.
 - **Whole-assembly work** is a line on the assembly (the reel). `workIncludingChildren()` on the reel rolls up the reel and every swivel job.
-- **Equipment choice:** work on a hose reel is normally recorded against the nested spray-rig Equipment (Kevin can create it on the fly; `serialNumber` is optional). Recording against Truck 8 directly is allowed.
+- **Equipment choice:** work on a hose reel is normally recorded against the nested spray-rig Equipment (Kevin can create it on the fly; `serialNumber` is optional). Recording against Truck 8 directly is allowed. A line may name no equipment (a push spreader impeller when spreaders have no records).
 - **Class check:** a work line whose `part.classKey` differs from its `equipment.classKey` shows a warning in the work-entry UI. It is never a save error.
 
 ## Hydrated graph (goal shape)
 
-Built like `makeCustomersSelector`: one selector wires everything with `Grouper` maps in two phases (builders, then back-references), then attaches `x` utility classes.
+Built like `makeCustomersSelector`: one selector wires everything with `Grouper` maps in three phases (builders, back-references, then `x` utility classes).
 
-- **Equipment:** `class`, `parent`, `equipments[]`, `partTree[]` (library parts that have work on this equipment, plus their ancestors, nested), `requests[]`.
-- **Part:** `class`, `parent`, `children[]`, `work[]` (across all equipment).
-- **PartWork:** `part`, `equipment`, `request`.
-- **MaintenanceRequest:** `equipments[]`, `parts[]`, `partWork[]`.
-- **`x` methods** answer questions on demand (`part.x.workSince(date)`, `partNode.x.workIncludingChildren()`), instead of one selector per question. One tree utility is shared by Equipment and Part nodes.
+- **Equipment:** `class`, `parent`, `equipments[]`, `partTree[]` (library parts that have work on this equipment, plus their ancestors, nested), `issues[]`, `work[]`.
+- **Part:** `class`, `parent`, `children[]`, `issues[]`, `work[]` (across all equipment).
+- **PartWork:** `part`, `equipment | null`, `issue`.
+- **MaintenanceIssue:** `request`, `equipment | null`, `part | null`, `class | null` (equipment's class, else `classKey`; null only if that class is not loaded), `work[]`.
+- **Class history** (for equipment without records): `workForClass` (work on parts of a class, across all equipment) and `issuesForClass` in `graph/_lib/workTree.ts`, and `workByClass` / `issuesByClass` maps in the selector. Classes stay plain `EquipmentClassDoc`.
+- **MaintenanceRequest:** `issues[]`, `x.status`.
+- **`x` methods** answer questions on demand (`part.x.workSince(date)`, `part.x.workIncludingChildren()`), instead of one selector per question. One tree utility is shared by Equipment and Part nodes.
 - The graph rebuilds when any input changes. That is acceptable at hundreds of equipment and thousands of requests.
-- Kevin's table (created order; first equipment, first part, `techComment`) is derived from this graph, not stored.
+- Kevin's inbox (requests with status "new") and issue table (equipment, part, `techComment` of the request) are derived from this graph, not stored.
 
 ## Deletion
 
 | Event | Result |
 |---|---|
-| Equipment deleted while a request or work line points at it | block (prefer `retired`) |
-| Part deleted while a request or work line points at it | block (prefer `retired`) |
+| Equipment deleted while an issue or work line points at it | block (prefer `retired`) |
+| Part deleted while an issue or work line points at it | block (prefer `retired`) |
 | Part deleted while it has children | block |
 | Equipment deleted while it has child equipment | block |
 | User deleted | requests are kept (`reportedBySaId` is authored history) |
@@ -97,8 +108,9 @@ Read `src/lib/relationalDelete/relationalDelete.readme.md` before adding any `re
 
 ## Access
 
-- Capability group and resource per module: not decided. Ask the user which group when building (use the `permission` skill).
-- Not decided: which kinds of user need which bundle. Techs file requests; Kevin maps, closes and records work.
+- **Capabilities:** one group, `equipment` (`src/permission/groups/equipment.ts`), with resources `equipmentClasses`, `parts`, `equipment`, `maintenanceRequests` and `maintenanceIssues`, each read/write. A new resource is held by superusers only until a bundle holds it.
+- **Who holds what:** Kevin reads and writes classes, parts, equipment and issues. A tech files a request, which is a plain note, so needs only `maintenanceRequests.write` and no read access to the tree. The `maintenanceRequest` and `maintenanceExecution` bundles are hard-coded last, once every feature exists (open question 8).
+- **Kiosk submission:** the shop PC is a shared kiosk user (`isKiosk`) holding `maintenanceRequests.write`. The session authorises; the author is whoever types their own credentials. The server decides from the user document (not a client flag): kiosk session means `credentials` are required on insert, verified without creating a session, the person must not be a kiosk or `mustChangePassword`, and must hold `maintenanceRequests.write`. Other sessions use the signed-in user. The stored field stays `reportedBySaId`. Credentials are never stored or logged.
 
 ## Open for later
 

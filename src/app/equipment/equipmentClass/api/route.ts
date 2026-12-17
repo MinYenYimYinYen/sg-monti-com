@@ -1,0 +1,46 @@
+import { createRpcHandler } from "@/lib/api/createRpcHandler";
+import { HandlerMap } from "@/lib/api/types/rpcUtils";
+import { AppError } from "@/lib/errors/AppError";
+import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
+import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
+import { can } from "@/permission/can";
+import { EquipmentClassModel } from "@/app/equipment/equipmentClass/EquipmentClassModel";
+import { parseSaveParams } from "@/app/equipment/equipmentClass/equipmentClassSchema";
+import type { EquipmentClassContract } from "@/app/equipment/equipmentClass/api/EquipmentClassContract";
+
+function validationError(message: string): AppError {
+  return new AppError({ message, type: "VALIDATION_ERROR", statusCode: 400 });
+}
+
+const handlers: HandlerMap<EquipmentClassContract> = {
+  getAll: {
+    capability: can.equipmentClasses.read,
+    handler: async () => {
+      await connectToMongoDB();
+      const docs = await EquipmentClassModel.find().sort({ label: 1 }).lean();
+      return { success: true, payload: cleanMongoArray(docs) };
+    },
+  },
+
+  save: {
+    capability: can.equipmentClasses.write,
+    handler: async (rawParams) => {
+      const parsed = parseSaveParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      const { classKey, label } = parsed.params;
+
+      await connectToMongoDB();
+
+      const stored = await EquipmentClassModel.findOne({ classKey }).lean();
+      if (!stored || stored.label !== label) {
+        await EquipmentClassModel.updateOne({ classKey }, { $set: { label } }, { upsert: true });
+      }
+
+      const saved = await EquipmentClassModel.findOne({ classKey }).lean();
+      if (!saved) throw validationError("The equipment class could not be saved. Try again.");
+      return { success: true, payload: cleanMongoObject(saved) };
+    },
+  },
+};
+
+export const POST = createRpcHandler(handlers);

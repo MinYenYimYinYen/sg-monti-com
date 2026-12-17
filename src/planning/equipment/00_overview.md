@@ -7,38 +7,54 @@ A new feature, built from scratch (no data migration). Techs report problems wit
 
 ## Goal
 
-A tech filling out a request writes a plain note about what is wrong ("Truck 8 is leaking everywhere"). An experienced tech can add dot-notation mentions (`@Trucks.Truck8 @SprayRig.HoseReel.Swivel`), so the request is a note to Kevin with mention metadata. A new tech needs to know nothing about the data structure.
+A tech filling out a request writes a plain note about what is wrong ("Truck 8 is leaking everywhere"). Nothing else: the tech needs to know nothing about the data structure.
 
-Kevin reads each request, does the work, and when he closes or edits the request he verifies or creates the equipment and part links the mentions would have created. He also records the work done: which parts were fixed or replaced. His record-keeping lets him answer "how often have I replaced this swivel in six months?" and "what have I done to Truck 8's hose reel this year?"
+Kevin reads each request and splits it into issues, one per problem. For each issue he names the equipment (or, when the unit has no record, its class), optionally the part, does the work, records which parts were fixed or replaced, and closes it. He creates equipment, classes and parts on the fly as he needs them. His record-keeping lets him answer "how often have I replaced this swivel in six months?" and "what have I done to Truck 8's hose reel this year?"
 
-## Modules (planned)
+## Modules
 
 > **Agents:** read `01_dataRequirements.md` before changing or implementing any module below.
 
 | Module | Responsibility |
 |---|---|
-| `equipmentClass` | The kinds of equipment (`Truck`, `Toro`). Data, not a code union, so a class can be serialized later. Knows nothing about parts or requests |
+| `equipmentClass` | The kinds of equipment (`Truck`, `Toro`). Data, not a code union, so a class can be added without a release. Knows nothing about parts or requests |
 | `part` | A library of components per class, nested (hose reel > swivel). Starts empty; Kevin adds nodes as he works |
-| `equipment` | A serialized thing with identity (Truck 8, the Toro). Nests by an optional parent |
-| `maintenanceRequest` | The tech's note, the links Kevin maps, and the work done (`partWork[]`) |
+| `equipment` | An instance the shop can tell apart, by a shop number or a serial (Truck 8, the Toro). Nests by an optional parent. Unnumbered equipment (push spreaders) has no record: issues name its class |
+| `maintenanceRequest` | The tech's plain note and who filed it. Filed once, never edited |
+| `maintenanceIssue` | One problem Kevin pulled from a note: the equipment or class it is about, an optional part, the work done (`partWork[]`), `closedOn?` |
 
-Not a data module: the hydrated graph (Equipment, Part and request joined, with back-references and `x` utility classes). It derives from the four modules above and is a leaf.
+Not a data module: the hydrated graph (Equipment, Part, request and issue joined, with back-references and `x` utility classes). It derives from the five modules above and is a leaf.
 
 ## Workflow and status
 
 Mark `[x]` when done. Detail only the next step or two.
 
 - [x] 1. Settle the data requirements with the user (`01_dataRequirements.md`)
-- [ ] 2. Implement the data modules (class, part, equipment, request). Use the `data-module` skill; reference `src/app/studyDecks/`
-- [ ] 3. Graph selector and `x` classes (model: `makeCustomersSelector` in `src/app/realGreen/customer/selectors/centralSelectors.ts`)
-- [ ] 4. Tech request entry (mentions), then Kevin's table and close/map screen. Detail when reached
+- [x] 2. Data modules (class, part, equipment, request, issue), including kiosk submission for requests. Use the `data-module` skill; reference `src/app/studyDecks/`
+- [x] 3. Graph selector and `x` classes (model: `makeCustomersSelector` in `src/app/realGreen/customer/selectors/centralSelectors.ts`) in `src/app/equipment/graph/`, with tests in `src/__tests__/equipment/`
+- [ ] 4. Tech entry screen (NavMenu entry, page, textarea, kiosk credentials). Detail when reached
+- [ ] 5. Kevin's screens: inbox of new requests, add/split issues, close screen, and inline create/extend of class, part and equipment trees. The main risk is how fast tree maintenance is; detail when reached
+- [ ] 6. Hard-code the `maintenanceRequest` and `maintenanceExecution` bundles (last, once every feature exists)
 
 ## Where we left off
 
-**Do first:**
-1. Nothing pending. Step 2 can start once the user is ready.
+**Do first:** step 4 (tech entry). Detail it when reached.
 
-**Latest handoff (2026-12-16):** the planning conversation settled the structure and the folder was written. Nothing is built, tried by hand, tested or tsc clean. No code exists yet.
+**What exists:** the five data modules under `src/app/equipment/{equipmentClass,part,equipment,maintenanceRequest,maintenanceIssue}/` (each: Types, Const, Schema, Model, api/Contract + route, Slice, Select, use* hook; Logic where needed). Ops are `getAll` and `save` only. Slices are registered in `src/store/reducers/index.ts`. The `equipment` permission group (`src/permission/groups/equipment.ts`) has resources `equipmentClasses`, `parts`, `equipment`, `maintenanceRequests`, `maintenanceIssues`, all read/write. The graph (`src/app/equipment/graph/`) is built by `_lib/buildEquipmentGraph.ts` (pure, three phases) with `_lib/workTree.ts` helpers, `classes/*Utils.ts` and `equipmentGraphSelect.ts`. `tsc --noEmit` is clean and `npx vitest run src/__tests__/equipment` passes (graph and issue schema). No UI has been tried by hand.
+
+**Kiosk:** the shop PC is a logged-in kiosk user (`isKiosk`). On insert, `maintenanceRequest/maintenanceRequestAuthor.ts` requires the author's own userName/password (`verifyUserCredentials`, `src/app/auth/_lib/`, shared with `login`) and sets `reportedBySaId` to that user. Normal sessions need none.
+
+**Decisions in force:**
+- A request is insert-only: `techComment` and `reportedBySaId` never change, and a repeat save of the same key returns the stored request.
+- Every issue names exactly one of `equipmentKey` or `classKey`. Equipment's class is the issue's class, so `classKey` is never stored beside it. `partKey` is optional and plays no part in class resolution. `Equipment` stays strict (`equipmentId` required).
+- A work line may name no equipment. Its part gives the class, so class history needs no equipment record.
+- Saves check that every key they name exists. The graph also skips keys that point at nothing, as a defensive measure only: equipment and parts are retired, not deleted.
+- The hydrated line is `PartWorkEntry` (the stored line keeps the name `PartWork`). Classes stay plain `EquipmentClassDoc`. `equipment.x.partTree` is computed on demand.
+- No `remove` ops, so no `delete` verb and no relational-delete registry yet (add both together).
+- An optional property left out of a save is removed from storage.
+- New capabilities are held by superusers only until the bundles exist (step 6).
+
+**Not built:** the entry and shop screens, the NavMenu entry, login throttling (none exists anywhere; open question 11), the bundles, remove ops.
 
 **Awaiting the user's confirmation:** none.
 

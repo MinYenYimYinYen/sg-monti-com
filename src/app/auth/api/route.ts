@@ -10,7 +10,8 @@ import {
   cleanMongoArray,
   cleanMongoObject,
 } from "@/lib/mongoose/cleanMongoObj";
-import { User, UserWithPW } from "@/app/auth/_types/User";
+import { User } from "@/app/auth/_types/User";
+import { verifyUserCredentials } from "@/app/auth/_lib/verifyUserCredentials";
 import { cookies } from "next/headers";
 import {
   tokenPayloadFromUser,
@@ -256,28 +257,8 @@ const handlers: HandlerMap<AuthContract> = {
   login: {
     capability: "public",
     handler: async ({ userName, password }) => {
-      await connectToMongoDB();
-
-      // 1. Find User
-      const userDoc = await UserModel.findOne({ userName: { $regex: exactMatchIgnoreCase(userName) } }).lean();
-      if (!userDoc) {
-        throw new AppError({
-          message: "Invalid credentials",
-          type: "AUTH_ERROR",
-          statusCode: 401,
-        });
-      }
-      const user = cleanMongoObject(userDoc) as UserWithPW;
-
-      // 2. Verify Password
-      const isMatch = await bcrypt.compare(password, user.password);
-      if (!isMatch) {
-        throw new AppError({
-          message: "Invalid credentials",
-          type: "AUTH_ERROR",
-          statusCode: 401,
-        });
-      }
+      // 1. Find the user and verify the password
+      const user = await verifyUserCredentials({ userName, password });
 
       // 3. Generate Tokens
       const payload = tokenPayloadFromUser({ user, hasCapabilities: await loadHasCapabilities(user) });

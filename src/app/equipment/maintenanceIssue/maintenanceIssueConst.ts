@@ -1,0 +1,1 @@
+export const MAINTENANCE_ISSUE_LIST_STALE_MS = 5 * 60 * 1000;

@@ -3,6 +3,7 @@ import { accountingGroup } from "@/permission/groups/accounting";
 import { aiAssistantGroup } from "@/permission/groups/aiAssistant";
 import { cardEntryGroup } from "@/permission/groups/cardEntry";
 import { customerContactGroup } from "@/permission/groups/customerContact";
+import { equipmentGroup } from "@/permission/groups/equipment";
 import { knowledgeBaseTopicsGroup } from "@/permission/groups/knowledgeBaseTopics";
 import { realGreenCustomersGroup } from "@/permission/groups/realGreenCustomers";
 import { realGreenMetadataGroup } from "@/permission/groups/realGreenMetadata";
@@ -23,6 +24,7 @@ export const permissionGroups = [
   accountingGroup,
   cardEntryGroup,
   customerContactGroup,
+  equipmentGroup,
   knowledgeBaseTopicsGroup,
   studyDecksGroup,
   storedDocumentsGroup,
