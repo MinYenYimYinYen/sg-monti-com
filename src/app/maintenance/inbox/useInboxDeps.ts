@@ -1,0 +1,20 @@
+import { useEquipment } from "@/app/equipment/equipment/useEquipment";
+import { useEquipmentClasses } from "@/app/equipment/equipmentClass/useEquipmentClasses";
+import { useMaintenanceIssues } from "@/app/equipment/maintenanceIssue/useMaintenanceIssues";
+import { useMaintenanceRequests } from "@/app/equipment/maintenanceRequest/useMaintenanceRequests";
+import { useParts } from "@/app/equipment/part/useParts";
+
+/**
+ * Loads what the inbox shares: classes, parts, equipment, requests and issues, and returns the save
+ * actions the screen needs. Called only from the workspace component, inside the read gates of all
+ * five resources that the page wraps it in. The saves for classes, equipment and parts are for
+ * creating them on the fly from the issue form (`useCreateOnTheFly`).
+ */
+export function useInboxDeps() {
+  const { saveEquipmentClass } = useEquipmentClasses();
+  const { savePart } = useParts();
+  const { saveEquipment } = useEquipment();
+  useMaintenanceRequests();
+  const { saveMaintenanceIssue } = useMaintenanceIssues();
+  return { saveMaintenanceIssue, saveEquipmentClass, savePart, saveEquipment };
+}

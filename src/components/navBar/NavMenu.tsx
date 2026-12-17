@@ -107,6 +107,22 @@ const knowledgeSection: NavSection = {
   ],
 };
 
+const maintenanceSection: NavSection = {
+  title: "Maintenance",
+  navItems: [
+    {
+      title: "Report a Problem",
+      href: "/maintenance/report",
+      capability: can.maintenanceRequests.write,
+    },
+    {
+      title: "Request Inbox",
+      href: "/maintenance/inbox",
+      capability: can.maintenanceIssues.read,
+    },
+  ],
+};
+
 const realGreenParams: NavSection = {
   title: "Real Green",
   navItems: [
@@ -207,6 +223,7 @@ const menuSections = [
   schedulingSection,
   customerContactSection,
   knowledgeSection,
+  maintenanceSection,
   realGreenParams,
   bizPlanSection,
   quickBooksSection,
