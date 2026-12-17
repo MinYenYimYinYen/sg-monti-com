@@ -13,6 +13,8 @@ const selectAdminPendingUsers = (state: AppState) => state.auth.pendingAdminActi
 const selectAdminPendingResets = (state: AppState) => state.auth.pendingAdminActions.pendingResets;
 /** Every user, as loaded by `useUsers`. Empty until then, and for anyone without `users.read`. */
 const selectUsers = (state: AppState) => state.auth.users;
+/** Whether the session is a shared kiosk. Shapes the UI only: the server decides from the user document. */
+const selectIsKiosk = (state: AppState) => !!state.auth.user?.isKiosk;
 
 export const authSelect = {
   user: selectUser,
@@ -27,4 +29,5 @@ export const authSelect = {
   adminPendingUsers: selectAdminPendingUsers,
   adminPendingResets: selectAdminPendingResets,
   users: selectUsers,
+  isKiosk: selectIsKiosk,
 };
