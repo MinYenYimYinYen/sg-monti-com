@@ -25,11 +25,11 @@ const parts = [
   partDoc({ partKey: "impeller", classKey: "pushSpreader", name: "Impeller" }),
 ];
 const equipment = [
-  equipmentDoc({ equipmentKey: "truck8", classKey: "truck", equipmentId: "8" }),
+  equipmentDoc({ equipmentKey: "truck8", classKey: "truck", equipmentId: 8 }),
   equipmentDoc({
     equipmentKey: "rig8",
     classKey: "sprayRig",
-    equipmentId: "8",
+    equipmentId: 8,
     parentEquipmentKey: "truck8",
   }),
 ];

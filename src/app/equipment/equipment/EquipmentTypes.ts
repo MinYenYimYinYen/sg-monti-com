@@ -7,7 +7,7 @@ import { CreatedUpdated } from "@/lib/mongoose/mongooseTypes";
  * on Truck 8) is still its own Equipment, nested by `parentEquipmentKey`, which is informational and
  * may change.
  *
- * `equipmentId` is the shop's number ("8"), shown as `{class label} {equipmentId}`. `equipmentKey`
+ * `equipmentId` is the shop's number (8, a whole number from 1), shown as `{class label} {equipmentId}`. `equipmentKey`
  * is the stored identity. A serial number is never a key: it can be missing or wrong.
  *
  * Points at its class by `classKey` only, never by the class's type. `classKey` cannot change once
@@ -16,7 +16,7 @@ import { CreatedUpdated } from "@/lib/mongoose/mongooseTypes";
 export type EquipmentDoc = CreatedUpdated & {
   equipmentKey: string;
   classKey: string;
-  equipmentId: string;
+  equipmentId: number;
   modelNumber?: string;
   serialNumber?: string;
   parentEquipmentKey?: string;
@@ -27,7 +27,7 @@ export type EquipmentDoc = CreatedUpdated & {
 export type SaveEquipmentParams = {
   equipmentKey: string;
   classKey: string;
-  equipmentId: string;
+  equipmentId: number;
   modelNumber?: string;
   serialNumber?: string;
   parentEquipmentKey?: string;

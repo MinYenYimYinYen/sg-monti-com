@@ -23,15 +23,17 @@ export function useMaintenanceIssues() {
   /**
    * Saves one issue under the key in `params`. Safe to repeat: a save with unchanged content
    * writes nothing. `force` is because a save is something the user asked for, and a failed one
-   * must be able to run again.
+   * must be able to run again. Resolves true when the issue was stored; a failure has already been
+   * shown to the user by the thunk.
    */
-  function saveMaintenanceIssue(params: SaveMaintenanceIssueParams) {
-    dispatch(
+  async function saveMaintenanceIssue(params: SaveMaintenanceIssueParams): Promise<boolean> {
+    const result = await dispatch(
       maintenanceIssueActions.saveMaintenanceIssue({
         params,
         config: { force: true, loadingMsg: "Saving issue..." },
       }),
     );
+    return result.meta.requestStatus === "fulfilled";
   }
 
   return { saveMaintenanceIssue };

@@ -24,9 +24,13 @@ export function useParts() {
    * Saves one part under the key in `params`. Safe to repeat: a save with unchanged content writes
    * nothing. A parent is saved before its children. `force` is because a save is something the
    * user asked for, and a failed one must be able to run again.
+   * Resolves true when it was stored; a failure has already been shown to the user by the thunk.
    */
-  function savePart(params: SavePartParams) {
-    dispatch(partActions.savePart({ params, config: { force: true, loadingMsg: "Saving part..." } }));
+  async function savePart(params: SavePartParams): Promise<boolean> {
+    const result = await dispatch(
+      partActions.savePart({ params, config: { force: true, loadingMsg: "Saving part..." } }),
+    );
+    return result.meta.requestStatus === "fulfilled";
   }
 
   return { savePart };

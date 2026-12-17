@@ -24,14 +24,16 @@ export function useEquipmentClasses() {
    * Saves one class under the key in `params`. Safe to repeat: a save with unchanged content writes
    * nothing. `force` is because a save is something the user asked for, and a failed one must be
    * able to run again.
+   * Resolves true when it was stored; a failure has already been shown to the user by the thunk.
    */
-  function saveEquipmentClass(params: SaveEquipmentClassParams) {
-    dispatch(
+  async function saveEquipmentClass(params: SaveEquipmentClassParams): Promise<boolean> {
+    const result = await dispatch(
       equipmentClassActions.saveEquipmentClass({
         params,
         config: { force: true, loadingMsg: "Saving equipment class..." },
       }),
     );
+    return result.meta.requestStatus === "fulfilled";
   }
 
   return { saveEquipmentClass };

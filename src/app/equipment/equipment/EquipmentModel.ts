@@ -8,7 +8,7 @@ const EquipmentSchema = new Schema<EquipmentDoc>(
   {
     equipmentKey: { type: String, required: true, unique: true },
     classKey: { type: String, required: true, index: true },
-    equipmentId: { type: String, required: true },
+    equipmentId: { type: Number, required: true },
     modelNumber: { type: String },
     serialNumber: { type: String },
     parentEquipmentKey: { type: String },

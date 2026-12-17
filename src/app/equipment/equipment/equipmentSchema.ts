@@ -6,7 +6,7 @@ import type { SaveEquipmentParams } from "@/app/equipment/equipment/EquipmentTyp
 const saveParamsSchema = z.object({
   equipmentKey: z.uuid(),
   classKey: z.uuid(),
-  equipmentId: z.string().trim().min(1, "Give the equipment its number."),
+  equipmentId: z.number().int("The number must be whole.").min(1, "The number starts at 1."),
   modelNumber: z.string().trim().min(1).optional(),
   serialNumber: z.string().trim().min(1).optional(),
   parentEquipmentKey: z.uuid().optional(),

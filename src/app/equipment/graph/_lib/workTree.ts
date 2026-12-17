@@ -91,6 +91,6 @@ export function issuesForClass<I extends { class: { classKey: string } | null }>
 }
 
 /** "Truck 8": the class label and the shop's number. */
-export function equipmentLabel({ classLabel, equipmentId }: { classLabel: string; equipmentId: string }): string {
+export function equipmentLabel({ classLabel, equipmentId }: { classLabel: string; equipmentId: number }): string {
   return `${classLabel} ${equipmentId}`.trim();
 }
