@@ -13,9 +13,10 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 | 4 | Can a Part be shared across classes? | Starts per class | When Kevin finds duplicates across classes |
 | 6 | Does the relational-delete engine handle a record that is its own child (parts, equipment)? | **Unverified.** Not demonstrated anywhere in the repo; the study graph nests across collections | Before any `remove` op |
 | 8 | What do the hard-coded `maintenanceRequest` and `maintenanceExecution` bundles contain? | Resources exist (`maintenanceRequests`, `maintenanceIssues`, plus classes, parts, equipment). Kevin reads and writes all; techs need only `maintenanceRequests.write`. Written last, once every feature exists | Step 6, after the screens exist |
-| 9 | Kevin editing or closing an issue on the kiosk: record who? | Edits record no author today, so no credentials are asked. Add `closedBySaId` to the issue plus credentials on close if wanted | Step 4, Kevin's close screen |
-| 10 | Does the kiosk session stay signed in (15 min access, 7 day sliding refresh)? | Assumed yes; unverified on the real PC | Step 4 |
+| 9a | Does editing an issue (not closing it) also ask for credentials on the kiosk? | Default no: edits record no author. Closing does (answered as A13) | Step 5b |
+| 10 | Does the kiosk session stay signed in (15 min access, 7 day sliding refresh)? | Assumed yes; unverified on the real PC (step 4 was tried in the browser only) | Before the kiosk goes live |
 | 11 | Throttle or lock out repeated bad credentials? | Nothing throttles `login`; the kiosk path is a second guessing surface for the same passwords | Before the kiosk goes live |
+| 12 | Should the server refuse duplicate class labels and duplicate class + `equipmentId`? | The server checks no uniqueness; only the pickers withhold a create row for an exact duplicate (case-insensitive). Two browsers, or a typo that differs by one letter, still make duplicates | When duplicates show up in real use (with 5d and question 2) |
 
 ## Answered
 
@@ -32,4 +33,5 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 | A9 | Do techs mention equipment and parts in the note? | No. Mentions can't resolve on day 0 and aren't reliable later, and they are hard to train. The tech writes a plain note; Kevin splits it into issues and maps equipment and parts | 2026-12-16, user |
 | A10 | Does a request need a status beyond a closed date? | The closed date lives on the issue. Request status (new, open, closed) is derived from its issues | 2026-12-16, user and agent |
 | A11 | Should issues share the request's permission resource? Are ids numeric? | Issues get their own `maintenanceIssues` resource. Ids are client-minted UUID strings | 2026-12-16, user |
+| A13 | Closing an issue: record who? | Yes. Add `closedBySaId?` to the issue; on a kiosk session the closer's credentials are required, as when filing a request | 2026-12-17, user |
 | A12 | What is the fallback for equipment with no shop number or serial (push spreaders)? Should `equipmentId` be optional, or is a spreader a part? | Neither. Every issue names exactly one of `equipmentKey` or `classKey`; equipment's class wins, so `classKey` is never stored beside it. `Equipment` stays strict, no placeholder records. Class history derives from parts and issues of the class | 2026-12-16, user |

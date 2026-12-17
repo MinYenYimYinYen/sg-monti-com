@@ -54,7 +54,7 @@ src/app/
 - The library starts empty. Kevin creates nodes on the fly, so the parent must exist before the child. The UI allows adding a part under a chosen parent in one action. `parentPartKey` is guarded against cycles.
 
 **equipment**
-- `EquipmentDoc`: `equipmentKey`, `classKey`, `equipmentId`, `modelNumber?`, `serialNumber?`, `parentEquipmentKey?`.
+- `EquipmentDoc`: `equipmentKey`, `classKey`, `equipmentId` (a whole number from 1, so typed text can be read safely: a word of digits is a number, "8A" is not storable), `modelNumber?`, `serialNumber?`, `parentEquipmentKey?`.
 - Display label is `{class.label} {equipmentId}` ("Truck 8", "Toro 4").
 - `parentEquipmentKey` is informational for carried equipment and may change.
 - A `retired` flag is preferred over deleting.
@@ -64,7 +64,7 @@ src/app/
 - Status is derived from the request's issues, never stored: new (no issues), open (any issue open), closed (all closed).
 
 **maintenanceIssue**
-- `MaintenanceIssueDoc`: `issueId`, `requestId`, `equipmentKey?`, `classKey?`, `partKey?`, `shopComment`, `closedOn?`, `partWork[]`. Flat document; the request does not hold its issues.
+- `MaintenanceIssueDoc`: `issueId`, `requestId`, `equipmentKey?`, `classKey?`, `partKey?`, `shopComment`, `closedOn?`, `closedBySaId?` (not built yet; step 5b), `partWork[]`. Flat document; the request does not hold its issues.
 - Kevin reads a tech's note and splits it into issues. A note with two problems is two issues.
 - **Every issue names exactly one of `equipmentKey` or `classKey`** (the save refuses neither and refuses both). Equipment is a record the shop can tell apart (a shop number or a serial). Equipment with neither, such as push spreaders, gets no record: the issue names its class and the class history still works. When equipment is named the class comes from the equipment, so `classKey` is never stored beside it and cannot drift. The issue's class (`issue.class` in the graph) is the equipment's class, else `classKey`. `Equipment` stays strict: `equipmentId` is required, `serialNumber` optional, no placeholder per-class records.
 - `partKey` is an optional refinement of what is broken and is not part of class resolution. A part whose class differs from the issue's class is a UI warning only, never a save error.
@@ -110,7 +110,7 @@ Read `src/lib/relationalDelete/relationalDelete.readme.md` before adding any `re
 
 - **Capabilities:** one group, `equipment` (`src/permission/groups/equipment.ts`), with resources `equipmentClasses`, `parts`, `equipment`, `maintenanceRequests` and `maintenanceIssues`, each read/write. A new resource is held by superusers only until a bundle holds it.
 - **Who holds what:** Kevin reads and writes classes, parts, equipment and issues. A tech files a request, which is a plain note, so needs only `maintenanceRequests.write` and no read access to the tree. The `maintenanceRequest` and `maintenanceExecution` bundles are hard-coded last, once every feature exists (open question 8).
-- **Kiosk submission:** the shop PC is a shared kiosk user (`isKiosk`) holding `maintenanceRequests.write`. The session authorises; the author is whoever types their own credentials. The server decides from the user document (not a client flag): kiosk session means `credentials` are required on insert, verified without creating a session, the person must not be a kiosk or `mustChangePassword`, and must hold `maintenanceRequests.write`. Other sessions use the signed-in user. The stored field stays `reportedBySaId`. Credentials are never stored or logged.
+- **Kiosk submission:** the shop PC is a shared kiosk user (`isKiosk`) holding `maintenanceRequests.write`. The session authorises; the author is whoever types their own credentials. The server decides from the user document (not a client flag): kiosk session means `credentials` are required on insert, verified without creating a session, the person must not be a kiosk or `mustChangePassword`, and must hold `maintenanceRequests.write`. Other sessions use the signed-in user. The stored field stays `reportedBySaId`. Credentials are never stored or logged. Closing an issue works the same way: on a kiosk session the closer's credentials are required, the closer must hold `maintenanceIssues.write`, and `closedBySaId` (authored history, kept when a user is deleted) names them.
 
 ## Open for later
 
