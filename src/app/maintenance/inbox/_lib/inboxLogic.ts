@@ -22,6 +22,14 @@ export function requestsByFilter<T extends { x: { status: RequestDisplayStatus }
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
 }
 
+/** "3 issues, 1 work line": how much has been recorded against a record. Empty when nothing has. */
+export function usageHint({ issues, work }: { issues: number; work: number }): string {
+  const pieces: string[] = [];
+  if (issues > 0) pieces.push(`${issues} ${issues === 1 ? "issue" : "issues"}`);
+  if (work > 0) pieces.push(`${work} work ${work === 1 ? "line" : "lines"}`);
+  return pieces.join(", ");
+}
+
 type PathPart = { name: string; parent: PathPart | null };
 
 /** "Hose reel > Swivel": the part under every ancestor, outermost first. */

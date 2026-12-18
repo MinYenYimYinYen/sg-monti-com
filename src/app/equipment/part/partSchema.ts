@@ -8,6 +8,7 @@ const saveParamsSchema = z.object({
   classKey: z.uuid(),
   parentPartKey: z.uuid().optional(),
   name: z.string().trim().min(1, "Give the part a name."),
+  retired: z.boolean().optional(),
   brands: z.array(z.object({ brand: z.string().trim().min(1, "A brand needs a name."), comments: z.string() })),
 });
 

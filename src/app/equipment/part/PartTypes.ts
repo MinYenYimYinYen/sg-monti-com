@@ -21,6 +21,8 @@ export type PartDoc = CreatedUpdated & {
   parentPartKey?: string;
   name: string;
   brands: PartBrand[];
+  /** Hidden from pickers instead of deleted, since issues and work lines point at the part. */
+  retired?: boolean;
 };
 
 /** What the client sends to save a part. The key is minted client-side. */
@@ -30,4 +32,5 @@ export type SavePartParams = {
   parentPartKey?: string;
   name: string;
   brands: PartBrand[];
+  retired?: boolean;
 };

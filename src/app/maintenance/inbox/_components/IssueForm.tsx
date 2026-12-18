@@ -68,10 +68,9 @@ export function IssueForm({ requestId, issue, save, creators, onSaved, onCancel 
   // The class the issue is about, so the part list can narrow to it and new parts land in it.
   const resolvedClassKey =
     target?.kind === "equipment" ? (equipmentMap.get(target.key)?.classKey ?? "") : (target?.key ?? "");
-  const partOptions = partsForClass(parts, resolvedClassKey).map((part) => ({
-    value: part.partKey,
-    label: partPathLabel(part),
-  }));
+  const partOptions = partsForClass(parts, resolvedClassKey)
+    .filter((part) => !part.retired || part.partKey === partKey)
+    .map((part) => ({ value: part.partKey, label: partPathLabel(part) }));
   const chosenPart = parts.find((part) => part.partKey === partKey);
   const partOutsideClass = !!chosenPart && !!resolvedClassKey && chosenPart.classKey !== resolvedClassKey;
 

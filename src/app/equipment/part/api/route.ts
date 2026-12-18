@@ -30,7 +30,7 @@ const handlers: HandlerMap<PartContract> = {
     handler: async (rawParams) => {
       const parsed = parseSaveParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
-      const { partKey, classKey, parentPartKey, name, brands } = parsed.params;
+      const { partKey, classKey, parentPartKey, name, brands, retired } = parsed.params;
 
       await connectToMongoDB();
 
@@ -56,11 +56,20 @@ const handlers: HandlerMap<PartContract> = {
       }
 
       if (!stored || !isSamePartContent({ stored, incoming: parsed.params })) {
+        // An optional property left out of the save is removed from storage, not left as it was.
+        const absent = [parentPartKey === undefined && "parentPartKey", retired === undefined && "retired"].filter(
+          (field): field is string => field !== false,
+        );
         await PartModel.updateOne(
           { partKey },
           {
-            $set: { name, brands, ...(parentPartKey !== undefined && { parentPartKey }) },
-            ...(parentPartKey === undefined && { $unset: { parentPartKey: "" } }),
+            $set: {
+              name,
+              brands,
+              ...(parentPartKey !== undefined && { parentPartKey }),
+              ...(retired !== undefined && { retired }),
+            },
+            ...(absent.length > 0 && { $unset: Object.fromEntries(absent.map((field) => [field, ""])) }),
             $setOnInsert: { classKey },
           },
           { upsert: true },

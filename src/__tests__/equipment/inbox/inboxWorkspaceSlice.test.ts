@@ -6,8 +6,15 @@ const start = inboxWorkspaceReducer(undefined, { type: "init" });
 describe("inboxWorkspaceSlice", () => {
   it("starts with nothing chosen on the Equipment tab", () => {
     expect(start.manageTab).toBe("equipment");
+    expect(start.manageMode).toBe("details");
     expect(start.lastEquipmentKey).toBe("");
     expect(start.selectedClassKey).toBe("");
+  });
+
+  it("keeps the mode when the entity tab changes", () => {
+    const state = inboxWorkspaceReducer(start, inboxWorkspaceActions.setManageMode("details"));
+    const moved = inboxWorkspaceReducer(state, inboxWorkspaceActions.setManageTab("parts"));
+    expect(moved).toMatchObject({ manageTab: "parts", manageMode: "details" });
   });
 
   it("a pick sets both last and selected, brings the class along, and switches tab", () => {
@@ -30,5 +37,32 @@ describe("inboxWorkspaceSlice", () => {
     const state = inboxWorkspaceReducer(picked, inboxWorkspaceActions.selectEquipment("truck8"));
     expect(state.selectedEquipmentKey).toBe("truck8");
     expect(state.lastEquipmentKey).toBe("rig8");
+  });
+});
+
+describe("inboxWorkspaceSlice tree state", () => {
+  it("starts closed, unfiltered and hiding retired records", () => {
+    expect(start.expanded).toEqual({ equipment: [], parts: [] });
+    expect(start.filter).toEqual({ equipment: "", classes: "", parts: "" });
+    expect(start.showRetired).toBe(false);
+  });
+
+  it("toggles a node open and closed per tab", () => {
+    const open = inboxWorkspaceReducer(start, inboxWorkspaceActions.toggleExpanded({ tab: "equipment", key: "t8" }));
+    expect(open.expanded).toEqual({ equipment: ["t8"], parts: [] });
+    const closed = inboxWorkspaceReducer(open, inboxWorkspaceActions.toggleExpanded({ tab: "equipment", key: "t8" }));
+    expect(closed.expanded.equipment).toEqual([]);
+  });
+
+  it("opens many nodes without repeating one", () => {
+    const first = inboxWorkspaceReducer(start, inboxWorkspaceActions.expandMany({ tab: "parts", keys: ["a", "b"] }));
+    const again = inboxWorkspaceReducer(first, inboxWorkspaceActions.expandMany({ tab: "parts", keys: ["b", "c"] }));
+    expect([...again.expanded.parts].sort()).toEqual(["a", "b", "c"]);
+  });
+
+  it("keeps a filter per tab and the retired switch", () => {
+    const typed = inboxWorkspaceReducer(start, inboxWorkspaceActions.setFilter({ tab: "parts", text: "swivel" }));
+    expect(typed.filter).toEqual({ equipment: "", classes: "", parts: "swivel" });
+    expect(inboxWorkspaceReducer(typed, inboxWorkspaceActions.setShowRetired(true)).showRetired).toBe(true);
   });
 });

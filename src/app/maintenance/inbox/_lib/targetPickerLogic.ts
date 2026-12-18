@@ -3,7 +3,7 @@ import { filterOptions, type ComboboxOption } from "@/style/components/filterOpt
 /** What an issue is about: a piece of equipment, or a whole class. Exactly one is ever stored. */
 export type TargetValue = { kind: "equipment" | "class"; key: string };
 
-type ClassLike = { classKey: string; label: string };
+type ClassLike = { classKey: string; label: string; retired?: boolean };
 type EquipmentLike = {
   equipmentKey: string;
   classKey: string;
@@ -14,8 +14,8 @@ type EquipmentLike = {
 };
 
 /**
- * The two columns of the target picker, each filtered by what was typed. Retired equipment is left
- * out unless it is the current choice, so an old issue still shows what it is about. Equipment sorts
+ * The two columns of the target picker, each filtered by what was typed. Retired equipment and classes
+ * are left out unless they are the current choice, so an old issue still shows what it is about. Equipment sorts
  * by number the way people count ("Truck 2" before "Truck 12").
  */
 export function splitColumns({
@@ -34,6 +34,7 @@ export function splitColumns({
     .map((item) => ({ value: item.equipmentKey, label: item.x.label, hint: item.serialNumber }))
     .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
   const classOptions = classes
+    .filter((item) => !item.retired || (selected?.kind === "class" && selected.key === item.classKey))
     .map((item) => ({ value: item.classKey, label: item.label }))
     .sort((a, b) => a.label.localeCompare(b.label));
   return {
@@ -187,4 +188,48 @@ export function resolvePartPath({
 export function partPathNeedsCreate(text: string, classKey: string, parts: PartPathLike[]): boolean {
   const names = parsePartPath(text);
   return names.length > 0 && resolvePartPath({ names, classKey, parts }).toCreate.length > 0;
+}
+
+/** The number after the one typed: "8" is "9". Blank when the text is not a whole number. */
+export function nextNumberText(text: string): string {
+  const trimmed = text.trim();
+  return /^\d+$/.test(trimmed) ? String(Number(trimmed) + 1) : "";
+}
+
+/** A part row in the create form. `nested` means it goes inside the row above; `inKey` is an existing part it goes in. */
+export type PartRowDraft = { id: string; name: string; nested: boolean; inKey?: string };
+
+/**
+ * Why these part rows cannot be saved, or null. Every name is needed and has no ">". A row that goes
+ * in an existing part (or the top) may not repeat a name already there, and two rows with the same
+ * parent (the row above when nested, else an existing part or the top) may not share a name.
+ */
+export function partRowsProblem({
+  rows,
+  classKey,
+  topPartKey,
+  parts,
+}: {
+  rows: PartRowDraft[];
+  classKey: string;
+  topPartKey: string;
+  parts: PartLike[];
+}): string | null {
+  if (rows.length === 0 || rows.some((row) => row.name.trim() === "")) return "Give every part a name.";
+  if (rows.some((row) => row.name.includes(">"))) return "A part name cannot contain >.";
+
+  const seen = new Set<string>();
+  for (const [index, row] of rows.entries()) {
+    const isNew = row.nested && index > 0;
+    const existingParent = row.inKey ?? (topPartKey || undefined);
+    // A nested row sits in a part that does not exist yet, so only its siblings can clash with it.
+    const parentId = isNew ? `new:${rows[index - 1].id}` : `old:${existingParent ?? ""}`;
+    const identity = `${parentId}|${row.name.trim().toLowerCase()}`;
+    if (seen.has(identity)) return "Two parts in the same place have this name.";
+    seen.add(identity);
+    if (!isNew && !canCreatePart({ classKey, name: row.name, parentPartKey: existingParent }, parts)) {
+      return "A part with this name already exists there.";
+    }
+  }
+  return null;
 }

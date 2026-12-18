@@ -1,10 +1,22 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
 export type ManageTab = "equipment" | "classes" | "parts";
+/** What the bottom half of the manage panel does with the selected item. Add New makes a record of the current tab's kind; history will join. */
+export type ManageMode = "details" | "add";
+
+/** The tabs that are trees. */
+export type TreeTab = "equipment" | "parts";
 
 /** An empty string means nothing. */
 type InboxWorkspaceState = {
   manageTab: ManageTab;
+  manageMode: ManageMode;
+  /** Keys of the open tree nodes per tree tab (parts also holds the class header keys). Arrays, not Sets, so the store stays plain. */
+  expanded: Record<TreeTab, string[]>;
+  /** The filter text typed over each tab's list. */
+  filter: Record<ManageTab, string>;
+  /** Retired records are hidden from the lists unless this is on (a selected one always shows). */
+  showRetired: boolean;
   /** The last thing Kevin chose for an issue. The manage panel follows it. */
   lastEquipmentKey: string;
   lastClassKey: string;
@@ -17,6 +29,10 @@ type InboxWorkspaceState = {
 
 const initialState: InboxWorkspaceState = {
   manageTab: "equipment",
+  manageMode: "details",
+  expanded: { equipment: [], parts: [] },
+  filter: { equipment: "", classes: "", parts: "" },
+  showRetired: false,
   lastEquipmentKey: "",
   lastClassKey: "",
   lastPartKey: "",
@@ -61,6 +77,26 @@ const inboxWorkspaceSlice = createSlice({
     },
     setManageTab: (state, action: PayloadAction<ManageTab>) => {
       state.manageTab = action.payload;
+    },
+    setManageMode: (state, action: PayloadAction<ManageMode>) => {
+      state.manageMode = action.payload;
+    },
+    toggleExpanded: (state, action: PayloadAction<{ tab: TreeTab; key: string }>) => {
+      const { tab, key } = action.payload;
+      const open = state.expanded[tab];
+      state.expanded[tab] = open.includes(key) ? open.filter((other) => other !== key) : [...open, key];
+    },
+    expandMany: (state, action: PayloadAction<{ tab: TreeTab; keys: string[] }>) => {
+      const { tab, keys } = action.payload;
+      const open = new Set(state.expanded[tab]);
+      for (const key of keys) open.add(key);
+      state.expanded[tab] = [...open];
+    },
+    setFilter: (state, action: PayloadAction<{ tab: ManageTab; text: string }>) => {
+      state.filter[action.payload.tab] = action.payload.text;
+    },
+    setShowRetired: (state, action: PayloadAction<boolean>) => {
+      state.showRetired = action.payload;
     },
   },
 });

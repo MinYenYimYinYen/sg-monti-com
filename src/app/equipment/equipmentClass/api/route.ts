@@ -27,13 +27,21 @@ const handlers: HandlerMap<EquipmentClassContract> = {
     handler: async (rawParams) => {
       const parsed = parseSaveParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
-      const { classKey, label } = parsed.params;
+      const { classKey, label, retired } = parsed.params;
 
       await connectToMongoDB();
 
       const stored = await EquipmentClassModel.findOne({ classKey }).lean();
-      if (!stored || stored.label !== label) {
-        await EquipmentClassModel.updateOne({ classKey }, { $set: { label } }, { upsert: true });
+      if (!stored || stored.label !== label || Boolean(stored.retired) !== Boolean(retired)) {
+        // An optional property left out of the save is removed from storage, not left as it was.
+        await EquipmentClassModel.updateOne(
+          { classKey },
+          {
+            $set: { label, ...(retired !== undefined && { retired }) },
+            ...(retired === undefined && { $unset: { retired: "" } }),
+          },
+          { upsert: true },
+        );
       }
 
       const saved = await EquipmentClassModel.findOne({ classKey }).lean();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { X } from "lucide-react";
 import { equipmentClassSelect } from "@/app/equipment/equipmentClass/equipmentClassSelect";
@@ -8,13 +8,15 @@ import { equipmentGraphSelect } from "@/app/equipment/graph/equipmentGraphSelect
 import { partPathLabel, partsForClass } from "@/app/maintenance/inbox/_lib/inboxLogic";
 import {
   canCreateClass,
-  canCreatePart,
   chainProblem,
   findExistingEquipment,
+  nextNumberText,
   parseEquipmentText,
   parsePartPath,
+  partRowsProblem,
   resolvePartPath,
   type ChainItem,
+  type PartRowDraft,
 } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
 import type { Creators } from "@/app/maintenance/inbox/useCreateOnTheFly";
 import { Button } from "@/style/components/button";
@@ -70,11 +72,13 @@ export function useCreateDialog(creators: Creators) {
   return { requestCreate, dialog };
 }
 
-type Row = { id: string; classKey: string; newClassLabel: string; numberText: string };
+/** `nested` means this row goes inside the row above; otherwise it goes in the optional parent. */
+type Row = { id: string; classKey: string; newClassLabel: string; numberText: string; nested: boolean };
 
-function toRow(item: ChainItem): Row {
+function toRow(item: ChainItem, nested = false): Row {
   return {
     id: crypto.randomUUID(),
+    nested,
     classKey: item.classKey,
     newClassLabel: item.newClassLabel,
     numberText: Number.isFinite(item.number) ? String(item.number) : "",
@@ -93,29 +97,36 @@ type CreateFormProps = {
   request: CreateRequest;
   creators: Creators;
   onDone: (created: Created | null) => void;
+  /** Starts as this kind and hides the Equipment | Class tabs (the manage panel's Add New mode). */
+  fixedKind?: "equipment" | "class";
+  /** Not inside a dialog: leaves out the dialog header. */
+  inline?: boolean;
 };
 
 /**
- * The form inside the dialog. **Equipment** is a chain of rows, each (class, number) and each in the
- * one above, read from the text: "Truck 8 Spray Rig" is Truck 8 and Spray Rig 8 in it. A class that
- * does not exist yet is made on Save, just before the equipment that needs it. A row that already
- * exists is reused, not made again. The first row may also belong to existing equipment. **Class** is
- * one name. **Parts** are a chain of names read from "Wheels > Back Left > Tire": the ones that do
- * not exist yet, each in the one above, the first in the deepest part that does exist. Save is
+ * The form inside the dialog. **Equipment** is a list of rows, each (class, number). **Add Row** adds
+ * another at the same level (Truck 9 after Truck 8); **Add Child** adds one inside the last row
+ * (Spray Rig 8 in Truck 8). Text read from the picker ("Truck 8 Spray Rig") starts as a chain: each
+ * row after the first is nested in the one above. Rows that are not nested go in the optional
+ * existing parent. A class that does not exist yet is made on Save, just before the equipment that
+ * needs it. A row that already exists is reused, not made again. **Class** is one name. **Parts**
+ * work the same way (Add Row, Add Child), read from "Wheels > Back Left > Tire": the names that do
+ * not exist yet, each nested in the one above, the first in the deepest part that does exist. Save is
  * refused with a plain message for a duplicate. Enter saves, Esc cancels. What the dialog returns is the last
  * row, because the thing typed last is the thing the issue is about.
  */
-function CreateForm({ request, creators, onDone }: CreateFormProps) {
+export function CreateForm({ request, creators, onDone, fixedKind, inline = false }: CreateFormProps) {
+  const uid = useId();
   const classes = useSelector(equipmentClassSelect.docs);
   const equipment = useSelector(equipmentGraphSelect.equipment);
   const parts = useSelector(equipmentGraphSelect.parts);
 
-  const parsed = request.kind === "part" ? null : parseEquipmentText(request.text, classes);
+  const parsed = request.kind === "part" || fixedKind ? null : parseEquipmentText(request.text, classes);
   const [kind, setKind] = useState<"equipment" | "class" | "part">(
-    request.kind === "part" ? "part" : (parsed?.kind ?? "class"),
+    request.kind === "part" ? "part" : (fixedKind ?? parsed?.kind ?? "class"),
   );
   const [rows, setRows] = useState<Row[]>(() => {
-    if (parsed?.kind === "equipment") return parsed.items.map(toRow);
+    if (parsed?.kind === "equipment") return parsed.items.map((item, index) => toRow(item, index > 0));
     const name = request.text.trim();
     const existing = classes.find((item) => item.label.trim().toLowerCase() === name.toLowerCase());
     return [
@@ -129,14 +140,15 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
     request.kind === "part"
       ? resolvePartPath({ names: partNames, classKey: request.classKey, parts })
       : { parentKey: undefined, toCreate: [] };
-  const [partRows, setPartRows] = useState<{ id: string; name: string }[]>(() =>
-    (partPath.toCreate.length > 0 ? partPath.toCreate : partNames.length > 0 ? partNames.slice(-1) : [""]).map((partName) => ({
-      id: crypto.randomUUID(),
-      name: partName,
-    })),
+  const [partRows, setPartRows] = useState<PartRowDraft[]>(() =>
+    (partPath.toCreate.length > 0 ? partPath.toCreate : partNames.length > 0 ? partNames.slice(-1) : [""]).map(
+      (partName, index) => ({ id: crypto.randomUUID(), name: partName, nested: index > 0 }),
+    ),
   );
   const [topPartKey, setTopPartKey] = useState(partPath.parentKey ?? "");
   const [isSaving, setIsSaving] = useState(false);
+  // A row that was just added: when its number field mounts it takes focus, copied number selected.
+  const rowToFocus = useRef("");
 
   const items = rows.map(toItem);
   const existingKeys = items.map((item) => findExistingEquipment(item, equipment));
@@ -144,7 +156,10 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
   const classOptions = (() => {
     const pending = [...new Set(rows.map((row) => row.newClassLabel.trim()).filter(Boolean))];
     return [
-      ...classes.map((item) => ({ value: item.classKey, label: item.label })).sort((a, b) => a.label.localeCompare(b.label)),
+      ...classes
+        .filter((item) => !item.retired)
+        .map((item) => ({ value: item.classKey, label: item.label }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
       ...pending.map((label) => ({ value: NEW_PREFIX + label, label: `${label} (new class)` })),
     ];
   })();
@@ -153,10 +168,9 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
     .map((item) => ({ value: item.equipmentKey, label: item.x.label }))
     .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
   const partClassKey = request.kind === "part" ? request.classKey : "";
-  const parentPartOptions = partsForClass(parts, partClassKey).map((part) => ({
-    value: part.partKey,
-    label: partPathLabel(part),
-  }));
+  const parentPartOptions = partsForClass(parts, partClassKey)
+    .filter((part) => !part.retired)
+    .map((part) => ({ value: part.partKey, label: partPathLabel(part) }));
 
   const rowLabel = (row: Row) => {
     const label = row.classKey
@@ -171,30 +185,31 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
       return canCreateClass(name, classes) ? null : "A class with this name already exists.";
     }
     if (kind === "equipment") return chainProblem(items);
-    if (partRows.length === 0 || partRows.some((row) => row.name.trim() === "")) return "Give every part a name.";
-    if (partRows.some((row) => row.name.includes(">"))) return "A part name cannot contain >.";
-    return canCreatePart({ classKey: partClassKey, name: partRows[0].name, parentPartKey: topPartKey || undefined }, parts)
-      ? null
-      : "A part with this name already exists there.";
+    return partRowsProblem({ rows: partRows, classKey: partClassKey, topPartKey, parts });
   })();
 
-  /** Makes the part rows in order, each in the one before. Resolves the last key, or null after a failure. */
+  /**
+   * Makes the part rows in order. A nested row goes in the row above, any other in the part it was
+   * told to go in (`inKey`) or the optional parent. Resolves the last key, or null after a failure.
+   */
   async function savePartChain(): Promise<string | null> {
-    let parentKey: string | undefined = topPartKey || undefined;
+    let previousKey: string | undefined;
     let lastKey: string | null = null;
     for (let index = 0; index < partRows.length; index++) {
+      const row = partRows[index];
+      const parentKey = row.nested && index > 0 ? previousKey : (row.inKey ?? (topPartKey || undefined));
       const key = await creators.createPart({
         classKey: partClassKey,
-        name: partRows[index].name.trim(),
+        name: row.name.trim(),
         ...(parentKey ? { parentPartKey: parentKey } : {}),
       });
       if (!key) {
-        // Keep what saved out of the list and make it the parent, so a retry continues from here.
-        setPartRows(partRows.slice(index));
-        setTopPartKey(parentKey ?? "");
+        // Drop what saved. If the next row was nested in the last one made, point it at that part, so a retry continues from here.
+        const [next, ...rest] = partRows.slice(index);
+        setPartRows([next.nested && index > 0 ? { ...next, nested: false, inKey: previousKey } : next, ...rest]);
         return null;
       }
-      parentKey = key;
+      previousKey = key;
       lastKey = key;
     }
     return lastKey;
@@ -212,12 +227,14 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
   /** Makes what the rows need, in order. Resolves the last row's key, or null after a failure. */
   async function saveChain(): Promise<string | null> {
     const madeClasses = new Map<string, string>();
-    let parentKey: string | undefined = topParentKey || undefined;
+    let previousKey: string | undefined;
     let lastKey: string | null = null;
     const resolvedRows = [...rows];
 
     for (let index = 0; index < resolvedRows.length; index++) {
       const row = resolvedRows[index];
+      // A nested row goes in the row above; any other in the optional parent.
+      const parentKey = row.nested && index > 0 ? previousKey : topParentKey || undefined;
       let classKey = row.classKey;
       if (!classKey) {
         const label = row.newClassLabel.trim();
@@ -233,10 +250,28 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
       const existing = findExistingEquipment({ classKey, newClassLabel: "", number: equipmentId }, equipment);
       const key = existing || (await creators.createEquipment({ classKey, equipmentId, ...(parentKey ? { parentEquipmentKey: parentKey } : {}) }));
       if (!key) return null;
-      parentKey = key;
+      previousKey = key;
       lastKey = key;
     }
     return lastKey;
+  }
+
+  /** Adds a row. A sibling copies the class and counts up the number; a child is nested and keeps the number. */
+  function addRow(nested: boolean) {
+    const last = rows.at(-1);
+    const next: Row = {
+      id: crypto.randomUUID(),
+      nested,
+      classKey: nested ? "" : (last?.classKey ?? ""),
+      newClassLabel: nested ? "" : (last?.newClassLabel ?? ""),
+      numberText: nested ? (last?.numberText ?? "") : nextNumberText(last?.numberText ?? ""),
+    };
+    rowToFocus.current = next.id;
+    setRows((current) => [...current, next]);
+  }
+
+  function addPartRow(nested: boolean) {
+    setPartRows((current) => [...current, { id: crypto.randomUUID(), name: "", nested }]);
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -254,11 +289,13 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-      <DialogHeader>
-        <DialogTitle>{kind === "part" ? "Add parts" : "Add"}</DialogTitle>
-      </DialogHeader>
+      {!inline && (
+        <DialogHeader>
+          <DialogTitle>{kind === "part" ? "Add parts" : "Add"}</DialogTitle>
+        </DialogHeader>
+      )}
 
-      {request.kind === "target" && (
+      {request.kind === "target" && !fixedKind && (
         <Tabs value={kind} onValueChange={(next) => setKind(next as "equipment" | "class")} className="flex-none">
           <TabsList>
             <TabsTrigger value="equipment">Equipment</TabsTrigger>
@@ -275,7 +312,11 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
             <span />
           </div>
           {rows.map((row, index) => (
-            <div key={row.id} className="flex flex-col gap-1">
+            <div
+              key={row.id}
+              className="flex flex-col gap-1"
+              style={row.nested && index > 0 ? { paddingLeft: "1.25rem" } : undefined}
+            >
               <div className="grid grid-cols-[1fr_5rem_2rem] items-center gap-2">
                 <Combobox
                   options={classOptions}
@@ -285,6 +326,13 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
                   onCreate={async (label) => NEW_PREFIX + label.trim()}
                 />
                 <Input
+                  ref={(element) => {
+                    if (element && rowToFocus.current === row.id) {
+                      rowToFocus.current = "";
+                      element.focus();
+                      element.select();
+                    }
+                  }}
                   type="number"
                   min={1}
                   step={1}
@@ -308,31 +356,31 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
               <p className="pl-1 text-xs text-muted-foreground">
                 {existingKeys[index]
                   ? "Already exists, will be used"
-                  : index === 0
-                    ? "New"
-                    : `New, in ${rowLabel(rows[index - 1])}`}
+                  : row.nested && index > 0
+                    ? `New, in ${rowLabel(rows[index - 1])}`
+                    : topParentKey
+                      ? `New, in ${parentEquipmentOptions.find((option) => option.value === topParentKey)?.label ?? ""}`
+                      : "New"}
               </p>
             </div>
           ))}
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setRows((current) => [
-                  ...current,
-                  { ...toRow({ classKey: "", newClassLabel: "", number: NaN }), numberText: current.at(-1)?.numberText ?? "" },
-                ])
-              }
-            >
-              Add row
-            </Button>
+          <div className="flex flex-col gap-1">
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => addRow(false)}>
+                Add Row
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => addRow(true)}>
+                Add Child
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Add Row: another at the same level. Add Child: carried by the row above it.
+            </p>
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="create-top-parent">{rows[0] ? rowLabel(rows[0]) || "First row" : "First row"} is in (optional)</Label>
+            <Label htmlFor={`${uid}-top-parent`}>Rows that are not nested are in (optional)</Label>
             <Combobox
-              id="create-top-parent"
+              id={`${uid}-top-parent`}
               options={parentEquipmentOptions}
               value={topParentKey}
               onChange={setTopParentKey}
@@ -345,16 +393,16 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
 
       {kind === "class" && (
         <div className="flex flex-col gap-1">
-          <Label htmlFor="create-name">Class name</Label>
-          <Input id="create-name" autoFocus value={name} onChange={(event) => setName(event.target.value)} />
+          <Label htmlFor={`${uid}-name`}>Class name</Label>
+          <Input id={`${uid}-name`} autoFocus value={name} onChange={(event) => setName(event.target.value)} />
         </div>
       )}
       {kind === "part" && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="create-top-part">First part is in (optional)</Label>
+            <Label htmlFor={`${uid}-top-part`}>Parts that are not nested are in (optional)</Label>
             <Combobox
-              id="create-top-part"
+              id={`${uid}-top-part`}
               options={parentPartOptions}
               value={topPartKey}
               onChange={setTopPartKey}
@@ -362,9 +410,15 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
               allowClear
             />
           </div>
-          <div className="text-xs text-muted-foreground">Parts to add, each in the one above</div>
+          <div className="text-xs text-muted-foreground">
+            Parts to add. Add Row: another at the same level. Add Child: inside the part above it.
+          </div>
           {partRows.map((row, index) => (
-            <div key={row.id} className="grid grid-cols-[1fr_2rem] items-center gap-2">
+            <div
+              key={row.id}
+              className="grid grid-cols-[1fr_2rem] items-center gap-2"
+              style={row.nested && index > 0 ? { paddingLeft: "1.25rem" } : undefined}
+            >
               <Input
                 aria-label={`Part ${index + 1}`}
                 autoFocus={index === partRows.length - 1}
@@ -387,14 +441,12 @@ function CreateForm({ request, creators, onDone }: CreateFormProps) {
               )}
             </div>
           ))}
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setPartRows((current) => [...current, { id: crypto.randomUUID(), name: "" }])}
-            >
-              Add row
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => addPartRow(false)}>
+              Add Row
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => addPartRow(true)}>
+              Add Child
             </Button>
           </div>
         </div>

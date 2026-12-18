@@ -4,6 +4,10 @@ import { equipmentGraphSelect } from "@/app/equipment/graph/equipmentGraphSelect
 import type { AppState } from "@/store";
 
 const selectManageTab = (state: AppState) => state.inboxWorkspace.manageTab;
+const selectManageMode = (state: AppState) => state.inboxWorkspace.manageMode;
+const selectExpanded = (state: AppState) => state.inboxWorkspace.expanded;
+const selectFilter = (state: AppState) => state.inboxWorkspace.filter;
+const selectShowRetired = (state: AppState) => state.inboxWorkspace.showRetired;
 const selectLastEquipmentKey = (state: AppState) => state.inboxWorkspace.lastEquipmentKey;
 const selectLastClassKey = (state: AppState) => state.inboxWorkspace.lastClassKey;
 const selectLastPartKey = (state: AppState) => state.inboxWorkspace.lastPartKey;
@@ -39,6 +43,10 @@ const selectSelectedPart = createSelector(
 
 export const inboxWorkspaceSelect = {
   manageTab: selectManageTab,
+  manageMode: selectManageMode,
+  expanded: selectExpanded,
+  filter: selectFilter,
+  showRetired: selectShowRetired,
   lastEquipmentKey: selectLastEquipmentKey,
   lastClassKey: selectLastClassKey,
   lastPartKey: selectLastPartKey,

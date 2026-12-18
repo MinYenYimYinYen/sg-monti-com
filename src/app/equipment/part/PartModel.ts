@@ -10,6 +10,7 @@ const PartSchema = new Schema<PartDoc>(
     classKey: { type: String, required: true, index: true },
     parentPartKey: { type: String },
     name: { type: String, required: true },
+    retired: { type: Boolean },
     brands: {
       type: [{ _id: false, brand: { type: String, required: true }, comments: { type: String, default: "" } }],
       default: [],

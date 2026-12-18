@@ -6,6 +6,7 @@ import type { SaveEquipmentClassParams } from "@/app/equipment/equipmentClass/Eq
 const saveParamsSchema = z.object({
   classKey: z.uuid(),
   label: z.string().trim().min(1, "Give the kind of equipment a name."),
+  retired: z.boolean().optional(),
 });
 
 export type ParsedSaveParams = { ok: true; params: SaveEquipmentClassParams } | { ok: false; message: string };

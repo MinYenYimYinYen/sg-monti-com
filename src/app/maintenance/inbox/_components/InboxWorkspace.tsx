@@ -174,8 +174,8 @@ export function InboxWorkspace() {
         )}
       </div>
 
-      <div className="h-full min-w-0 flex-1 basis-0 overflow-y-auto border-l border-border">
-        <ManageEntitiesPanel />
+      <div className="flex h-full min-h-0 min-w-0 flex-1 basis-0 flex-col overflow-hidden border-l border-border">
+        <ManageEntitiesPanel {...saves} creators={creators} />
       </div>
     </div>
   );

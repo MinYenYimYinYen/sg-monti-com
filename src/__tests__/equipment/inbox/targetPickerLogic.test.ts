@@ -9,6 +9,8 @@ import {
   parsePartPath,
   partPathNeedsCreate,
   resolvePartPath,
+  nextNumberText,
+  partRowsProblem,
   splitColumns,
 } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
 
@@ -37,6 +39,14 @@ describe("splitColumns", () => {
   it("keeps retired equipment that is the current choice", () => {
     const { equipmentRows } = splitColumns({ query: "", equipment, classes, selected: { kind: "equipment", key: "e9" } });
     expect(equipmentRows.map((row) => row.label)).toContain("Truck 9");
+  });
+
+  it("hides a retired class unless it is the current choice", () => {
+    const withRetired = [...classes, { classKey: "old", label: "Old Mower", retired: true }];
+    const hidden = splitColumns({ query: "", equipment: [], classes: withRetired, selected: null });
+    expect(hidden.classRows.map((row) => row.label)).not.toContain("Old Mower");
+    const kept = splitColumns({ query: "", equipment: [], classes: withRetired, selected: { kind: "class", key: "old" } });
+    expect(kept.classRows.map((row) => row.label)).toContain("Old Mower");
   });
 
   it("filters both columns by the typed text", () => {
@@ -218,5 +228,48 @@ describe("part paths", () => {
     expect(partPathNeedsCreate("Wheels > Back Left", "truck", parts)).toBe(false);
     expect(partPathNeedsCreate("Axle", "truck", parts)).toBe(true);
     expect(partPathNeedsCreate("  ", "truck", parts)).toBe(false);
+  });
+});
+
+describe("nextNumberText", () => {
+  it("adds one to a whole number and is blank otherwise", () => {
+    expect(nextNumberText("8")).toBe("9");
+    expect(nextNumberText(" 12 ")).toBe("13");
+    expect(nextNumberText("")).toBe("");
+    expect(nextNumberText("8A")).toBe("");
+  });
+});
+
+describe("partRowsProblem", () => {
+  const parts = [
+    { partKey: "reel", classKey: "truck", name: "Hose reel" },
+    { partKey: "swivel", classKey: "truck", name: "Swivel", parentPartKey: "reel" },
+  ];
+  const row = (id: string, name: string, nested = false, inKey?: string) => ({ id, name, nested, inKey });
+  const check = (rows: ReturnType<typeof row>[], topPartKey = "") =>
+    partRowsProblem({ rows, classKey: "truck", topPartKey, parts });
+
+  it("accepts siblings and nested rows with new names", () => {
+    expect(check([row("a", "Tire"), row("b", "Wheel")])).toBeNull();
+    expect(check([row("a", "Tire"), row("b", "Valve", true)])).toBeNull();
+    expect(check([row("a", "Gasket")], "reel")).toBeNull();
+  });
+
+  it("refuses an empty name, a > and a name that already exists in that place", () => {
+    expect(check([row("a", " ")])).not.toBeNull();
+    expect(check([row("a", "A > B")])).not.toBeNull();
+    expect(check([row("a", "hose reel")])).not.toBeNull();
+    expect(check([row("a", "Swivel")], "reel")).not.toBeNull();
+  });
+
+  it("refuses two rows with the same parent and name, but not under different parents", () => {
+    expect(check([row("a", "Tire"), row("b", "tire")])).not.toBeNull();
+    expect(check([row("a", "Tire"), row("b", "Valve", true), row("c", "Valve")])).toBeNull();
+    expect(check([row("a", "Tire"), row("b", "Tire", true)])).toBeNull();
+  });
+
+  it("uses an existing part a row was told to go in", () => {
+    expect(check([row("a", "Swivel", false, "reel")])).not.toBeNull();
+    expect(check([row("a", "Gasket", false, "reel")])).toBeNull();
   });
 });

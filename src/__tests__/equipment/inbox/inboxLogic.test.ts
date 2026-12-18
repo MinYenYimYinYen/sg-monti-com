@@ -1,7 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { filterPartPaths, partPathLabel, partsForClass, requestsByFilter, type InboxFilter } from "@/app/maintenance/inbox/_lib/inboxLogic";
+import {
+  filterPartPaths,
+  partPathLabel,
+  partsForClass,
+  requestsByFilter,
+  usageHint,
+  type InboxFilter,
+} from "@/app/maintenance/inbox/_lib/inboxLogic";
 import type { RequestDisplayStatus } from "@/app/equipment/graph/classes/RequestUtils";
 import { filterOptions } from "@/style/components/filterOptions";
+
+describe("usageHint", () => {
+  it("is empty when nothing is recorded", () => {
+    expect(usageHint({ issues: 0, work: 0 })).toBe("");
+  });
+
+  it("counts issues and work lines, singular or plural", () => {
+    expect(usageHint({ issues: 1, work: 0 })).toBe("1 issue");
+    expect(usageHint({ issues: 3, work: 1 })).toBe("3 issues, 1 work line");
+    expect(usageHint({ issues: 0, work: 2 })).toBe("2 work lines");
+  });
+});
 
 describe("requestsByFilter", () => {
   const make = (status: RequestDisplayStatus, createdAt: string) => ({ x: { status }, createdAt });
