@@ -64,6 +64,7 @@ import partReducer from "@/app/equipment/part/partSlice";
 import equipmentReducer from "@/app/equipment/equipment/equipmentSlice";
 import maintenanceRequestReducer from "@/app/equipment/maintenanceRequest/maintenanceRequestSlice";
 import maintenanceIssueReducer from "@/app/equipment/maintenanceIssue/maintenanceIssueSlice";
+import { inboxWorkspaceReducer } from "@/app/maintenance/inbox/inboxWorkspaceSlice";
 import storedPdfPageCacheReducer from "@/app/storedPDF/pageCache/pageCacheSlice";
 import pastedImageReducer from "@/app/storedImage/pastedImage/pastedImageSlice";
 import priceIncreaseSettingsReducer from "@/app/priceIncrease/settings/settingsSlice";
@@ -207,6 +208,7 @@ const rootReducer = combineReducers({
   equipment: equipmentReducer,
   maintenanceRequest: maintenanceRequestReducer,
   maintenanceIssue: maintenanceIssueReducer,
+  inboxWorkspace: inboxWorkspaceReducer,
   storedPdfPageCache: storedPdfPageCacheReducer,
   pastedImage: pastedImageReducer,
   askAway: askAwayReducer,

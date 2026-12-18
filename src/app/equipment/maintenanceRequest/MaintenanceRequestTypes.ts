@@ -1,9 +1,16 @@
 import { CreatedUpdated } from "@/lib/mongoose/mongooseTypes";
 
 /**
+ * Where a request stands. Only three values are stored. "In process" (acknowledged, with issues
+ * identified) is inferred in the graph (`RequestUtils.status`), never saved.
+ */
+export type MaintenanceRequestStatus = "submitted" | "acknowledged" | "closed";
+
+/**
  * A tech's plain note to Kevin about what is wrong. Kevin reads it and splits it into issues
- * (`MaintenanceIssueDoc`), which hold the equipment, the part, the work and whether it is closed.
- * The request itself never changes after it is filed.
+ * (`MaintenanceIssueDoc`), which hold the equipment, the part, the work and whether each is closed.
+ * The note (`techComment`, `reportedBySaId`) never changes after it is filed; only the status
+ * fields move, through `setStatus`. A request saved without a status reads as "submitted".
  *
  * `reportedBySaId` is authored history: it is kept when the user is deleted
  * (src/lib/mongoose/mongo.readme.md section 4), so it is not in `deleteUserReferences`.
@@ -12,6 +19,10 @@ export type MaintenanceRequestDoc = CreatedUpdated & {
   requestId: string;
   techComment: string;
   reportedBySaId: string;
+  status?: MaintenanceRequestStatus;
+  /** ISO instants set by the server when the status moves. */
+  acknowledgedAt?: string;
+  closedAt?: string;
 };
 
 /**
@@ -32,4 +43,13 @@ export type SaveMaintenanceRequestParams = {
   credentials?: SubmitterCredentials;
   requestId: string;
   techComment: string;
+};
+
+/**
+ * Moves a request forward: submitted to acknowledged, or either to closed. Closing a note with no
+ * issues is allowed (a duplicate, or not a problem). A closed request stays closed.
+ */
+export type SetRequestStatusParams = {
+  requestId: string;
+  status: Exclude<MaintenanceRequestStatus, "submitted">;
 };

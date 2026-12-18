@@ -9,6 +9,9 @@ const MaintenanceRequestSchema = new Schema<MaintenanceRequestDoc>(
     requestId: { type: String, required: true, unique: true },
     techComment: { type: String, required: true },
     reportedBySaId: { type: String, required: true },
+    status: { type: String, enum: ["submitted", "acknowledged", "closed"], default: "submitted" },
+    acknowledgedAt: { type: String },
+    closedAt: { type: String },
   },
   { timestamps: true },
 );

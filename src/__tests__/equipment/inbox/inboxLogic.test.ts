@@ -1,17 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { filterPartPaths, partPathLabel, partsForClass, requestsByStatus } from "@/app/maintenance/inbox/_lib/inboxLogic";
+import { filterPartPaths, partPathLabel, partsForClass, requestsByFilter, type InboxFilter } from "@/app/maintenance/inbox/_lib/inboxLogic";
+import type { RequestDisplayStatus } from "@/app/equipment/graph/classes/RequestUtils";
 import { filterOptions } from "@/style/components/filterOptions";
 
-describe("requestsByStatus", () => {
-  const make = (status: "new" | "open" | "closed", createdAt: string) => ({ x: { status }, createdAt });
+describe("requestsByFilter", () => {
+  const make = (status: RequestDisplayStatus, createdAt: string) => ({ x: { status }, createdAt });
+  const requests = [
+    make("submitted", "2026-12-01"),
+    make("acknowledged", "2026-12-02"),
+    make("in process", "2026-12-03"),
+    make("closed", "2026-12-04"),
+    make("submitted", "2026-12-05"),
+  ];
+  const dates = (filter: InboxFilter) => requestsByFilter(requests, filter).map((r) => r.createdAt);
 
-  it("keeps one status, newest first", () => {
-    const requests = [make("new", "2026-12-01"), make("open", "2026-12-02"), make("new", "2026-12-03")];
-    expect(requestsByStatus(requests, "new").map((r) => r.createdAt)).toEqual(["2026-12-03", "2026-12-01"]);
+  it("keeps one status per filter, newest first", () => {
+    expect(dates("new")).toEqual(["2026-12-05", "2026-12-01"]);
+    expect(dates("acknowledged")).toEqual(["2026-12-02"]);
+    expect(dates("inProcess")).toEqual(["2026-12-03"]);
+    expect(dates("closed")).toEqual(["2026-12-04"]);
+  });
+
+  it("shows every status but closed under All Open", () => {
+    expect(dates("allOpen")).toEqual(["2026-12-05", "2026-12-03", "2026-12-02", "2026-12-01"]);
   });
 
   it("returns an empty list when nothing matches", () => {
-    expect(requestsByStatus([make("open", "2026-12-02")], "closed")).toEqual([]);
+    expect(requestsByFilter([make("closed", "2026-12-02")], "new")).toEqual([]);
   });
 });
 

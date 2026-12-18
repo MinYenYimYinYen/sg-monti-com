@@ -25,6 +25,12 @@ export const saveMaintenanceRequest = createStandardThunk<MaintenanceRequestCont
   opName: "save",
 });
 
+export const setMaintenanceRequestStatus = createStandardThunk<MaintenanceRequestContract, "setStatus">({
+  typePrefix: "maintenanceRequest/setStatus",
+  apiPath: API_PATH,
+  opName: "setStatus",
+});
+
 const maintenanceRequestSlice = createSlice({
   name: "maintenanceRequest",
   initialState,
@@ -33,15 +39,17 @@ const maintenanceRequestSlice = createSlice({
     builder.addCase(getAllMaintenanceRequests.fulfilled, (state, action) => {
       state.docs = action.payload;
     });
-    builder.addCase(saveMaintenanceRequest.fulfilled, (state, action) => {
-      const saved = action.payload;
-      const index = state.docs.findIndex((doc) => doc.requestId === saved.requestId);
-      if (index >= 0) {
-        state.docs[index] = saved;
-      } else {
-        state.docs.push(saved);
-      }
-    });
+    for (const thunk of [saveMaintenanceRequest, setMaintenanceRequestStatus]) {
+      builder.addCase(thunk.fulfilled, (state, action) => {
+        const saved = action.payload;
+        const index = state.docs.findIndex((doc) => doc.requestId === saved.requestId);
+        if (index >= 0) {
+          state.docs[index] = saved;
+        } else {
+          state.docs.push(saved);
+        }
+      });
+    }
   },
 });
 
@@ -49,6 +57,7 @@ export const maintenanceRequestActions = {
   ...maintenanceRequestSlice.actions,
   getAllMaintenanceRequests,
   saveMaintenanceRequest,
+  setMaintenanceRequestStatus,
 };
 
 export default maintenanceRequestSlice.reducer;

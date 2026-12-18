@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSelector } from "react-redux";
+import { useAppDispatch } from "@/lib/hooks/redux";
 import { equipmentClassSelect } from "@/app/equipment/equipmentClass/equipmentClassSelect";
 import { equipmentGraphSelect } from "@/app/equipment/graph/equipmentGraphSelect";
 import type { MaintenanceIssue } from "@/app/equipment/graph/graphTypes";
@@ -9,6 +10,8 @@ import type { SaveMaintenanceIssueParams } from "@/app/equipment/maintenanceIssu
 import { useCreateDialog } from "@/app/maintenance/inbox/_components/CreateDialog";
 import { TargetPicker } from "@/app/maintenance/inbox/_components/TargetPicker";
 import { filterPartPaths, partPathLabel, partsForClass } from "@/app/maintenance/inbox/_lib/inboxLogic";
+import { inboxWorkspaceActions } from "@/app/maintenance/inbox/inboxWorkspaceSlice";
+import { pickEquipmentForIssue, pickPartForIssue } from "@/app/maintenance/inbox/inboxWorkspaceThunks";
 import { partPathNeedsCreate, type TargetValue } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
 import type { Creators } from "@/app/maintenance/inbox/useCreateOnTheFly";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
@@ -39,6 +42,7 @@ type IssueFormProps = {
  * because a save that left them out would remove them.
  */
 export function IssueForm({ requestId, issue, save, creators, onSaved, onCancel }: IssueFormProps) {
+  const dispatch = useAppDispatch();
   const allows = useSelector(userCapabilitiesSelect.allows);
   const classes = useSelector(equipmentClassSelect.docs);
   const equipment = useSelector(equipmentGraphSelect.equipment);
@@ -97,6 +101,9 @@ export function IssueForm({ requestId, issue, save, creators, onSaved, onCancel 
           onChange={(next) => {
             setTarget(next);
             setPartKey("");
+            // The manage panel follows what Kevin chooses, so tell it.
+            if (next?.kind === "equipment") dispatch(pickEquipmentForIssue(next.key));
+            else if (next?.kind === "class") dispatch(inboxWorkspaceActions.pickedClass(next.key));
           }}
           equipment={equipment}
           classes={classes}
@@ -111,7 +118,10 @@ export function IssueForm({ requestId, issue, save, creators, onSaved, onCancel 
           id={`part-pick-${issueId}`}
           options={partOptions}
           value={partKey}
-          onChange={setPartKey}
+          onChange={(next) => {
+            setPartKey(next);
+            if (next) dispatch(pickPartForIssue(next));
+          }}
           placeholder={resolvedClassKey ? "Pick a part, or type Wheels > Back Left > Tire" : "Pick equipment or a class first"}
           allowClear
           onCreate={async (text) => (await requestCreate({ kind: "part", text, classKey: resolvedClassKey }))?.key ?? null}

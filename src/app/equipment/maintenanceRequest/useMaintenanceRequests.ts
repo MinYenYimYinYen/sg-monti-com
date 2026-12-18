@@ -2,7 +2,10 @@ import { useEffect } from "react";
 import { useAppDispatch } from "@/lib/hooks/redux";
 import { MAINTENANCE_REQUEST_LIST_STALE_MS } from "@/app/equipment/maintenanceRequest/maintenanceRequestConst";
 import { maintenanceRequestActions } from "@/app/equipment/maintenanceRequest/maintenanceRequestSlice";
-import type { SaveMaintenanceRequestParams } from "@/app/equipment/maintenanceRequest/MaintenanceRequestTypes";
+import type {
+  SaveMaintenanceRequestParams,
+  SetRequestStatusParams,
+} from "@/app/equipment/maintenanceRequest/MaintenanceRequestTypes";
 
 /**
  * Loads every request and returns the action that saves one. Call it once, from a component inside
@@ -34,5 +37,15 @@ export function useMaintenanceRequests() {
     );
   }
 
-  return { saveMaintenanceRequest };
+  /** Acknowledges or closes a request. Only the status moves; the note never changes. */
+  function setRequestStatus(params: SetRequestStatusParams) {
+    dispatch(
+      maintenanceRequestActions.setMaintenanceRequestStatus({
+        params,
+        config: { force: true, loadingMsg: "Updating request..." },
+      }),
+    );
+  }
+
+  return { saveMaintenanceRequest, setRequestStatus };
 }

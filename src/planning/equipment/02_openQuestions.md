@@ -8,7 +8,7 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 
 | # | Question | Known so far | Settle in |
 |---|---|---|---|
-| 2 | How do duplicate Parts get cleaned up (typos from on-the-fly creation, "Swivle")? | Likely a rename and merge op that re-points issues and work lines. Not needed yet | When real usage shows the need |
+| 2 | How do duplicate Parts get cleaned up (typos from on-the-fly creation, "Swivle")? | Likely a rename and merge op that re-points issues and work lines (idea 6 in `05_EntityManagement.md`). Not needed yet | When real usage shows the need |
 | 3 | Do replacement items need to be purchasable products (purchasing, inventory)? | Not decided, not needed yet. `src/app/inventory/` already uses "equipments" for the LoadoutBase product tree, a different concept: avoid the name clash | When Kevin asks for purchasing or stock |
 | 4 | Can a Part be shared across classes? | Starts per class | When Kevin finds duplicates across classes |
 | 6 | Does the relational-delete engine handle a record that is its own child (parts, equipment)? | **Unverified.** Not demonstrated anywhere in the repo; the study graph nests across collections | Before any `remove` op |
@@ -17,6 +17,13 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 | 10 | Does the kiosk session stay signed in (15 min access, 7 day sliding refresh)? | Assumed yes; unverified on the real PC (step 4 was tried in the browser only) | Before the kiosk goes live |
 | 11 | Throttle or lock out repeated bad credentials? | Nothing throttles `login`; the kiosk path is a second guessing surface for the same passwords | Before the kiosk goes live |
 | 12 | Should the server refuse duplicate class labels and duplicate class + `equipmentId`? | The server checks no uniqueness; only the pickers withhold a create row for an exact duplicate (case-insensitive). Two browsers, or a typo that differs by one letter, still make duplicates | When duplicates show up in real use (with 5d and question 2) |
+| 13 | Where do requester names in the inbox come from? | `authSelect.users` is empty unless users were loaded elsewhere, so the list shows "User {saId}". Kevin may lack `users.read` | When it bothers Kevin, or in 5b |
+| 14 | Can a wrongly split issue be removed? | No remove ops exist: an issue can only be edited | With the first remove op (and question 6) |
+| 15 | Do class names that contain a number ("Toro 2000") need a rule? | The create dialog splits at the number (class "Toro", number 2000); Kevin corrects it by hand | If it happens often |
+| 17 | Can a closed request be reopened? | No: `setStatus` refuses leaving closed. Kevin may want it after closing by mistake | When Kevin asks |
+| 18 | Should saving the first issue on a submitted request acknowledge it? | No: Acknowledge is a button only | When using 5e by hand |
+| 19 | Should acknowledging and closing a request record who (`acknowledgedBySaId`, `closedBySaId`, credentials on a kiosk)? | Not recorded; only the times are | With 5b (same kiosk credentials flow as closing an issue) |
+| 16 | Does Enter in the part picker feel right? | With a `>` in the text Enter creates what is missing (or picks the exact part); without it Enter picks the highlighted row. Unchecked in a browser, including that cmdk lets the Enter through while a row is highlighted | When 5c is tried by hand |
 
 ## Answered
 
@@ -33,5 +40,6 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 | A9 | Do techs mention equipment and parts in the note? | No. Mentions can't resolve on day 0 and aren't reliable later, and they are hard to train. The tech writes a plain note; Kevin splits it into issues and maps equipment and parts | 2026-12-16, user |
 | A10 | Does a request need a status beyond a closed date? | The closed date lives on the issue. Request status (new, open, closed) is derived from its issues | 2026-12-16, user and agent |
 | A11 | Should issues share the request's permission resource? Are ids numeric? | Issues get their own `maintenanceIssues` resource. Ids are client-minted UUID strings | 2026-12-16, user |
+| A14 | Is a request's status derived or stored? | Stored on the request: submitted, acknowledged, closed. "In process" is inferred (acknowledged with issues), never saved. Closing is explicit. Replaces A10's derived status | 2026-12-17, user |
 | A13 | Closing an issue: record who? | Yes. Add `closedBySaId?` to the issue; on a kiosk session the closer's credentials are required, as when filing a request | 2026-12-17, user |
 | A12 | What is the fallback for equipment with no shop number or serial (push spreaders)? Should `equipmentId` be optional, or is a spreader a part? | Neither. Every issue names exactly one of `equipmentKey` or `classKey`; equipment's class wins, so `classKey` is never stored beside it. `Equipment` stays strict, no placeholder records. Class history derives from parts and issues of the class | 2026-12-16, user |

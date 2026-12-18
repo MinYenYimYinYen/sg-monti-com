@@ -81,10 +81,6 @@ describe("buildEquipmentGraph: a note with two problems", () => {
     expect(impellerIssue.x.classLabel).toBe("Push Spreader");
   });
 
-  it("reads the request as open while one issue is open", () => {
-    expect(request.x.status).toBe("open");
-  });
-
   it("reads each issue's own closed state", () => {
     expect(brakesIssue.x.isClosed).toBe(true);
     expect(impellerIssue.x.isClosed).toBe(false);
@@ -105,15 +101,19 @@ describe("buildEquipmentGraph: a note with two problems", () => {
 
 describe("buildEquipmentGraph: request status", () => {
   const requests = [
-    requestDoc({ requestId: "fresh" }),
-    requestDoc({ requestId: "half" }),
-    requestDoc({ requestId: "done" }),
+    requestDoc({ requestId: "legacy" }),
+    requestDoc({ requestId: "fresh", status: "submitted" }),
+    requestDoc({ requestId: "ack", status: "acknowledged" }),
+    requestDoc({ requestId: "working", status: "acknowledged" }),
+    requestDoc({ requestId: "unackedWithIssue", status: "submitted" }),
+    requestDoc({ requestId: "done", status: "closed" }),
+    requestDoc({ requestId: "allClosed", status: "acknowledged" }),
   ];
   const issues = [
-    issueDoc({ issueId: "halfA", requestId: "half", classKey: "truck", closedOn: "2026-03-02" }),
-    issueDoc({ issueId: "halfB", requestId: "half", classKey: "truck" }),
-    issueDoc({ issueId: "doneA", requestId: "done", classKey: "truck", closedOn: "2026-03-02" }),
-    issueDoc({ issueId: "doneB", requestId: "done", classKey: "truck", closedOn: "2026-03-03" }),
+    issueDoc({ issueId: "workingA", requestId: "working", classKey: "truck", closedOn: "2026-03-02" }),
+    issueDoc({ issueId: "workingB", requestId: "working", classKey: "truck" }),
+    issueDoc({ issueId: "unackedA", requestId: "unackedWithIssue", classKey: "truck" }),
+    issueDoc({ issueId: "allClosedA", requestId: "allClosed", classKey: "truck", closedOn: "2026-03-02" }),
   ];
   const graph = buildEquipmentGraph({
     classDocs: classes,
@@ -122,18 +122,35 @@ describe("buildEquipmentGraph: request status", () => {
     requestDocs: requests,
     issueDocs: issues,
   });
-  const statusOf = (requestId: string) => graph.requests.find((r) => r.requestId === requestId)!.x.status;
+  const requestOf = (requestId: string) => graph.requests.find((r) => r.requestId === requestId)!;
+  const statusOf = (requestId: string) => requestOf(requestId).x.status;
 
-  it("is new when Kevin has not split the note into issues", () => {
-    expect(statusOf("fresh")).toBe("new");
+  it("reads a request saved without a status as submitted", () => {
+    expect(statusOf("legacy")).toBe("submitted");
+    expect(statusOf("fresh")).toBe("submitted");
   });
 
-  it("is open when some issues are closed and some are not", () => {
-    expect(statusOf("half")).toBe("open");
+  it("is acknowledged until Kevin has identified an issue", () => {
+    expect(statusOf("ack")).toBe("acknowledged");
   });
 
-  it("is closed when every issue is closed", () => {
+  it("infers in process from an acknowledged request with issues, closed or not", () => {
+    expect(statusOf("working")).toBe("in process");
+    expect(statusOf("allClosed")).toBe("in process");
+  });
+
+  it("stays submitted when issues exist but nobody acknowledged it", () => {
+    expect(statusOf("unackedWithIssue")).toBe("submitted");
+  });
+
+  it("is closed only when the stored status says so", () => {
     expect(statusOf("done")).toBe("closed");
+  });
+
+  it("offers closing when there are issues and all are closed, never from the issues alone", () => {
+    expect(requestOf("allClosed").x.allIssuesClosed).toBe(true);
+    expect(requestOf("working").x.allIssuesClosed).toBe(false);
+    expect(requestOf("ack").x.allIssuesClosed).toBe(false);
   });
 });
 

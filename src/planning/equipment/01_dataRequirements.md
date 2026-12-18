@@ -56,12 +56,14 @@ src/app/
 **equipment**
 - `EquipmentDoc`: `equipmentKey`, `classKey`, `equipmentId` (a whole number from 1, so typed text can be read safely: a word of digits is a number, "8A" is not storable), `modelNumber?`, `serialNumber?`, `parentEquipmentKey?`.
 - Display label is `{class.label} {equipmentId}` ("Truck 8", "Toro 4").
+- Equipment, a new class and nested equipment can be made in one action from the create dialog (a class first, then each piece in the one above). How typed text is read into them is in `04_screens.md`.
 - `parentEquipmentKey` is informational for carried equipment and may change.
 - A `retired` flag is preferred over deleting.
 
 **maintenanceRequest**
-- `MaintenanceRequestDoc`: `requestId`, `techComment` (plain text), `reportedBySaId`. Filed once, never edited. A repeat save of the same key returns the stored request.
-- Status is derived from the request's issues, never stored: new (no issues), open (any issue open), closed (all closed).
+- `MaintenanceRequestDoc`: `requestId`, `techComment` (plain text), `reportedBySaId`, `status?` (`submitted | acknowledged | closed`, missing reads as submitted), `acknowledgedAt?`, `closedAt?` (ISO instants set by the server). The note is filed once and never edited; a repeat save of the same key returns the stored request.
+- Status is stored here, not derived: it is request metadata, and closing a note is Kevin's decision (he may have identified only some issues). Moves forward only (submitted, acknowledged, closed; a note may be closed straight from submitted) through `setStatus`. No `acknowledgedBySaId`/`closedBySaId` yet: who closed the request is not recorded until 5b settles the kiosk credentials flow.
+- **"In process"** is inferred at read time (`RequestUtils.status`): acknowledged and at least one issue. Never saved. A submitted request with issues stays submitted until Kevin acknowledges it.
 
 **maintenanceIssue**
 - `MaintenanceIssueDoc`: `issueId`, `requestId`, `equipmentKey?`, `classKey?`, `partKey?`, `shopComment`, `closedOn?`, `closedBySaId?` (not built yet; step 5b), `partWork[]`. Flat document; the request does not hold its issues.
@@ -89,10 +91,10 @@ Built like `makeCustomersSelector`: one selector wires everything with `Grouper`
 - **PartWork:** `part`, `equipment | null`, `issue`.
 - **MaintenanceIssue:** `request`, `equipment | null`, `part | null`, `class | null` (equipment's class, else `classKey`; null only if that class is not loaded), `work[]`.
 - **Class history** (for equipment without records): `workForClass` (work on parts of a class, across all equipment) and `issuesForClass` in `graph/_lib/workTree.ts`, and `workByClass` / `issuesByClass` maps in the selector. Classes stay plain `EquipmentClassDoc`.
-- **MaintenanceRequest:** `issues[]`, `x.status`.
+- **MaintenanceRequest:** `issues[]`, `x.status` (`submitted | acknowledged | in process | closed`), `x.allIssuesClosed`.
 - **`x` methods** answer questions on demand (`part.x.workSince(date)`, `part.x.workIncludingChildren()`), instead of one selector per question. One tree utility is shared by Equipment and Part nodes.
 - The graph rebuilds when any input changes. That is acceptable at hundreds of equipment and thousands of requests.
-- Kevin's inbox (requests with status "new") and issue table (equipment, part, `techComment` of the request) are derived from this graph, not stored.
+- Kevin's inbox (requests by status) and issue table (equipment, part, `techComment` of the request) are derived from this graph, not stored.
 
 ## Deletion
 
@@ -109,7 +111,7 @@ Read `src/lib/relationalDelete/relationalDelete.readme.md` before adding any `re
 ## Access
 
 - **Capabilities:** one group, `equipment` (`src/permission/groups/equipment.ts`), with resources `equipmentClasses`, `parts`, `equipment`, `maintenanceRequests` and `maintenanceIssues`, each read/write. A new resource is held by superusers only until a bundle holds it.
-- **Who holds what:** Kevin reads and writes classes, parts, equipment and issues. A tech files a request, which is a plain note, so needs only `maintenanceRequests.write` and no read access to the tree. The `maintenanceRequest` and `maintenanceExecution` bundles are hard-coded last, once every feature exists (open question 8).
+- **Who holds what:** Kevin reads and writes classes, parts, equipment and issues. A tech files a request, which is a plain note, so needs only `maintenanceRequests.write` and no read access to the tree. Acknowledging and closing a request (`setStatus`) needs `maintenanceIssues.write`, so a tech cannot move a note's status (verbs are fixed at read/write/delete, so no separate triage verb). The `maintenanceRequest` and `maintenanceExecution` bundles are hard-coded last, once every feature exists (open question 8).
 - **Kiosk submission:** the shop PC is a shared kiosk user (`isKiosk`) holding `maintenanceRequests.write`. The session authorises; the author is whoever types their own credentials. The server decides from the user document (not a client flag): kiosk session means `credentials` are required on insert, verified without creating a session, the person must not be a kiosk or `mustChangePassword`, and must hold `maintenanceRequests.write`. Other sessions use the signed-in user. The stored field stays `reportedBySaId`. Credentials are never stored or logged. Closing an issue works the same way: on a kiosk session the closer's credentials are required, the closer must hold `maintenanceIssues.write`, and `closedBySaId` (authored history, kept when a user is deleted) names them.
 
 ## Open for later

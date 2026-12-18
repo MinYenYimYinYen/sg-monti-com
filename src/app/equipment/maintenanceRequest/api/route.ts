@@ -6,7 +6,8 @@ import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
 import { resolveReportedBySaId } from "@/app/equipment/maintenanceRequest/maintenanceRequestAuthor";
 import { MaintenanceRequestModel } from "@/app/equipment/maintenanceRequest/MaintenanceRequestModel";
-import { parseSaveParams } from "@/app/equipment/maintenanceRequest/maintenanceRequestSchema";
+import { statusMoveProblem } from "@/app/equipment/maintenanceRequest/maintenanceRequestLogic";
+import { parseSaveParams, parseSetStatusParams } from "@/app/equipment/maintenanceRequest/maintenanceRequestSchema";
 import type { MaintenanceRequestContract } from "@/app/equipment/maintenanceRequest/api/MaintenanceRequestContract";
 
 function validationError(message: string): AppError {
@@ -40,12 +41,37 @@ const handlers: HandlerMap<MaintenanceRequestContract> = {
       const reportedBySaId = await resolveReportedBySaId(credentials);
       await MaintenanceRequestModel.updateOne(
         { requestId },
-        { $setOnInsert: { techComment, reportedBySaId } },
+        { $setOnInsert: { techComment, reportedBySaId, status: "submitted" } },
         { upsert: true },
       );
 
       const saved = await MaintenanceRequestModel.findOne({ requestId }).lean();
       if (!saved) throw validationError("The request could not be saved. Try again.");
+      return { success: true, payload: cleanMongoObject(saved) };
+    },
+  },
+
+  setStatus: {
+    // The shop's right, not the tech's: a tech can file a note but not move its status.
+    capability: can.maintenanceIssues.write,
+    handler: async (rawParams) => {
+      const parsed = parseSetStatusParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      const { requestId, status } = parsed.params;
+
+      await connectToMongoDB();
+
+      const stored = await MaintenanceRequestModel.findOne({ requestId }).lean();
+      if (!stored) throw validationError("That request no longer exists.");
+      const problem = statusMoveProblem(stored.status, status);
+      if (problem) throw validationError(problem);
+      if ((stored.status ?? "submitted") === status) return { success: true, payload: cleanMongoObject(stored) };
+
+      const stamp = status === "acknowledged" ? "acknowledgedAt" : "closedAt";
+      await MaintenanceRequestModel.updateOne({ requestId }, { $set: { status, [stamp]: new Date().toISOString() } });
+
+      const saved = await MaintenanceRequestModel.findOne({ requestId }).lean();
+      if (!saved) throw validationError("The request could not be updated. Try again.");
       return { success: true, payload: cleanMongoObject(saved) };
     },
   },

@@ -14,7 +14,7 @@ export function useInboxDeps() {
   const { saveEquipmentClass } = useEquipmentClasses();
   const { savePart } = useParts();
   const { saveEquipment } = useEquipment();
-  useMaintenanceRequests();
+  const { setRequestStatus } = useMaintenanceRequests();
   const { saveMaintenanceIssue } = useMaintenanceIssues();
-  return { saveMaintenanceIssue, saveEquipmentClass, savePart, saveEquipment };
+  return { saveMaintenanceIssue, setRequestStatus, saveEquipmentClass, savePart, saveEquipment };
 }

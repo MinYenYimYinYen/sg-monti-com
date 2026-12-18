@@ -3,6 +3,7 @@ import { DataResponse } from "@/lib/api/types/responses";
 import type {
   MaintenanceRequestDoc,
   SaveMaintenanceRequestParams,
+  SetRequestStatusParams,
 } from "@/app/equipment/maintenanceRequest/MaintenanceRequestTypes";
 
 export interface MaintenanceRequestContract extends ApiContract {
@@ -18,6 +19,14 @@ export interface MaintenanceRequestContract extends ApiContract {
    */
   save: {
     params: SaveMaintenanceRequestParams;
+    result: DataResponse<MaintenanceRequestDoc>;
+  };
+  /**
+   * Moves a request to "acknowledged" or "closed" and stamps the time. Repeating the status it
+   * already has changes nothing. Refuses a closed request and any step backward.
+   */
+  setStatus: {
+    params: SetRequestStatusParams;
     result: DataResponse<MaintenanceRequestDoc>;
   };
 }

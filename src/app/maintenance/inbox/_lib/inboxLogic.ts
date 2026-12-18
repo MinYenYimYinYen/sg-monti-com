@@ -1,14 +1,24 @@
+import type { RequestDisplayStatus } from "@/app/equipment/graph/classes/RequestUtils";
 import { filterOptions, type ComboboxOption } from "@/style/components/filterOptions";
 
-export type RequestStatus = "new" | "open" | "closed";
+export type InboxFilter = "new" | "acknowledged" | "inProcess" | "allOpen" | "closed";
 
-/** The requests with this status, newest filed first. */
-export function requestsByStatus<T extends { x: { status: RequestStatus }; createdAt?: string }>(
+const FILTER_STATUSES: Record<InboxFilter, readonly RequestDisplayStatus[]> = {
+  new: ["submitted"],
+  acknowledged: ["acknowledged"],
+  inProcess: ["in process"],
+  allOpen: ["submitted", "acknowledged", "in process"],
+  closed: ["closed"],
+};
+
+/** The requests the filter shows, newest filed first. */
+export function requestsByFilter<T extends { x: { status: RequestDisplayStatus }; createdAt?: string }>(
   requests: T[],
-  status: RequestStatus,
+  filter: InboxFilter,
 ): T[] {
+  const shown = FILTER_STATUSES[filter];
   return requests
-    .filter((request) => request.x.status === status)
+    .filter((request) => shown.includes(request.x.status))
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
 }
 

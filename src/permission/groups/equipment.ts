@@ -15,10 +15,11 @@ export const equipmentGroup = defineGroup({
     // `read` lists every piece of equipment. `write` adds and edits equipment, and retires it.
     equipment: { name: "Equipment", verbs: ["read", "write"] },
     // `read` lists every tech's note. `write` files a note (a kiosk session also needs the author's
-    // own credentials). A filed note is never edited.
+    // own credentials). A filed note is never edited; its status moves only under `maintenanceIssues.write`.
     maintenanceRequests: { name: "Maintenance requests", verbs: ["read", "write"] },
     // `read` lists every issue and the work recorded on it. `write` is the shop's: split a note into
-    // issues, map each to equipment and a part, record the work done, and close it.
+    // issues, map each to equipment and a part, record the work done, and close it. It also lets the
+    // shop acknowledge and close a tech's note, so a tech who files notes cannot move their status.
     maintenanceIssues: { name: "Maintenance issues", verbs: ["read", "write"] },
   },
 });
