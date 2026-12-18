@@ -1,5 +1,5 @@
 import type { DeletionRemoved } from "@/lib/relationalDelete/relationalDeleteTypes";
-import { executeStudyDeletion } from "@/app/studyDeletion/studyDeletionRegistry";
+import { executeStudyDeletion } from "@/app/studyDecks/deletion/studyDeletionRegistry";
 
 /**
  * Deletes the picture a card save took off the card, unless another card still shows it. It asks the

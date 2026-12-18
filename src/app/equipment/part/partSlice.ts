@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { createStandardThunk } from "@/store/reduxUtil/thunkFactories";
+import { isDeletionResultAction, removedKeysFor } from "@/lib/relationalDelete/deletionResultMatcher";
 import type { PartContract } from "@/app/equipment/part/api/PartContract";
 import type { PartDoc } from "@/app/equipment/part/PartTypes";
 
@@ -25,6 +26,18 @@ export const savePart = createStandardThunk<PartContract, "save">({
   opName: "save",
 });
 
+export const assessRemovePart = createStandardThunk<PartContract, "assessRemove">({
+  typePrefix: "part/assessRemove",
+  apiPath: API_PATH,
+  opName: "assessRemove",
+});
+
+export const removePart = createStandardThunk<PartContract, "remove">({
+  typePrefix: "part/remove",
+  apiPath: API_PATH,
+  opName: "remove",
+});
+
 const partSlice = createSlice({
   name: "part",
   initialState,
@@ -42,11 +55,20 @@ const partSlice = createSlice({
         state.docs.push(saved);
       }
     });
+    // Any delete that removes these records, including a cascade started from another module,
+    // drops them here without this slice importing that module's thunks.
+    builder.addMatcher(isDeletionResultAction, (state, action) => {
+      const removedKeys = removedKeysFor({ result: action.payload, entity: "part" });
+      if (removedKeys.size === 0) return;
+      state.docs = state.docs.filter((doc) => !removedKeys.has(doc.partKey));
+    });
   },
 });
 
 export const partActions = {
   ...partSlice.actions,
+  assessRemovePart,
+  removePart,
   getAllParts,
   savePart,
 };

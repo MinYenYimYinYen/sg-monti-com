@@ -15,6 +15,11 @@ export class RequestUtils {
     return stored;
   }
 
+  /** True while any issue is still open. Closing the request waits for this to be false. */
+  get hasOpenIssues(): boolean {
+    return this.request.issues.some((issue) => !issue.x.isClosed);
+  }
+
   /** True when there are issues and all are closed: the cue to offer closing the request. */
   get allIssuesClosed(): boolean {
     const { issues } = this.request;

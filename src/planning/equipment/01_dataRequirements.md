@@ -62,11 +62,11 @@ src/app/
 
 **maintenanceRequest**
 - `MaintenanceRequestDoc`: `requestId`, `techComment` (plain text), `reportedBySaId`, `status?` (`submitted | acknowledged | closed`, missing reads as submitted), `acknowledgedAt?`, `closedAt?` (ISO instants set by the server). The note is filed once and never edited; a repeat save of the same key returns the stored request.
-- Status is stored here, not derived: it is request metadata, and closing a note is Kevin's decision (he may have identified only some issues). Moves forward only (submitted, acknowledged, closed; a note may be closed straight from submitted) through `setStatus`. No `acknowledgedBySaId`/`closedBySaId` yet: who closed the request is not recorded until 5b settles the kiosk credentials flow.
+- Status is stored here, not derived: it is request metadata, and closing a note is Kevin's decision (he may have identified only some issues). Moves forward only (submitted, acknowledged, closed; a note may be closed straight from submitted) through `setStatus`. Closing records `closedBySaId` (on a kiosk session the closer's own login, checked for that one act and never stored; same helper as closing an issue). Acknowledging is not signed and records only `acknowledgedAt`.
 - **"In process"** is inferred at read time (`RequestUtils.status`): acknowledged and at least one issue. Never saved. A submitted request with issues stays submitted until Kevin acknowledges it.
 
 **maintenanceIssue**
-- `MaintenanceIssueDoc`: `issueId`, `requestId`, `equipmentKey?`, `classKey?`, `partKey?`, `shopComment`, `closedOn?`, `closedBySaId?` (not built yet; step 5b), `partWork[]`. Flat document; the request does not hold its issues.
+- `MaintenanceIssueDoc`: `issueId`, `requestId`, `equipmentKey?`, `classKey?`, `partKey?`, `shopComment`, `closedOn?`, `closedBySaId?` (set with `closedOn` by `setClosed`, removed on re-open), `partWork[]`. Flat document; the request does not hold its issues.
 - Kevin reads a tech's note and splits it into issues. A note with two problems is two issues.
 - **Every issue names exactly one of `equipmentKey` or `classKey`** (the save refuses neither and refuses both). Equipment is a record the shop can tell apart (a shop number or a serial). Equipment with neither, such as push spreaders, gets no record: the issue names its class and the class history still works. When equipment is named the class comes from the equipment, so `classKey` is never stored beside it and cannot drift. The issue's class (`issue.class` in the graph) is the equipment's class, else `classKey`. `Equipment` stays strict: `equipmentId` is required, `serialNumber` optional, no placeholder per-class records.
 - `partKey` is an optional refinement of what is broken and is not part of class resolution. A part whose class differs from the issue's class is a UI warning only, never a save error.
@@ -98,15 +98,18 @@ Built like `makeCustomersSelector`: one selector wires everything with `Grouper`
 
 ## Deletion
 
+Deleting is for errant entries, not the normal workflow (retire instead). The rule is **cascade for the tree, block for history**, set in `src/app/equipment/deletion/equipmentDeletionRegistry.ts`:
+
 | Event | Result |
 |---|---|
-| Equipment deleted while an issue or work line points at it | block (prefer `retired`) |
-| Part deleted while an issue or work line points at it | block (prefer `retired`) |
-| Part deleted while it has children | block |
-| Equipment deleted while it has child equipment | block |
-| User deleted | requests are kept (`reportedBySaId` is authored history) |
+| Equipment deleted | nested equipment cascades; an issue or work line on it or on its nested equipment blocks (prefer `retired`) |
+| Part deleted | child parts cascade; an issue or work line on it or on a child part blocks (prefer `retired`) |
+| Class deleted | its parts cascade; equipment of the class, an issue naming the class, or anything blocking a part blocks |
+| Request deleted | its issues cascade, with their embedded work lines (the explicit way to remove history) |
+| Issue deleted | nothing cascades or blocks; its work lines are embedded in it |
+| User deleted | requests are kept (`reportedBySaId`, `closedBySaId` are authored history) |
 
-Read `src/lib/relationalDelete/relationalDelete.readme.md` before adding any `remove` op. The existing registry (`src/app/studyDeletion/`) is study-specific, so a registry for this feature is needed. Verify the engine handles a record that is its own child (parts, equipment) before relying on it. A module is not finished until its delete rules are in the registry.
+Each resource's `delete` capability gates its `assessRemove` and `remove` ops (superusers only until the bundles exist). The UI is one `DeleteEntityDialog` with a strong warning, the list of what goes with the record, a refusal while history blocks it, and a typed confirmation (the record's name, or DELETE for a request or issue). Read `src/lib/relationalDelete/relationalDelete.readme.md` before changing a `remove` op. A module is not finished until its delete rules are in the registry.
 
 ## Access
 

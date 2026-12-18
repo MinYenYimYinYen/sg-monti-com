@@ -1,4 +1,5 @@
 import { createRpcHandler } from "@/lib/api/createRpcHandler";
+import { equipmentRemovalHandlers } from "@/app/equipment/deletion/equipmentRemovalHandlers";
 import { HandlerMap } from "@/lib/api/types/rpcUtils";
 import { AppError } from "@/lib/errors/AppError";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
@@ -10,7 +11,9 @@ import { PartModel } from "@/app/equipment/part/PartModel";
 import { MaintenanceRequestModel } from "@/app/equipment/maintenanceRequest/MaintenanceRequestModel";
 import { MaintenanceIssueModel } from "@/app/equipment/maintenanceIssue/MaintenanceIssueModel";
 import { collectReferencedKeys, isSameIssueContent } from "@/app/equipment/maintenanceIssue/maintenanceIssueLogic";
-import { parseSaveParams } from "@/app/equipment/maintenanceIssue/maintenanceIssueSchema";
+import { parseSaveParams, parseSetClosedParams } from "@/app/equipment/maintenanceIssue/maintenanceIssueSchema";
+import { resolveAuthorSaId } from "@/app/equipment/maintenanceRequest/maintenanceRequestAuthor";
+import { dateStrings } from "@/lib/primatives/dates/dateStrings";
 import type { MaintenanceIssueContract } from "@/app/equipment/maintenanceIssue/api/MaintenanceIssueContract";
 
 function validationError(message: string): AppError {
@@ -32,7 +35,7 @@ const handlers: HandlerMap<MaintenanceIssueContract> = {
     handler: async (rawParams) => {
       const parsed = parseSaveParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
-      const { issueId, requestId, equipmentKey, classKey, partKey, shopComment, closedOn, partWork } =
+      const { issueId, requestId, equipmentKey, classKey, partKey, shopComment, partWork } =
         parsed.params;
 
       await connectToMongoDB();
@@ -41,6 +44,7 @@ const handlers: HandlerMap<MaintenanceIssueContract> = {
       if (stored && stored.requestId !== requestId) {
         throw validationError("An issue cannot move to another request.");
       }
+      if (stored?.closedOn !== undefined) throw validationError("Re-open this issue before changing it.");
 
       // An issue must not point at nothing. Equipment and parts are retired, not deleted, so a key
       // that is missing now was never saved.
@@ -64,7 +68,7 @@ const handlers: HandlerMap<MaintenanceIssueContract> = {
 
       if (!stored || !isSameIssueContent({ stored, incoming: parsed.params })) {
         // An optional property left out of the save is removed from storage, not left as it was.
-        const optional = { equipmentKey, classKey, partKey, closedOn };
+        const optional = { equipmentKey, classKey, partKey };
         const present = Object.entries(optional).filter(([, value]) => value !== undefined);
         const absent = Object.entries(optional).filter(([, value]) => value === undefined);
         await MaintenanceIssueModel.updateOne(
@@ -83,6 +87,37 @@ const handlers: HandlerMap<MaintenanceIssueContract> = {
       return { success: true, payload: cleanMongoObject(saved) };
     },
   },
+
+  setClosed: {
+    capability: can.maintenanceIssues.write,
+    handler: async (rawParams) => {
+      const parsed = parseSetClosedParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      const { issueId, closed, credentials } = parsed.params;
+
+      await connectToMongoDB();
+
+      const stored = await MaintenanceIssueModel.findOne({ issueId }).lean();
+      if (!stored) throw validationError("That issue no longer exists.");
+      const isClosed = stored.closedOn !== undefined;
+      if (isClosed === closed) return { success: true, payload: cleanMongoObject(stored) };
+
+      const verb = closed ? "close issues" : "re-open issues";
+      const closedBySaId = await resolveAuthorSaId({ credentials, required: can.maintenanceIssues.write, verb });
+      await MaintenanceIssueModel.updateOne(
+        { issueId },
+        closed
+          ? { $set: { closedOn: dateStrings.today(), closedBySaId } }
+          : { $unset: { closedOn: "", closedBySaId: "" } },
+      );
+
+      const saved = await MaintenanceIssueModel.findOne({ issueId }).lean();
+      if (!saved) throw validationError("The issue could not be updated. Try again.");
+      return { success: true, payload: cleanMongoObject(saved) };
+    },
+  },
+
+  ...equipmentRemovalHandlers({ entity: "maintenanceIssue", capability: can.maintenanceIssues.delete }),
 };
 
 export const POST = createRpcHandler(handlers);

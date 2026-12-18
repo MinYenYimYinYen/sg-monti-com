@@ -13,6 +13,8 @@ const selectLastClassKey = (state: AppState) => state.inboxWorkspace.lastClassKe
 const selectLastPartKey = (state: AppState) => state.inboxWorkspace.lastPartKey;
 const selectSelectedEquipmentKey = (state: AppState) => state.inboxWorkspace.selectedEquipmentKey;
 const selectSelectedClassKey = (state: AppState) => state.inboxWorkspace.selectedClassKey;
+const selectIssueDrafts = (state: AppState) => state.inboxWorkspace.issueDrafts;
+const selectDeletionReview = (state: AppState) => state.inboxWorkspace.deletionReview;
 const selectSelectedPartKey = (state: AppState) => state.inboxWorkspace.selectedPartKey;
 
 // The hydrated thing behind each key, or null when nothing is chosen or it is not loaded.
@@ -59,4 +61,6 @@ export const inboxWorkspaceSelect = {
   selectedEquipment: selectSelectedEquipment,
   selectedClass: selectSelectedClass,
   selectedPart: selectSelectedPart,
+  issueDrafts: selectIssueDrafts,
+  deletionReview: selectDeletionReview,
 };

@@ -23,6 +23,8 @@ export type MaintenanceRequestDoc = CreatedUpdated & {
   /** ISO instants set by the server when the status moves. */
   acknowledgedAt?: string;
   closedAt?: string;
+  /** Who closed it. Set with `closedAt`; authored history, kept when the user is deleted. */
+  closedBySaId?: string;
 };
 
 /**
@@ -47,9 +49,12 @@ export type SaveMaintenanceRequestParams = {
 
 /**
  * Moves a request forward: submitted to acknowledged, or either to closed. Closing a note with no
- * issues is allowed (a duplicate, or not a problem). A closed request stays closed.
+ * issues is allowed (a duplicate, or not a problem). A closed request stays closed. Closing records
+ * who did it; on a kiosk session `credentials` are required for that and name the author (one act,
+ * checked once, never stored). Acknowledging needs none and records no author.
  */
 export type SetRequestStatusParams = {
+  credentials?: SubmitterCredentials;
   requestId: string;
   status: Exclude<MaintenanceRequestStatus, "submitted">;
 };

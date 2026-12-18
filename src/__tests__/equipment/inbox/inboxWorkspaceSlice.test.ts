@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { saveMaintenanceIssue } from "@/app/equipment/maintenanceIssue/maintenanceIssueSlice";
 import { inboxWorkspaceActions, inboxWorkspaceReducer } from "@/app/maintenance/inbox/inboxWorkspaceSlice";
 
 const start = inboxWorkspaceReducer(undefined, { type: "init" });
@@ -64,5 +65,53 @@ describe("inboxWorkspaceSlice tree state", () => {
     const typed = inboxWorkspaceReducer(start, inboxWorkspaceActions.setFilter({ tab: "parts", text: "swivel" }));
     expect(typed.filter).toEqual({ equipment: "", classes: "", parts: "swivel" });
     expect(inboxWorkspaceReducer(typed, inboxWorkspaceActions.setShowRetired(true)).showRetired).toBe(true);
+  });
+});
+
+describe("inboxWorkspaceSlice issue drafts", () => {
+  const draft = { issueId: "i1", requestId: "r1", target: null, partKey: "", shopComment: "leaks", partWork: [] };
+
+  it("keeps a draft by issue id and replaces it on the next edit", () => {
+    const first = inboxWorkspaceReducer(start, inboxWorkspaceActions.setIssueDraft(draft));
+    const second = inboxWorkspaceReducer(first, inboxWorkspaceActions.setIssueDraft({ ...draft, shopComment: "drips" }));
+    expect(Object.keys(second.issueDrafts)).toEqual(["i1"]);
+    expect(second.issueDrafts.i1.shopComment).toBe("drips");
+  });
+
+  it("removes a draft on discard", () => {
+    const first = inboxWorkspaceReducer(start, inboxWorkspaceActions.setIssueDraft(draft));
+    expect(inboxWorkspaceReducer(first, inboxWorkspaceActions.discardIssueDraft("i1")).issueDrafts).toEqual({});
+  });
+
+  it("removes a draft when that issue is saved, and only that one", () => {
+    let state = inboxWorkspaceReducer(start, inboxWorkspaceActions.setIssueDraft(draft));
+    state = inboxWorkspaceReducer(state, inboxWorkspaceActions.setIssueDraft({ ...draft, issueId: "i2" }));
+    const saved = { type: saveMaintenanceIssue.fulfilled.type, payload: { issueId: "i1" } };
+    expect(Object.keys(inboxWorkspaceReducer(state, saved).issueDrafts)).toEqual(["i2"]);
+  });
+});
+
+describe("inboxWorkspaceSlice deletion review", () => {
+  const started = { entity: "equipment" as const, key: "t8", label: "Truck 8" };
+
+  it("starts a review with no assessment, and cancels it", () => {
+    const state = inboxWorkspaceReducer(start, inboxWorkspaceActions.deletionStarted(started));
+    expect(state.deletionReview).toEqual({ ...started, assessment: null });
+    expect(inboxWorkspaceReducer(state, inboxWorkspaceActions.deletionCancelled()).deletionReview).toBeNull();
+  });
+
+  it("forgets a deleted record, including one removed by a cascade, and its draft and open node", () => {
+    let state = inboxWorkspaceReducer(start, inboxWorkspaceActions.pickedEquipment({ equipmentKey: "t8", classKey: "truck" }));
+    state = inboxWorkspaceReducer(state, inboxWorkspaceActions.pickedPart({ partKey: "reel", classKey: "truck" }));
+    state = inboxWorkspaceReducer(state, inboxWorkspaceActions.toggleExpanded({ tab: "equipment", key: "t8" }));
+    state = inboxWorkspaceReducer(state, inboxWorkspaceActions.setIssueDraft({ issueId: "i1", requestId: "r1", target: null, partKey: "", shopComment: "", partWork: [] }));
+    const removed = {
+      type: "x/remove/fulfilled",
+      payload: { removed: [{ entity: "equipment", keys: ["t8"] }, { entity: "maintenanceIssue", keys: ["i1"] }] },
+    };
+    const after = inboxWorkspaceReducer(state, removed);
+    expect(after).toMatchObject({ selectedEquipmentKey: "", lastEquipmentKey: "", selectedPartKey: "reel" });
+    expect(after.expanded.equipment).toEqual([]);
+    expect(after.issueDrafts).toEqual({});
   });
 });

@@ -11,18 +11,18 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 | 2 | How do duplicate Parts get cleaned up (typos from on-the-fly creation, "Swivle")? | Rename and retire now exist in the manage panel's editor (`05_EntityManagement.md`), which covers most typos. Likely a merge op that re-points issues and work lines (idea 6 in `05_EntityManagement.md`). Not needed yet | When real usage shows the need |
 | 3 | Do replacement items need to be purchasable products (purchasing, inventory)? | Not decided, not needed yet. `src/app/inventory/` already uses "equipments" for the LoadoutBase product tree, a different concept: avoid the name clash | When Kevin asks for purchasing or stock |
 | 4 | Can a Part be shared across classes? | Starts per class | When Kevin finds duplicates across classes |
-| 6 | Does the relational-delete engine handle a record that is its own child (parts, equipment)? | **Unverified.** Not demonstrated anywhere in the repo; the study graph nests across collections | Before any `remove` op |
+| 6 | Does the relational-delete engine handle a record that is its own child (parts, equipment)? | Yes, by reading the engine (the `planned` map ends cycles) and now by test: `src/__tests__/lib/relationalDelete/relationalDelete.selfNesting.test.ts` | Answered 2026-12-18 |
 | 8 | What do the hard-coded `maintenanceRequest` and `maintenanceExecution` bundles contain? | Resources exist (`maintenanceRequests`, `maintenanceIssues`, plus classes, parts, equipment). Kevin reads and writes all; techs need only `maintenanceRequests.write`. Written last, once every feature exists | Step 6, after the screens exist |
-| 9a | Does editing an issue (not closing it) also ask for credentials on the kiosk? | Default no: edits record no author. Closing does (answered as A13) | Step 5b |
+| 9a | Does editing an issue (not closing it) also ask for credentials on the kiosk? | No: edits record no author. Closing and re-opening do (A13, built) | Answered 2026-12-18 |
 | 10 | Does the kiosk session stay signed in (15 min access, 7 day sliding refresh)? | Assumed yes; unverified on the real PC (step 4 was tried in the browser only) | Before the kiosk goes live |
 | 11 | Throttle or lock out repeated bad credentials? | Nothing throttles `login`; the kiosk path is a second guessing surface for the same passwords | Before the kiosk goes live |
 | 12 | Should the server refuse duplicate class labels and duplicate class + `equipmentId`? | The server checks no uniqueness; only the pickers withhold a create row for an exact duplicate (case-insensitive). Two browsers, or a typo that differs by one letter, still make duplicates | When duplicates show up in real use (with 5d and question 2) |
-| 13 | Where do requester names in the inbox come from? | `authSelect.users` is empty unless users were loaded elsewhere, so the list shows "User {saId}". Kevin may lack `users.read` | When it bothers Kevin, or in 5b |
-| 14 | Can a wrongly split issue be removed? | No remove ops exist: an issue can only be edited | With the first remove op (and question 6) |
+| 13 | Where do requester names in the inbox come from? | `authSelect.users` is empty unless users were loaded elsewhere, so the list shows "User {saId}". Kevin may lack `users.read` | When it bothers Kevin |
+| 14 | Can a wrongly split issue be removed? | Yes: the issue form has Delete issue... (typed confirmation; nothing blocks or cascades) | Answered 2026-12-18 |
 | 15 | Do class names that contain a number ("Toro 2000") need a rule? | The create dialog splits at the number (class "Toro", number 2000); Kevin corrects it by hand | If it happens often |
 | 17 | Can a closed request be reopened? | No: `setStatus` refuses leaving closed. Kevin may want it after closing by mistake | When Kevin asks |
 | 18 | Should saving the first issue on a submitted request acknowledge it? | No: Acknowledge is a button only | When using 5e by hand |
-| 19 | Should acknowledging and closing a request record who (`acknowledgedBySaId`, `closedBySaId`, credentials on a kiosk)? | Not recorded; only the times are | With 5b (same kiosk credentials flow as closing an issue) |
+| 19 | Should Acknowledge record who (`acknowledgedBySaId`, credentials on a kiosk)? Closing a request now does: `closedBySaId`, kiosk sign-in (decided 2026-12-18) | Acknowledge is not signed; only its time is recorded | If acknowledging ever needs an author |
 | 16 | Does Enter in the part picker feel right? | With a `>` in the text Enter creates what is missing (or picks the exact part); without it Enter picks the highlighted row. Unchecked in a browser, including that cmdk lets the Enter through while a row is highlighted | When 5c is tried by hand |
 
 ## Answered
@@ -35,10 +35,10 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 | A4 | Should Equipment and Part be merged? | No. Kept split so unserialized things need no per-instance records | 2026-12-16, user and agent |
 | A5 | Is the class-match check a save error? | No: a warning in the work-entry UI only | 2026-12-16, user |
 | A6 | Folder layout? | `src/app/equipment/{equipmentClass,part,equipment,maintenanceRequest,maintenanceIssue}/` | 2026-12-16, user |
-| A7 | Capability group and verbs? | New `equipment` group. User asked for read/write/delete; only read/write are registered because no op checks `delete` (no remove ops yet). Add `delete` with the first remove op | 2026-12-16, user and agent |
-| A8 | Remove ops in the first pass? | Skipped. Question 6 (self-nesting delete) stays open | 2026-12-16, user |
+| A7 | Capability group and verbs? | New `equipment` group. User asked for read/write/delete; `delete` is now registered on all five resources, gating `assessRemove` and `remove` (2026-12-18) | 2026-12-16, user and agent |
+| A8 | Remove ops in the first pass? | Skipped at first; built 2026-12-18 with the equipment delete graph | 2026-12-16, user |
 | A9 | Do techs mention equipment and parts in the note? | No. Mentions can't resolve on day 0 and aren't reliable later, and they are hard to train. The tech writes a plain note; Kevin splits it into issues and maps equipment and parts | 2026-12-16, user |
-| A10 | Does a request need a status beyond a closed date? | The closed date lives on the issue. Request status (new, open, closed) is derived from its issues | 2026-12-16, user and agent |
+| A10 | Does a request need a status beyond a closed date? | Superseded: request status is stored on the request (`status`, `acknowledgedAt`, `closedAt`, `closedBySaId`) and is the source of truth; issues keep their own `closedOn`, and the Close request button only waits for them | 2026-12-18, user |
 | A11 | Should issues share the request's permission resource? Are ids numeric? | Issues get their own `maintenanceIssues` resource. Ids are client-minted UUID strings | 2026-12-16, user |
 | A14 | Is a request's status derived or stored? | Stored on the request: submitted, acknowledged, closed. "In process" is inferred (acknowledged with issues), never saved. Closing is explicit. Replaces A10's derived status | 2026-12-17, user |
 | A13 | Closing an issue: record who? | Yes. Add `closedBySaId?` to the issue; on a kiosk session the closer's credentials are required, as when filing a request | 2026-12-17, user |

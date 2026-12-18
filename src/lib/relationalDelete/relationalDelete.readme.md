@@ -41,9 +41,10 @@ studyCard: {
 | `src/lib/relationalDelete/relationalDeleteTypes.ts` | Client-safe vocabulary: `DeletionRule`, `DeletionAssessment`, `DeletionResult`, and the registry shape. The UI and the contracts import these |
 | `src/lib/relationalDelete/relationalDelete.ts` | The engine: `assessDeletion`, `executeDeletion`, `describeBlockers`. Knows nothing about Mongo, so a test can give it a fake registry |
 | `src/lib/relationalDelete/deletionResultMatcher.ts` | Client-safe. `isDeletionResultAction` and `removedKeysFor`, so a slice can drop records another entity's delete removed, without importing that entity's thunk |
-| `src/app/studyDeletion/studyDeletionRegistry.ts` | The study graph: one entity per module, each with `deleteKeys` and its `children`. Server only, because it holds the models |
+| `src/app/studyDecks/deletion/studyDeletionRegistry.ts` | The study graph: one entity per module, each with `deleteKeys` and its `children`. Server only, because it holds the models |
+| `src/app/equipment/deletion/equipmentDeletionRegistry.ts` | The equipment graph (classes, parts, equipment, requests, issues). It has self-nesting entities (part in part, equipment in equipment); a test covers that |
 
-The study registry lives in `src/app/studyDeletion/`, the lowest folder above every study module, because it must import all of their models and a child module never imports its parent. The engine and types are in `src/lib` so a second feature could build its own registry. If that happens, the registry location can be generalized then.
+Each feature's registry lives in a `deletion/` folder inside that feature (`studyDecks/deletion/`, `equipment/deletion/`), because it must import all of the feature's models and a child module never imports its parent. The engine and types are in `src/lib` so any feature can build its own registry.
 
 ## How an op uses it
 
@@ -63,7 +64,7 @@ The handler asks the registry through `assessStudyDeletion` and `executeStudyDel
 
 ## Adding a module
 
-1. Add its entity to `studyDeletionRegistry.ts`: `label`, `deleteKeys`, and `children` for whatever points at it.
+1. Add its entity to its feature's registry (`studyDeletionRegistry.ts`, `equipmentDeletionRegistry.ts`): `label`, `deleteKeys`, and `children` for whatever points at it.
 2. On every entity it **points at**, add a `children` entry saying how to find its records and which rule applies. This is the step that is easy to forget: the new module is not finished until the thing it references knows about it.
 3. Add `assessRemove` and `remove` to its contract and route (`capability` from `can.<resource>.delete`), and the two thunks and slice cases.
 4. If it stores a `userName` and is deleted with a user, it also goes in `deleteUserReferences`. That is a separate rule: deleting a user is not a relational delete.

@@ -1,10 +1,11 @@
 import { createRpcHandler } from "@/lib/api/createRpcHandler";
+import { equipmentRemovalHandlers } from "@/app/equipment/deletion/equipmentRemovalHandlers";
 import { HandlerMap } from "@/lib/api/types/rpcUtils";
 import { AppError } from "@/lib/errors/AppError";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
-import { resolveReportedBySaId } from "@/app/equipment/maintenanceRequest/maintenanceRequestAuthor";
+import { resolveAuthorSaId, resolveReportedBySaId } from "@/app/equipment/maintenanceRequest/maintenanceRequestAuthor";
 import { MaintenanceRequestModel } from "@/app/equipment/maintenanceRequest/MaintenanceRequestModel";
 import { statusMoveProblem } from "@/app/equipment/maintenanceRequest/maintenanceRequestLogic";
 import { parseSaveParams, parseSetStatusParams } from "@/app/equipment/maintenanceRequest/maintenanceRequestSchema";
@@ -57,7 +58,7 @@ const handlers: HandlerMap<MaintenanceRequestContract> = {
     handler: async (rawParams) => {
       const parsed = parseSetStatusParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
-      const { requestId, status } = parsed.params;
+      const { requestId, status, credentials } = parsed.params;
 
       await connectToMongoDB();
 
@@ -68,13 +69,29 @@ const handlers: HandlerMap<MaintenanceRequestContract> = {
       if ((stored.status ?? "submitted") === status) return { success: true, payload: cleanMongoObject(stored) };
 
       const stamp = status === "acknowledged" ? "acknowledgedAt" : "closedAt";
-      await MaintenanceRequestModel.updateOne({ requestId }, { $set: { status, [stamp]: new Date().toISOString() } });
+      // Closing is signed: on a kiosk the closer typed their own login. Acknowledging records no author.
+      const closedBy =
+        status === "closed"
+          ? {
+              closedBySaId: await resolveAuthorSaId({
+                credentials,
+                required: can.maintenanceIssues.write,
+                verb: "close requests",
+              }),
+            }
+          : {};
+      await MaintenanceRequestModel.updateOne(
+        { requestId },
+        { $set: { status, [stamp]: new Date().toISOString(), ...closedBy } },
+      );
 
       const saved = await MaintenanceRequestModel.findOne({ requestId }).lean();
       if (!saved) throw validationError("The request could not be updated. Try again.");
       return { success: true, payload: cleanMongoObject(saved) };
     },
   },
+
+  ...equipmentRemovalHandlers({ entity: "maintenanceRequest", capability: can.maintenanceRequests.delete }),
 };
 
 export const POST = createRpcHandler(handlers);

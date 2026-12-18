@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { createStandardThunk } from "@/store/reduxUtil/thunkFactories";
+import { isDeletionResultAction, removedKeysFor } from "@/lib/relationalDelete/deletionResultMatcher";
 import type { MaintenanceRequestContract } from "@/app/equipment/maintenanceRequest/api/MaintenanceRequestContract";
 import type { MaintenanceRequestDoc } from "@/app/equipment/maintenanceRequest/MaintenanceRequestTypes";
 
@@ -31,6 +32,18 @@ export const setMaintenanceRequestStatus = createStandardThunk<MaintenanceReques
   opName: "setStatus",
 });
 
+export const assessRemoveMaintenanceRequest = createStandardThunk<MaintenanceRequestContract, "assessRemove">({
+  typePrefix: "maintenanceRequest/assessRemove",
+  apiPath: API_PATH,
+  opName: "assessRemove",
+});
+
+export const removeMaintenanceRequest = createStandardThunk<MaintenanceRequestContract, "remove">({
+  typePrefix: "maintenanceRequest/remove",
+  apiPath: API_PATH,
+  opName: "remove",
+});
+
 const maintenanceRequestSlice = createSlice({
   name: "maintenanceRequest",
   initialState,
@@ -50,11 +63,20 @@ const maintenanceRequestSlice = createSlice({
         }
       });
     }
+    // Any delete that removes these records, including a cascade started from another module,
+    // drops them here without this slice importing that module's thunks.
+    builder.addMatcher(isDeletionResultAction, (state, action) => {
+      const removedKeys = removedKeysFor({ result: action.payload, entity: "maintenanceRequest" });
+      if (removedKeys.size === 0) return;
+      state.docs = state.docs.filter((doc) => !removedKeys.has(doc.requestId));
+    });
   },
 });
 
 export const maintenanceRequestActions = {
   ...maintenanceRequestSlice.actions,
+  assessRemoveMaintenanceRequest,
+  removeMaintenanceRequest,
   getAllMaintenanceRequests,
   saveMaintenanceRequest,
   setMaintenanceRequestStatus,

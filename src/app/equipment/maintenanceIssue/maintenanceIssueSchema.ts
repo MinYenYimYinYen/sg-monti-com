@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { dateStrings } from "@/lib/primatives/dates/dateStrings";
-import type { SaveMaintenanceIssueParams } from "@/app/equipment/maintenanceIssue/MaintenanceIssueTypes";
+import type { SaveMaintenanceIssueParams, SetIssueClosedParams } from "@/app/equipment/maintenanceIssue/MaintenanceIssueTypes";
 
 // The route trusts nothing in the body.
 
@@ -23,7 +23,6 @@ const saveParamsSchema = z
     classKey: z.uuid().optional(),
     partKey: z.uuid().optional(),
     shopComment: z.string().trim(),
-    closedOn: dayString.optional(),
     partWork: z.array(partWorkSchema),
   })
   // The class comes from the equipment when there is one, so naming both could only let them disagree.
@@ -39,5 +38,21 @@ export type ParsedSaveParams =
 export function parseSaveParams(raw: unknown): ParsedSaveParams {
   const parsed = saveParamsSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, message: `Invalid issue. ${z.prettifyError(parsed.error)}` };
+  return { ok: true, params: parsed.data };
+}
+
+const setClosedParamsSchema = z.object({
+  issueId: z.uuid(),
+  closed: z.boolean(),
+  credentials: z.object({ userName: z.string().trim().min(1), password: z.string().min(1) }).optional(),
+});
+
+export type ParsedSetClosedParams =
+  | { ok: true; params: SetIssueClosedParams }
+  | { ok: false; message: string };
+
+export function parseSetClosedParams(raw: unknown): ParsedSetClosedParams {
+  const parsed = setClosedParamsSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: `Invalid request. ${z.prettifyError(parsed.error)}` };
   return { ok: true, params: parsed.data };
 }

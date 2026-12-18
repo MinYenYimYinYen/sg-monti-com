@@ -6,7 +6,7 @@ import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
 import { findReorderProblem, keysNeedingNewPosition } from "@/lib/primatives/typeUtils/reorderKeys";
 import { describeBlockers } from "@/lib/relationalDelete/relationalDelete";
-import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDeletion/studyDeletionRegistry";
+import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDecks/deletion/studyDeletionRegistry";
 import { StudyDeckModel } from "@/app/studyDecks/StudyDeckModel";
 import { isSameSectionContent } from "@/app/studyDecks/studySections/studySectionLogic";
 import {

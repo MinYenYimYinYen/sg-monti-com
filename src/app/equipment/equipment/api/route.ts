@@ -1,4 +1,5 @@
 import { createRpcHandler } from "@/lib/api/createRpcHandler";
+import { equipmentRemovalHandlers } from "@/app/equipment/deletion/equipmentRemovalHandlers";
 import { HandlerMap } from "@/lib/api/types/rpcUtils";
 import { AppError } from "@/lib/errors/AppError";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
@@ -76,6 +77,8 @@ const handlers: HandlerMap<EquipmentContract> = {
       return { success: true, payload: cleanMongoObject(saved) };
     },
   },
+
+  ...equipmentRemovalHandlers({ entity: "equipment", capability: can.equipment.delete }),
 };
 
 export const POST = createRpcHandler(handlers);

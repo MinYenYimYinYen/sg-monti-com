@@ -6,10 +6,10 @@ import type {
 
 type IssueContent = Pick<
   MaintenanceIssueDoc,
-  "equipmentKey" | "classKey" | "partKey" | "shopComment" | "closedOn" | "partWork"
+  "equipmentKey" | "classKey" | "partKey" | "shopComment" | "partWork"
 >;
 
-function isSamePartWork(a: PartWork, b: PartWork): boolean {
+export function isSamePartWork(a: PartWork, b: PartWork): boolean {
   return (
     a.partKey === b.partKey &&
     a.equipmentKey === b.equipmentKey &&
@@ -36,7 +36,6 @@ export function isSameIssueContent({
     stored.classKey === incoming.classKey &&
     stored.partKey === incoming.partKey &&
     stored.shopComment === incoming.shopComment &&
-    stored.closedOn === incoming.closedOn &&
     stored.partWork.length === incoming.partWork.length &&
     stored.partWork.every((work, index) => isSamePartWork(work, incoming.partWork[index]))
   );

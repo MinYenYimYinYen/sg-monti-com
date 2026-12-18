@@ -6,7 +6,7 @@ import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
 import { getCurrentUserSaId } from "@/app/auth/_lib/currentUserServer";
 import { describeBlockers } from "@/lib/relationalDelete/relationalDelete";
-import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDeletion/studyDeletionRegistry";
+import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDecks/deletion/studyDeletionRegistry";
 import { checkPdfPagesUpload } from "@/app/storedPDF/_lib/checkPdfPagesUpload";
 import { PDF_MAX_PAGE_BYTES, PDF_PART_BYTES } from "@/app/storedPDF/storedPdfConst";
 import { findCompletionProblem, formatPdfByteLength, hasPdfSignature } from "@/app/storedPDF/storedPdfLogic";

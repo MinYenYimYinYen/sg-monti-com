@@ -1,4 +1,5 @@
 import { CreatedUpdated } from "@/lib/mongoose/mongooseTypes";
+import type { SubmitterCredentials } from "@/app/equipment/maintenanceRequest/MaintenanceRequestTypes";
 
 export type PartWorkType = "fixed" | "replaced";
 
@@ -36,7 +37,9 @@ export type PartWork = {
  * is a warning in the UI, never a save error. Keys point by key only, never by type.
  *
  * `partWork` says what was done. `closedOn` is a calendar day (`yyyy-MM-dd`); an issue without one
- * is open. The request's own status is derived from its issues, never stored.
+ * is open. `closedBySaId` is who closed it. Both move only through `setClosed` (re-opening removes
+ * both, no closure history is kept), never through `save`. The request's own status is stored on the
+ * request and does not follow its issues.
  */
 export type MaintenanceIssueDoc = CreatedUpdated & {
   issueId: string;
@@ -46,12 +49,14 @@ export type MaintenanceIssueDoc = CreatedUpdated & {
   partKey?: string;
   shopComment: string;
   closedOn?: string;
+  closedBySaId?: string;
   partWork: PartWork[];
 };
 
 /**
  * What the client sends to save an issue. The key is minted client-side. `requestId` is set when the
- * issue is created and does not change after. A property left out of a save is removed from storage.
+ * issue is created and does not change after. A property left out of a save is removed from storage,
+ * except the closure, which `save` leaves alone. A closed issue cannot be saved until it is re-opened.
  */
 export type SaveMaintenanceIssueParams = {
   issueId: string;
@@ -60,6 +65,15 @@ export type SaveMaintenanceIssueParams = {
   classKey?: string;
   partKey?: string;
   shopComment: string;
-  closedOn?: string;
   partWork: PartWork[];
+};
+
+/**
+ * Closes an issue (today, by the author) or re-opens it. On a kiosk session `credentials` are
+ * required and name the author, as when filing a request; they are unused elsewhere.
+ */
+export type SetIssueClosedParams = {
+  credentials?: SubmitterCredentials;
+  issueId: string;
+  closed: boolean;
 };

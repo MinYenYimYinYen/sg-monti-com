@@ -4,9 +4,8 @@ import { useState } from "react";
 import { useSelector } from "react-redux";
 import { authSelect } from "@/app/auth/authSelect";
 import { useSubmitMaintenanceRequest } from "@/app/equipment/maintenanceRequest/useSubmitMaintenanceRequest";
+import { KioskSignInFields } from "@/app/equipment/_components/KioskSignIn";
 import { Button } from "@/style/components/button";
-import { Input } from "@/style/components/input";
-import { Label } from "@/style/components/label";
 
 /**
  * The tech's one box: a plain note about what is wrong. On a shared kiosk the tech also types their
@@ -66,27 +65,13 @@ export function ReportProblemForm() {
         {isKiosk && (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">Sign your request with your own login.</p>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="report-userName">User name</Label>
-              <Input
-                id="report-userName"
-                name="submitterName"
-                value={userName}
-                autoComplete="off"
-                onChange={(event) => setUserName(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="report-password">Password</Label>
-              <Input
-                id="report-password"
-                name="submitterSecret"
-                type="password"
-                value={password}
-                autoComplete="new-password"
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </div>
+            <KioskSignInFields
+              idPrefix="report"
+              userName={userName}
+              password={password}
+              onUserNameChange={setUserName}
+              onPasswordChange={setPassword}
+            />
           </div>
         )}
 

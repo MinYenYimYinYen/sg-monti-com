@@ -1,4 +1,5 @@
 import { ApiContract } from "@/lib/api/types/ApiContract";
+import type { EquipmentRemoveOps } from "@/app/equipment/deletion/equipmentDeletionTypes";
 import { DataResponse } from "@/lib/api/types/responses";
 import type {
   MaintenanceRequestDoc,
@@ -6,7 +7,7 @@ import type {
   SetRequestStatusParams,
 } from "@/app/equipment/maintenanceRequest/MaintenanceRequestTypes";
 
-export interface MaintenanceRequestContract extends ApiContract {
+export interface MaintenanceRequestContract extends ApiContract, EquipmentRemoveOps {
   /** Every request, with or without issues. */
   getAll: {
     params: Record<string, never>;
@@ -23,7 +24,8 @@ export interface MaintenanceRequestContract extends ApiContract {
   };
   /**
    * Moves a request to "acknowledged" or "closed" and stamps the time. Repeating the status it
-   * already has changes nothing. Refuses a closed request and any step backward.
+   * already has changes nothing. Refuses a closed request and any step backward. Closing records who
+   * did it, and on a kiosk session needs `credentials` (one act, checked once, never stored).
    */
   setStatus: {
     params: SetRequestStatusParams;

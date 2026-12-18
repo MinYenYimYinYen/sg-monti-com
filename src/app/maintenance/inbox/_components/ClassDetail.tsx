@@ -8,6 +8,7 @@ import { DetailField, DetailProblem, RetiredField } from "@/app/maintenance/inbo
 import { classEditProblem } from "@/app/maintenance/inbox/_lib/manageEditLogic";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { can } from "@/permission/can";
+import { DeleteButton } from "@/app/maintenance/inbox/_components/DeleteButton";
 import { Button } from "@/style/components/button";
 import { Input } from "@/style/components/input";
 
@@ -49,6 +50,9 @@ export function ClassDetail({ item, save }: ClassDetailProps) {
           Save
         </Button>
       )}
+      <div className="flex justify-end">
+        <DeleteButton entity="equipmentClass" itemKey={item.classKey} label={item.label} />
+      </div>
     </div>
   );
 }

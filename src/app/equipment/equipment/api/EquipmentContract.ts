@@ -1,8 +1,9 @@
 import { ApiContract } from "@/lib/api/types/ApiContract";
+import type { EquipmentRemoveOps } from "@/app/equipment/deletion/equipmentDeletionTypes";
 import { DataResponse } from "@/lib/api/types/responses";
 import type { EquipmentDoc, SaveEquipmentParams } from "@/app/equipment/equipment/EquipmentTypes";
 
-export interface EquipmentContract extends ApiContract {
+export interface EquipmentContract extends ApiContract, EquipmentRemoveOps {
   /** Every piece of equipment, retired ones included. */
   getAll: {
     params: Record<string, never>;

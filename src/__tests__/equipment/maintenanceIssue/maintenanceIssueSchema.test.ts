@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSaveParams } from "@/app/equipment/maintenanceIssue/maintenanceIssueSchema";
+import { parseSaveParams, parseSetClosedParams } from "@/app/equipment/maintenanceIssue/maintenanceIssueSchema";
 
 // Real UUIDs: the schema checks the format. The values mean nothing.
 const issueId = "11111111-1111-4111-8111-111111111111";
@@ -38,5 +38,26 @@ describe("maintenanceIssueSchema.parseSaveParams: equipment or class", () => {
   it("accepts a work line that names no equipment", () => {
     const partWork = [{ partKey, workType: "replaced", performedOn: "2026-05-05" }];
     expect(parseSaveParams({ ...base, classKey, partWork }).ok).toBe(true);
+  });
+
+  it("drops a closure sent with a save, since only setClosed moves it", () => {
+    const result = parseSaveParams({ ...base, equipmentKey, closedOn: "2026-05-05" });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.params).not.toHaveProperty("closedOn");
+  });
+});
+
+describe("maintenanceIssueSchema.parseSetClosedParams", () => {
+  it("accepts closing and re-opening, with or without credentials", () => {
+    expect(parseSetClosedParams({ issueId, closed: true }).ok).toBe(true);
+    const credentials = { userName: "kevin", password: "x" };
+    expect(parseSetClosedParams({ issueId, closed: false, credentials }).ok).toBe(true);
+  });
+
+  it("refuses a missing flag, a bad key, and empty credentials", () => {
+    expect(parseSetClosedParams({ issueId }).ok).toBe(false);
+    expect(parseSetClosedParams({ issueId: "nope", closed: true }).ok).toBe(false);
+    const credentials = { userName: "", password: "x" };
+    expect(parseSetClosedParams({ issueId, closed: true, credentials }).ok).toBe(false);
   });
 });

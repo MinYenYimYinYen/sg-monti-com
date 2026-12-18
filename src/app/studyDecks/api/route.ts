@@ -6,7 +6,7 @@ import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
 import { getCurrentUserSaId } from "@/app/auth/_lib/currentUserServer";
 import { describeBlockers } from "@/lib/relationalDelete/relationalDelete";
-import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDeletion/studyDeletionRegistry";
+import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDecks/deletion/studyDeletionRegistry";
 import { isSameDeckContent } from "@/app/studyDecks/studyDeckLogic";
 import { parseDeckKeyParams, parseSaveParams } from "@/app/studyDecks/studyDeckSchema";
 import { StudyDeckModel } from "@/app/studyDecks/StudyDeckModel";

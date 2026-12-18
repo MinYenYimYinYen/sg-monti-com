@@ -7,7 +7,7 @@ import { can } from "@/permission/can";
 import UserModel from "@/app/auth/_models/UserModel";
 import { getCurrentUserSaId } from "@/app/auth/_lib/currentUserServer";
 import { describeBlockers } from "@/lib/relationalDelete/relationalDelete";
-import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDeletion/studyDeletionRegistry";
+import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDecks/deletion/studyDeletionRegistry";
 import { StudyDeckModel } from "@/app/studyDecks/StudyDeckModel";
 import { assertCapability } from "@/app/auth/_lib/assertCapability";
 import { grantDirectCapabilities } from "@/app/permission/userCapabilities/api/grantDirectCapabilities";

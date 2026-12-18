@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useAppDispatch } from "@/lib/hooks/redux";
 import { MAINTENANCE_ISSUE_LIST_STALE_MS } from "@/app/equipment/maintenanceIssue/maintenanceIssueConst";
 import { maintenanceIssueActions } from "@/app/equipment/maintenanceIssue/maintenanceIssueSlice";
-import type { SaveMaintenanceIssueParams } from "@/app/equipment/maintenanceIssue/MaintenanceIssueTypes";
+import type { SaveMaintenanceIssueParams, SetIssueClosedParams } from "@/app/equipment/maintenanceIssue/MaintenanceIssueTypes";
 
 /**
  * Loads every issue and returns the action that saves one. Call it once, from a component inside
@@ -36,5 +36,19 @@ export function useMaintenanceIssues() {
     return result.meta.requestStatus === "fulfilled";
   }
 
-  return { saveMaintenanceIssue };
+  /**
+   * Closes or re-opens one issue. Resolves true when it was stored; a refusal (wrong password,
+   * a user without the right) has already been shown to the user by the thunk.
+   */
+  async function setIssueClosed(params: SetIssueClosedParams): Promise<boolean> {
+    const result = await dispatch(
+      maintenanceIssueActions.setMaintenanceIssueClosed({
+        params,
+        config: { force: true, loadingMsg: params.closed ? "Closing issue..." : "Re-opening issue..." },
+      }),
+    );
+    return result.meta.requestStatus === "fulfilled";
+  }
+
+  return { saveMaintenanceIssue, setIssueClosed };
 }

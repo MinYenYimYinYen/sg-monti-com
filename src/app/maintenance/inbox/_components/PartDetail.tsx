@@ -10,6 +10,7 @@ import { partPathLabel } from "@/app/maintenance/inbox/_lib/inboxLogic";
 import { parentCandidates, partEditProblem } from "@/app/maintenance/inbox/_lib/manageEditLogic";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { can } from "@/permission/can";
+import { DeleteButton } from "@/app/maintenance/inbox/_components/DeleteButton";
 import { Button } from "@/style/components/button";
 import { Combobox } from "@/style/components/combobox";
 import { Input } from "@/style/components/input";
@@ -94,6 +95,9 @@ export function PartDetail({ item, save }: PartDetailProps) {
           Save
         </Button>
       )}
+      <div className="flex justify-end">
+        <DeleteButton entity="part" itemKey={item.partKey} label={partPathLabel(item)} />
+      </div>
     </div>
   );
 }

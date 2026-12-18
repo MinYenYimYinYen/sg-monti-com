@@ -13,6 +13,7 @@ const MaintenanceIssueSchema = new Schema<MaintenanceIssueDoc>(
     partKey: { type: String, index: true },
     shopComment: { type: String, default: "" },
     closedOn: { type: String },
+    closedBySaId: { type: String },
     partWork: {
       type: [
         {

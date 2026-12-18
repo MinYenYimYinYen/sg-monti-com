@@ -7,7 +7,7 @@ import { can } from "@/permission/can";
 import { checkImageUpload } from "@/app/storedImage/_lib/checkImageUpload";
 import { storeImageBytes } from "@/app/storedImage/_lib/storeImageBytes";
 import { describeBlockers } from "@/lib/relationalDelete/relationalDelete";
-import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDeletion/studyDeletionRegistry";
+import { assessStudyDeletion, executeStudyDeletion } from "@/app/studyDecks/deletion/studyDeletionRegistry";
 import { parseCreateParams, parseImageKeyParams } from "@/app/storedImage/storedImageSchema";
 import { StoredImageModel } from "@/app/storedImage/StoredImageModel";
 import type { StoredImageContract } from "@/app/storedImage/api/StoredImageContract";

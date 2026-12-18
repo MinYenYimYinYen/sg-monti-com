@@ -1,4 +1,20 @@
-import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { createSlice, isAnyOf, type PayloadAction } from "@reduxjs/toolkit";
+import { assessRemoveEquipment, removeEquipment } from "@/app/equipment/equipment/equipmentSlice";
+import { assessRemoveEquipmentClass, removeEquipmentClass } from "@/app/equipment/equipmentClass/equipmentClassSlice";
+import {
+  assessRemoveMaintenanceIssue,
+  removeMaintenanceIssue,
+  saveMaintenanceIssue,
+} from "@/app/equipment/maintenanceIssue/maintenanceIssueSlice";
+import {
+  assessRemoveMaintenanceRequest,
+  removeMaintenanceRequest,
+} from "@/app/equipment/maintenanceRequest/maintenanceRequestSlice";
+import { assessRemovePart, removePart } from "@/app/equipment/part/partSlice";
+import type { EquipmentDeletionEntity } from "@/app/equipment/deletion/equipmentDeletionTypes";
+import { isDeletionResultAction, removedKeysFor } from "@/lib/relationalDelete/deletionResultMatcher";
+import type { DeletionAssessment } from "@/lib/relationalDelete/relationalDeleteTypes";
+import type { IssueDraft } from "@/app/maintenance/inbox/_lib/issueDraftLogic";
 
 export type ManageTab = "equipment" | "classes" | "parts";
 /** What the bottom half of the manage panel does with the selected item. Add New makes a record of the current tab's kind; history will join. */
@@ -6,6 +22,32 @@ export type ManageMode = "details" | "add";
 
 /** The tabs that are trees. */
 export type TreeTab = "equipment" | "parts";
+
+/**
+ * A delete Kevin has started and not yet confirmed. `assessment` is null while the server is still
+ * working out what the delete would do. `label` is what the dialog calls the record.
+ */
+export type DeletionReview = {
+  entity: EquipmentDeletionEntity;
+  key: string;
+  label: string;
+  assessment: DeletionAssessment | null;
+};
+
+const assessThunks = [
+  assessRemoveEquipmentClass,
+  assessRemovePart,
+  assessRemoveEquipment,
+  assessRemoveMaintenanceRequest,
+  assessRemoveMaintenanceIssue,
+];
+const removeThunks = [
+  removeEquipmentClass,
+  removePart,
+  removeEquipment,
+  removeMaintenanceRequest,
+  removeMaintenanceIssue,
+];
 
 /** An empty string means nothing. */
 type InboxWorkspaceState = {
@@ -25,6 +67,13 @@ type InboxWorkspaceState = {
   selectedEquipmentKey: string;
   selectedClassKey: string;
   selectedPartKey: string;
+  /**
+   * Issue forms with unsaved edits, by issue id. An issue with no entry is clean and shows the stored
+   * doc, so a clean form always follows the store. An entry is removed on a successful save or a discard.
+   */
+  issueDrafts: Record<string, IssueDraft>;
+  /** The delete awaiting confirmation in the delete dialog, or null. */
+  deletionReview: DeletionReview | null;
 };
 
 const initialState: InboxWorkspaceState = {
@@ -39,6 +88,8 @@ const initialState: InboxWorkspaceState = {
   selectedEquipmentKey: "",
   selectedClassKey: "",
   selectedPartKey: "",
+  issueDrafts: {},
+  deletionReview: null,
 };
 
 /**
@@ -98,6 +149,56 @@ const inboxWorkspaceSlice = createSlice({
     setShowRetired: (state, action: PayloadAction<boolean>) => {
       state.showRetired = action.payload;
     },
+    setIssueDraft: (state, action: PayloadAction<IssueDraft>) => {
+      state.issueDrafts[action.payload.issueId] = action.payload;
+    },
+    discardIssueDraft: (state, action: PayloadAction<string>) => {
+      delete state.issueDrafts[action.payload];
+    },
+    deletionStarted: (state, action: PayloadAction<Omit<DeletionReview, "assessment">>) => {
+      state.deletionReview = { ...action.payload, assessment: null };
+    },
+    deletionCancelled: (state) => {
+      state.deletionReview = null;
+    },
+  },
+  extraReducers: (builder) => {
+    // The stored doc is now what the draft said, so the form is clean again.
+    builder.addCase(saveMaintenanceIssue.fulfilled, (state, action) => {
+      delete state.issueDrafts[action.payload.issueId];
+    });
+    builder.addMatcher(isAnyOf(...assessThunks.map((thunk) => thunk.fulfilled)), (state, action) => {
+      // Ignored if Kevin has already cancelled, or started on another record.
+      if (state.deletionReview?.key !== action.meta.arg.params.key) return;
+      state.deletionReview.assessment = action.payload;
+    });
+    // The thunk has already told Kevin why (a toast) when it was rejected, so there is nothing to confirm.
+    builder.addMatcher(
+      isAnyOf(...assessThunks.map((thunk) => thunk.rejected), ...removeThunks.map((thunk) => thunk.rejected)),
+      (state) => {
+        state.deletionReview = null;
+      },
+    );
+    builder.addMatcher(isAnyOf(...removeThunks.map((thunk) => thunk.fulfilled)), (state) => {
+      state.deletionReview = null;
+    });
+    // Whatever a delete removed, a cascade included, must not stay selected, remembered or half-edited.
+    builder.addMatcher(isDeletionResultAction, (state, action) => {
+      const gone = (entity: EquipmentDeletionEntity) => removedKeysFor({ result: action.payload, entity });
+      const equipment = gone("equipment");
+      const classes = gone("equipmentClass");
+      const parts = gone("part");
+      const issues = gone("maintenanceIssue");
+      if (equipment.has(state.lastEquipmentKey)) state.lastEquipmentKey = "";
+      if (equipment.has(state.selectedEquipmentKey)) state.selectedEquipmentKey = "";
+      if (classes.has(state.lastClassKey)) state.lastClassKey = "";
+      if (classes.has(state.selectedClassKey)) state.selectedClassKey = "";
+      if (parts.has(state.lastPartKey)) state.lastPartKey = "";
+      if (parts.has(state.selectedPartKey)) state.selectedPartKey = "";
+      state.expanded.equipment = state.expanded.equipment.filter((key) => !equipment.has(key));
+      state.expanded.parts = state.expanded.parts.filter((key) => !parts.has(key) && !classes.has(key));
+      for (const issueId of issues) delete state.issueDrafts[issueId];
+    });
   },
 });
 

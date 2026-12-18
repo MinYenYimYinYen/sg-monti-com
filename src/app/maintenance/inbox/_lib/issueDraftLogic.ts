@@ -1,0 +1,167 @@
+import { isSameIssueContent } from "@/app/equipment/maintenanceIssue/maintenanceIssueLogic";
+import type {
+  MaintenanceIssueDoc,
+  PartWork,
+  PartWorkType,
+  SaveMaintenanceIssueParams,
+} from "@/app/equipment/maintenanceIssue/MaintenanceIssueTypes";
+import type { TargetValue } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
+import { dateStrings } from "@/lib/primatives/dates/dateStrings";
+
+/**
+ * One work line as typed. Everything is text or empty so a half-filled line can sit in the draft
+ * (`price` is the text in the box). `lineId` only keys the row on screen and is never stored.
+ */
+export type WorkLineDraft = {
+  lineId: string;
+  partKey: string;
+  equipmentKey: string;
+  workType: PartWorkType | "";
+  vendor: string;
+  price: string;
+  performedOn: string;
+};
+
+/** An issue as Kevin is editing it. Nothing here is stored until Save. */
+export type IssueDraft = {
+  issueId: string;
+  requestId: string;
+  target: TargetValue | null;
+  partKey: string;
+  shopComment: string;
+  partWork: WorkLineDraft[];
+};
+
+type StoredIssue = Pick<
+  MaintenanceIssueDoc,
+  "issueId" | "requestId" | "equipmentKey" | "classKey" | "partKey" | "shopComment" | "partWork"
+>;
+
+export function newIssueDraft({ issueId, requestId }: { issueId: string; requestId: string }): IssueDraft {
+  return { issueId, requestId, target: null, partKey: "", shopComment: "", partWork: [] };
+}
+
+function lineFromWork(work: PartWork, lineId: string): WorkLineDraft {
+  return {
+    lineId,
+    partKey: work.partKey,
+    equipmentKey: work.equipmentKey ?? "",
+    workType: work.workType,
+    vendor: work.vendor ?? "",
+    price: work.price === undefined ? "" : String(work.price),
+    performedOn: work.performedOn,
+  };
+}
+
+/** The draft that matches the stored issue exactly: what a clean form shows. */
+export function draftFromIssue(issue: StoredIssue): IssueDraft {
+  return {
+    issueId: issue.issueId,
+    requestId: issue.requestId,
+    target: issue.equipmentKey
+      ? { kind: "equipment", key: issue.equipmentKey }
+      : issue.classKey
+        ? { kind: "class", key: issue.classKey }
+        : null,
+    partKey: issue.partKey ?? "",
+    shopComment: issue.shopComment,
+    partWork: issue.partWork.map((work, index) => lineFromWork(work, `${issue.issueId}:${index}`)),
+  };
+}
+
+/**
+ * A fresh line, filled in with what is already known: the issue's equipment, today, and the issue's
+ * part on the first line. The work type is left for Kevin to choose.
+ */
+export function newWorkLine({
+  draft,
+  lineId,
+  today = dateStrings.today(),
+}: {
+  draft: IssueDraft;
+  lineId: string;
+  today?: string;
+}): WorkLineDraft {
+  return {
+    lineId,
+    partKey: draft.partWork.length === 0 ? draft.partKey : "",
+    equipmentKey: draft.target?.kind === "equipment" ? draft.target.key : "",
+    workType: "",
+    vendor: "",
+    price: "",
+    performedOn: today,
+  };
+}
+
+/**
+ * Points the draft at a new target. The part is cleared (it belonged to the old class), and a work
+ * line that was on the old equipment, or on none, follows to the new equipment. A line on some other
+ * (nested) equipment is left alone.
+ */
+export function retargetDraft(draft: IssueDraft, next: TargetValue | null): IssueDraft {
+  const oldEquipment = draft.target?.kind === "equipment" ? draft.target.key : "";
+  const newEquipment = next?.kind === "equipment" ? next.key : "";
+  return {
+    ...draft,
+    target: next,
+    partKey: "",
+    partWork: draft.partWork.map((line) =>
+      line.equipmentKey === oldEquipment ? { ...line, equipmentKey: newEquipment } : line,
+    ),
+  };
+}
+
+function parsePrice(text: string): number | undefined {
+  const trimmed = text.trim();
+  return trimmed === "" ? undefined : Number(trimmed);
+}
+
+/**
+ * The draft in the shape of a save. Lenient about half-filled lines so a draft can be compared with
+ * the stored issue while it is still incomplete; send it only after `issueDraftProblem` is null.
+ */
+export function draftToSaveParams(draft: IssueDraft): SaveMaintenanceIssueParams {
+  const { target } = draft;
+  return {
+    issueId: draft.issueId,
+    requestId: draft.requestId,
+    ...(target?.kind === "equipment" ? { equipmentKey: target.key } : {}),
+    ...(target?.kind === "class" ? { classKey: target.key } : {}),
+    ...(draft.partKey ? { partKey: draft.partKey } : {}),
+    shopComment: draft.shopComment.trim(),
+    partWork: draft.partWork.map((line) => {
+      const vendor = line.vendor.trim();
+      const price = parsePrice(line.price);
+      return {
+        partKey: line.partKey,
+        ...(line.equipmentKey ? { equipmentKey: line.equipmentKey } : {}),
+        workType: line.workType as PartWorkType,
+        ...(vendor ? { vendor } : {}),
+        ...(price !== undefined ? { price } : {}),
+        performedOn: line.performedOn,
+      };
+    }),
+  };
+}
+
+/** True when saving the draft would change the stored issue. A draft with no stored issue is always new. */
+export function isDraftDirty(draft: IssueDraft, issue: StoredIssue | undefined): boolean {
+  if (!issue) return true;
+  return !isSameIssueContent({ stored: issue, incoming: draftToSaveParams(draft) });
+}
+
+/** Why the draft cannot be saved yet, in words for Kevin, or null when it can. */
+export function issueDraftProblem(draft: IssueDraft): string | null {
+  if (!draft.target) return "Choose the equipment or class this issue is about.";
+  for (const [index, line] of draft.partWork.entries()) {
+    const label = `Work line ${index + 1}`;
+    if (!line.partKey) return `${label} needs a part.`;
+    if (!line.workType) return `${label}: choose fixed or replaced.`;
+    if (!dateStrings.isDateString(line.performedOn)) return `${label} needs a date.`;
+    const price = parsePrice(line.price);
+    if (price !== undefined && !(Number.isFinite(price) && price >= 0)) {
+      return `${label}: the price must be a number, 0 or more.`;
+    }
+  }
+  return null;
+}

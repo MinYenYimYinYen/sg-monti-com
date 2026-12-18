@@ -3,11 +3,16 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import { authSelect } from "@/app/auth/authSelect";
+import { useKioskSignInDialog } from "@/app/equipment/_components/KioskSignIn";
 import { equipmentGraphSelect } from "@/app/equipment/graph/equipmentGraphSelect";
+import { DeleteButton } from "@/app/maintenance/inbox/_components/DeleteButton";
+import { DeleteEntityDialog } from "@/app/maintenance/inbox/_components/DeleteEntityDialog";
 import { IssueForm } from "@/app/maintenance/inbox/_components/IssueForm";
 import { ManageEntitiesPanel } from "@/app/maintenance/inbox/_components/ManageEntitiesPanel";
 import type { RequestDisplayStatus } from "@/app/equipment/graph/classes/RequestUtils";
 import { requestsByFilter, type InboxFilter } from "@/app/maintenance/inbox/_lib/inboxLogic";
+import { inboxWorkspaceActions } from "@/app/maintenance/inbox/inboxWorkspaceSlice";
+import { useAppDispatch } from "@/lib/hooks/redux";
 import { useCreateOnTheFly } from "@/app/maintenance/inbox/useCreateOnTheFly";
 import { useInboxDeps } from "@/app/maintenance/inbox/useInboxDeps";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
@@ -43,16 +48,20 @@ function StatusBadge({ status }: { status: RequestDisplayStatus }) {
  * it in. The selection is only what Kevin is looking at, so it stays local.
  */
 export function InboxWorkspace() {
-  const { saveMaintenanceIssue, setRequestStatus, ...saves } = useInboxDeps();
+  const { saveMaintenanceIssue, setIssueClosed, setRequestStatus, ...saves } = useInboxDeps();
   const allows = useSelector(userCapabilitiesSelect.allows);
   const creators = useCreateOnTheFly(saves);
   const requests = useSelector(equipmentGraphSelect.requests);
   const requestMap = useSelector(equipmentGraphSelect.requestMap);
   const users = useSelector(authSelect.users);
+  const dispatch = useAppDispatch();
+  const isKiosk = useSelector(authSelect.isKiosk);
+  const { askSignIn, dialog: signInDialog } = useKioskSignInDialog();
 
   const [filter, setFilter] = useState<InboxFilter>("allOpen");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  /** The key minted for the issue being added, or null when no add form is open. */
+  const [addingIssueId, setAddingIssueId] = useState<string | null>(null);
 
   const listed = requestsByFilter(requests, filter);
   const canTriage = allows(can.maintenanceIssues.write);
@@ -63,9 +72,18 @@ export function InboxWorkspace() {
     return user ? `${user.firstName} ${user.lastName}` : `User ${saId}`;
   }
 
+  /** Closing is signed: on a kiosk the person types their own login for this one act. */
+  async function closeRequest(requestId: string) {
+    const signIn = isKiosk ? await askSignIn("Sign in to close this request") : null;
+    if (isKiosk && !signIn) return;
+    setRequestStatus({ requestId, status: "closed", ...(signIn ? { credentials: signIn } : {}) });
+  }
+
   function select(requestId: string) {
+    // An issue that was being added and never saved is abandoned, along with its draft.
+    if (addingIssueId) dispatch(inboxWorkspaceActions.discardIssueDraft(addingIssueId));
     setSelectedId(requestId);
-    setAdding(false);
+    setAddingIssueId(null);
   }
 
   return (
@@ -136,7 +154,9 @@ export function InboxWorkspace() {
                     size="sm"
                     variant="primary"
                     intensity={selected.x.allIssuesClosed ? "solid" : "ghost"}
-                    onClick={() => setRequestStatus({ requestId: selected.requestId, status: "closed" })}
+                    disabled={selected.x.hasOpenIssues}
+                    title={selected.x.hasOpenIssues ? "Close every issue first." : undefined}
+                    onClick={() => closeRequest(selected.requestId)}
                   >
                     Close request
                   </Button>
@@ -147,26 +167,41 @@ export function InboxWorkspace() {
               )}
             </div>
 
+            <div className="-mt-2 flex justify-end">
+              <DeleteButton
+                entity="maintenanceRequest"
+                itemKey={selected.requestId}
+                label={selected.techComment.trim().slice(0, 40)}
+              >
+                Delete request...
+              </DeleteButton>
+            </div>
+
             {selected.issues.map((issue) => (
               <IssueForm
                 key={issue.issueId}
                 requestId={selected.requestId}
+                issueId={issue.issueId}
                 issue={issue}
                 save={saveMaintenanceIssue}
+                setClosed={setIssueClosed}
                 creators={creators}
               />
             ))}
 
-            {adding ? (
+            {addingIssueId ? (
               <IssueForm
+                key={addingIssueId}
                 requestId={selected.requestId}
+                issueId={addingIssueId}
                 save={saveMaintenanceIssue}
+                setClosed={setIssueClosed}
                 creators={creators}
-                onSaved={() => setAdding(false)}
-                onCancel={() => setAdding(false)}
+                onSaved={() => setAddingIssueId(null)}
+                onCancel={() => setAddingIssueId(null)}
               />
             ) : (
-              <Button type="button" variant="outline" onClick={() => setAdding(true)}>
+              <Button type="button" variant="outline" onClick={() => setAddingIssueId(crypto.randomUUID())}>
                 Add issue
               </Button>
             )}
@@ -177,6 +212,8 @@ export function InboxWorkspace() {
       <div className="flex h-full min-h-0 min-w-0 flex-1 basis-0 flex-col overflow-hidden border-l border-border">
         <ManageEntitiesPanel {...saves} creators={creators} />
       </div>
+      {signInDialog}
+      <DeleteEntityDialog />
     </div>
   );
 }

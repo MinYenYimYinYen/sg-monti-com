@@ -17,6 +17,7 @@ export type ParsedSaveParams =
   | { ok: false; message: string };
 
 const setStatusParamsSchema = z.object({
+  credentials: z.object({ userName: z.string().trim().min(1), password: z.string().min(1) }).optional(),
   requestId: z.uuid(),
   status: z.enum(["acknowledged", "closed"]),
 });
