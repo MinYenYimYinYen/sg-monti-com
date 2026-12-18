@@ -8,7 +8,7 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 
 | # | Question | Known so far | Settle in |
 |---|---|---|---|
-| 2 | How do duplicate Parts get cleaned up (typos from on-the-fly creation, "Swivle")? | Likely a rename and merge op that re-points issues and work lines (idea 6 in `05_EntityManagement.md`). Not needed yet | When real usage shows the need |
+| 2 | How do duplicate Parts get cleaned up (typos from on-the-fly creation, "Swivle")? | Rename and retire now exist in the manage panel's editor (`05_EntityManagement.md`), which covers most typos. Likely a merge op that re-points issues and work lines (idea 6 in `05_EntityManagement.md`). Not needed yet | When real usage shows the need |
 | 3 | Do replacement items need to be purchasable products (purchasing, inventory)? | Not decided, not needed yet. `src/app/inventory/` already uses "equipments" for the LoadoutBase product tree, a different concept: avoid the name clash | When Kevin asks for purchasing or stock |
 | 4 | Can a Part be shared across classes? | Starts per class | When Kevin finds duplicates across classes |
 | 6 | Does the relational-delete engine handle a record that is its own child (parts, equipment)? | **Unverified.** Not demonstrated anywhere in the repo; the study graph nests across collections | Before any `remove` op |

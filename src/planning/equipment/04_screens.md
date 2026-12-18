@@ -27,7 +27,7 @@ How the screens that exist work, and where their code is. Detail lives here so `
 
 `_components/TargetPicker.tsx`, `_components/CreateDialog.tsx`, `useCreateOnTheFly.ts`. The data module rules that matter: no uniqueness is checked by the server, `classKey` never changes, a part's parent must share its class, and `equipmentId` is a whole number from 1.
 
-**Picking.** One popup, one search box, two columns: Equipment and Equipment Classes. Typing narrows both. Up and Down move in the active column; Right at the end of the text, or Left at its start, switches column. Enter picks. Tab takes the highlighted row (when text was typed) and moves on; **Tab never creates and never opens the dialog**. Below the columns an `Add "text"…` row is reached with Down past the last row, and is the only row when nothing matches. **Enter or a click on it opens the dialog.** Retired equipment is hidden unless it is the current choice. Equipment sorts by number.
+**Picking.** One popup, one search box, two columns: Equipment and Equipment Classes. Typing narrows both. Up and Down move in the active column; Right at the end of the text, or Left at its start, switches column. Enter picks. Tab takes the highlighted row (when text was typed) and moves on; **Tab never creates and never opens the dialog**. Below the columns an `Add "text"…` row is reached with Down past the last row, and is the only row when nothing matches. **Enter or a click on it opens the dialog.** Retired equipment and retired classes are hidden unless they are the current choice (the part picker hides retired parts the same way). Equipment sorts by number.
 
 **Reading the text** (`parseEquipmentText` in `_lib/targetPickerLogic.ts`; a guess, never a decision, every part is editable in the dialog):
 - A word of digits only is a number ("8", not "8A"). The words before it are the class name: an existing class if it matches exactly (any case), else a new class to make.
@@ -41,7 +41,7 @@ How the screens that exist work, and where their code is. Detail lives here so `
 - **Parts** (opened from the part picker, no tabs): see below.
 - Save is refused with a one-line reason for a duplicate (same class label; same class and number, retired included; same part name under the same parent), a missing class or number, or two identical rows.
 - A failed save keeps the dialog open (the error is already shown). What saved is kept, so a retry continues instead of repeating. Esc cancels and writes nothing; cancelling closes the picker and drops the typed text.
-- Model and serial numbers are not asked at creation. Nothing sets them until 5d.
+- Model and serial numbers are not asked at creation. The manage panel's editor sets them (`05_EntityManagement.md`).
 
 ## Parts by path
 
@@ -63,3 +63,5 @@ The part picker (a `Combobox`) lists the issue's class's parts as paths ("Wheels
 ## Not tried by hand yet
 
 The create flow (steps above) was built and unit tested but not used in a browser. Try it with the equipment collection cleared: type `Truck 8 Spray Rig` in the target picker (Enter, Enter), then a part path such as `Wheels > Back Left > Tire`, save the issue, reload.
+
+The manage panel (`05_EntityManagement.md`) is also untried: in `/maintenance/inbox` check that the lists start collapsed and open on a pick, the filter and "Show retired", drag Spray Rig 8 onto Truck 9, onto its own child (refused) and onto the top-level strip, a part onto a part of another class (refused) and onto its class header, the editors' Save, Add New for each tab, and in the create form Add Row three times (siblings) then Add Child (nested). Reload after a drag to confirm it was saved.

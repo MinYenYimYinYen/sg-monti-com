@@ -46,19 +46,19 @@ src/app/
 ## Modules
 
 **equipmentClass**
-- `EquipmentClassDoc`: `classKey`, `label`.
+- `EquipmentClassDoc`: `classKey`, `label`, `retired?`.
 - Data, not a code union (never hard-code `"truck" | "hoseReel" | ...`).
 
 **part** (under `equipmentClass`)
-- `PartDoc`: `partKey`, `classKey`, `parentPartKey?`, `name`, `brands[] { brand, comments }`.
+- `PartDoc`: `partKey`, `classKey`, `parentPartKey?`, `name`, `brands[] { brand, comments }`, `retired?`.
 - The library starts empty. Kevin creates nodes on the fly, so the parent must exist before the child. The UI allows adding a part under a chosen parent in one action. `parentPartKey` is guarded against cycles.
 
 **equipment**
-- `EquipmentDoc`: `equipmentKey`, `classKey`, `equipmentId` (a whole number from 1, so typed text can be read safely: a word of digits is a number, "8A" is not storable), `modelNumber?`, `serialNumber?`, `parentEquipmentKey?`.
+- `EquipmentDoc`: `equipmentKey`, `classKey`, `equipmentId` (a whole number from 1, so typed text can be read safely: a word of digits is a number, "8A" is not storable), `modelNumber?`, `serialNumber?`, `parentEquipmentKey?`, `retired?`.
 - Display label is `{class.label} {equipmentId}` ("Truck 8", "Toro 4").
 - Equipment, a new class and nested equipment can be made in one action from the create dialog (a class first, then each piece in the one above). How typed text is read into them is in `04_screens.md`.
 - `parentEquipmentKey` is informational for carried equipment and may change.
-- A `retired` flag is preferred over deleting.
+- A `retired` flag is preferred over deleting. `retired?` exists on equipment, parts and classes: it hides the record from pickers and lists unless it is the current choice, and duplicate checks still count it. A save that omits it clears it.
 
 **maintenanceRequest**
 - `MaintenanceRequestDoc`: `requestId`, `techComment` (plain text), `reportedBySaId`, `status?` (`submitted | acknowledged | closed`, missing reads as submitted), `acknowledgedAt?`, `closedAt?` (ISO instants set by the server). The note is filed once and never edited; a repeat save of the same key returns the stored request.
