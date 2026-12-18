@@ -34,5 +34,5 @@ export function requestDoc(
 export function issueDoc(
   overrides: Pick<MaintenanceIssueDoc, "issueId" | "requestId"> & Partial<MaintenanceIssueDoc>,
 ): MaintenanceIssueDoc {
-  return { ...stamps, shopComment: "", partWork: [], ...overrides };
+  return { ...stamps, issueComment: "", partWork: [], ...overrides };
 }

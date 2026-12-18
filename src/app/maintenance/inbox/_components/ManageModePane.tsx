@@ -11,6 +11,7 @@ import { ClassDetail } from "@/app/maintenance/inbox/_components/ClassDetail";
 import { CreateForm, type Created } from "@/app/maintenance/inbox/_components/CreateDialog";
 import { EquipmentDetail } from "@/app/maintenance/inbox/_components/EquipmentDetail";
 import { PartDetail } from "@/app/maintenance/inbox/_components/PartDetail";
+import { ReportsPane } from "@/app/maintenance/inbox/_components/ReportsPane";
 import { inboxWorkspaceActions, type ManageMode, type ManageTab } from "@/app/maintenance/inbox/inboxWorkspaceSlice";
 import { inboxWorkspaceSelect } from "@/app/maintenance/inbox/inboxWorkspaceSelect";
 import { revealEquipment, revealPart } from "@/app/maintenance/inbox/inboxWorkspaceThunks";
@@ -36,8 +37,8 @@ const ADD_LABELS: Record<ManageTab, string> = {
 
 /**
  * The bottom half of the manage panel: what to do with the current entity tab. A tab strip picks the
- * mode (Edit Details for the selected row, Add New for a record of the tab's kind; history will join),
- * and the content scrolls on its own. Each editor is keyed by its record so choosing another row
+ * mode (Edit Details for the selected row, Reports for its history, Add New for a record of the tab's
+ * kind), and the content scrolls on its own. Each editor is keyed by its record so choosing another row
  * starts a fresh draft.
  */
 export function ManageModePane({ saveEquipment, saveEquipmentClass, savePart, creators }: ManageModePaneProps) {
@@ -61,6 +62,7 @@ export function ManageModePane({ saveEquipment, saveEquipmentClass, savePart, cr
         <Tabs value={shownMode} onValueChange={(next) => dispatch(inboxWorkspaceActions.setManageMode(next as ManageMode))}>
           <TabsList>
             <TabsTrigger value="details">Edit Details</TabsTrigger>
+            <TabsTrigger value="reports">Reports</TabsTrigger>
             <TabsTrigger value="add" disabled={!canAdd}>
               Add New
             </TabsTrigger>
@@ -77,6 +79,7 @@ export function ManageModePane({ saveEquipment, saveEquipmentClass, savePart, cr
         {shownMode === "details" && tab === "parts" && (
           part ? <PartDetail key={part.partKey} item={part} save={savePart} /> : <NothingSelected />
         )}
+        {shownMode === "reports" && <ReportsPane />}
         {shownMode === "add" && <AddNew key={tab} tab={tab} creators={creators} />}
       </div>
     </div>

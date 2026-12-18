@@ -8,7 +8,7 @@ const equipmentKey = "33333333-3333-4333-8333-333333333333";
 const classKey = "44444444-4444-4444-8444-444444444444";
 const partKey = "55555555-5555-4555-8555-555555555555";
 
-const base = { issueId, requestId, shopComment: "", partWork: [] };
+const base = { issueId, requestId, issueComment: "", partWork: [] };
 
 describe("maintenanceIssueSchema.parseSaveParams: equipment or class", () => {
   it("accepts an issue that names equipment", () => {
@@ -38,6 +38,45 @@ describe("maintenanceIssueSchema.parseSaveParams: equipment or class", () => {
   it("accepts a work line that names no equipment", () => {
     const partWork = [{ partKey, workType: "replaced", performedOn: "2026-05-05" }];
     expect(parseSaveParams({ ...base, classKey, partWork }).ok).toBe(true);
+  });
+
+  it("takes the vendor and price a work type allows and refuses the rest", () => {
+    const line = { partKey, performedOn: "2026-05-05" };
+    const parse = (work: object) => parseSaveParams({ ...base, classKey, partWork: [{ ...line, ...work }] });
+    expect(parse({ workType: "fixed" }).ok).toBe(true);
+    expect(parse({ workType: "serviced" }).ok).toBe(true);
+    expect(parse({ workType: "fixed", price: 5 }).ok).toBe(false);
+    expect(parse({ workType: "serviced", vendor: "Acme" }).ok).toBe(false);
+    expect(parse({ workType: "replaced" }).ok).toBe(true);
+    expect(parse({ workType: "replaced", vendor: "Acme", price: 5 }).ok).toBe(true);
+    expect(parse({ workType: "vendorRepair" }).ok).toBe(false);
+    expect(parse({ workType: "vendorRepair", vendor: "Acme" }).ok).toBe(false);
+    expect(parse({ workType: "vendorRepair", vendor: "Acme", price: 5 }).ok).toBe(true);
+    expect(parse({ workType: "painted" }).ok).toBe(false);
+  });
+
+  it("takes a line with no work type, and refuses a vendor or price on it", () => {
+    const line = { partKey, performedOn: "2026-05-05" };
+    const parse = (work: object) => parseSaveParams({ ...base, classKey, partWork: [{ ...line, ...work }] });
+    expect(parse({}).ok).toBe(true);
+    expect(parse({ vendor: "Acme" }).ok).toBe(false);
+    expect(parse({ price: 5 }).ok).toBe(false);
+  });
+
+  it("takes a part note, trimmed, and refuses a blank one", () => {
+    const line = { partKey, workType: "fixed", performedOn: "2026-05-05" };
+    const parse = (partWorkComment: string) =>
+      parseSaveParams({ ...base, classKey, partWork: [{ ...line, partWorkComment }] });
+    const ok = parse("  ceramic  ");
+    expect(ok.ok).toBe(true);
+    if (ok.ok) expect(ok.params.partWork[0].partWorkComment).toBe("ceramic");
+    expect(parse("   ").ok).toBe(false);
+  });
+
+  it("has no issue-level part: one sent is dropped", () => {
+    const result = parseSaveParams({ ...base, equipmentKey, partKey });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.params).not.toHaveProperty("partKey");
   });
 
   it("drops a closure sent with a save, since only setClosed moves it", () => {

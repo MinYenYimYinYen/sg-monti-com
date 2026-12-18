@@ -5,6 +5,8 @@ import { AppError } from "@/lib/errors/AppError";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
+import { returnSampleData } from "@/app/equipment/_sample/returnSampleData";
+import { sampleStore, upsertSample } from "@/app/equipment/_sample/sampleStore";
 import { EquipmentClassModel } from "@/app/equipment/equipmentClass/EquipmentClassModel";
 import { parseSaveParams } from "@/app/equipment/equipmentClass/equipmentClassSchema";
 import type { EquipmentClassContract } from "@/app/equipment/equipmentClass/api/EquipmentClassContract";
@@ -17,6 +19,7 @@ const handlers: HandlerMap<EquipmentClassContract> = {
   getAll: {
     capability: can.equipmentClasses.read,
     handler: async () => {
+      if (returnSampleData) return { success: true, payload: sampleStore().classes };
       await connectToMongoDB();
       const docs = await EquipmentClassModel.find().sort({ label: 1 }).lean();
       return { success: true, payload: cleanMongoArray(docs) };
@@ -29,6 +32,11 @@ const handlers: HandlerMap<EquipmentClassContract> = {
       const parsed = parseSaveParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
       const { classKey, label, retired } = parsed.params;
+
+      if (returnSampleData) {
+        const saved = upsertSample({ list: sampleStore().classes, keyField: "classKey", params: parsed.params });
+        return { success: true, payload: saved };
+      }
 
       await connectToMongoDB();
 

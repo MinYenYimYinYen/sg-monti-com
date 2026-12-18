@@ -73,12 +73,12 @@ const registry: DeletionRegistry<EquipmentDeletionEntity> = {
         },
       },
       {
-        // An issue about the part, or a work line done on it.
+        // A work line on the part (done, or only naming it as the problem).
         entity: "maintenanceIssue",
         rule: "block",
         findKeys: async (partKeys) => {
           const issueKeys: string[] = await MaintenanceIssueModel.distinct("issueId", {
-            $or: [{ partKey: { $in: partKeys } }, { "partWork.partKey": { $in: partKeys } }],
+            "partWork.partKey": { $in: partKeys },
           });
           return issueKeys;
         },

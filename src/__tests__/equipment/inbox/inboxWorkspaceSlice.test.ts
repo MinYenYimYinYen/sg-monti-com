@@ -5,8 +5,8 @@ import { inboxWorkspaceActions, inboxWorkspaceReducer } from "@/app/maintenance/
 const start = inboxWorkspaceReducer(undefined, { type: "init" });
 
 describe("inboxWorkspaceSlice", () => {
-  it("starts with nothing chosen on the Equipment tab", () => {
-    expect(start.manageTab).toBe("equipment");
+  it("starts with nothing chosen on the Classes tab", () => {
+    expect(start.manageTab).toBe("classes");
     expect(start.manageMode).toBe("details");
     expect(start.lastEquipmentKey).toBe("");
     expect(start.selectedClassKey).toBe("");
@@ -69,13 +69,13 @@ describe("inboxWorkspaceSlice tree state", () => {
 });
 
 describe("inboxWorkspaceSlice issue drafts", () => {
-  const draft = { issueId: "i1", requestId: "r1", target: null, partKey: "", shopComment: "leaks", partWork: [] };
+  const draft = { issueId: "i1", requestId: "r1", target: null, issueComment: "leaks", partWork: [] };
 
   it("keeps a draft by issue id and replaces it on the next edit", () => {
     const first = inboxWorkspaceReducer(start, inboxWorkspaceActions.setIssueDraft(draft));
-    const second = inboxWorkspaceReducer(first, inboxWorkspaceActions.setIssueDraft({ ...draft, shopComment: "drips" }));
+    const second = inboxWorkspaceReducer(first, inboxWorkspaceActions.setIssueDraft({ ...draft, issueComment: "drips" }));
     expect(Object.keys(second.issueDrafts)).toEqual(["i1"]);
-    expect(second.issueDrafts.i1.shopComment).toBe("drips");
+    expect(second.issueDrafts.i1.issueComment).toBe("drips");
   });
 
   it("removes a draft on discard", () => {
@@ -104,7 +104,7 @@ describe("inboxWorkspaceSlice deletion review", () => {
     let state = inboxWorkspaceReducer(start, inboxWorkspaceActions.pickedEquipment({ equipmentKey: "t8", classKey: "truck" }));
     state = inboxWorkspaceReducer(state, inboxWorkspaceActions.pickedPart({ partKey: "reel", classKey: "truck" }));
     state = inboxWorkspaceReducer(state, inboxWorkspaceActions.toggleExpanded({ tab: "equipment", key: "t8" }));
-    state = inboxWorkspaceReducer(state, inboxWorkspaceActions.setIssueDraft({ issueId: "i1", requestId: "r1", target: null, partKey: "", shopComment: "", partWork: [] }));
+    state = inboxWorkspaceReducer(state, inboxWorkspaceActions.setIssueDraft({ issueId: "i1", requestId: "r1", target: null, issueComment: "", partWork: [] }));
     const removed = {
       type: "x/remove/fulfilled",
       payload: { removed: [{ entity: "equipment", keys: ["t8"] }, { entity: "maintenanceIssue", keys: ["i1"] }] },

@@ -5,7 +5,7 @@ import { ChevronsUpDown } from "lucide-react";
 import type { EquipmentClassDoc } from "@/app/equipment/equipmentClass/EquipmentClassTypes";
 import type { Equipment } from "@/app/equipment/graph/graphTypes";
 import type { Created, CreateRequest } from "@/app/maintenance/inbox/_components/CreateDialog";
-import { splitColumns, type TargetValue } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
+import { isSameTarget, splitColumns, targetPrefill, type TargetValue } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
 import { cn } from "@/style/utils";
 import { focusAdjacent } from "@/style/components/focusAdjacent";
 import { Popover, PopoverContent, PopoverTrigger } from "@/style/components/popover";
@@ -18,6 +18,8 @@ type TargetPickerProps = {
   id?: string;
   value: TargetValue | null;
   onChange: (value: TargetValue | null) => void;
+  /** Runs each time the picker opens while something is chosen. */
+  onOpen?: (value: TargetValue) => void;
   equipment: Equipment[];
   classes: EquipmentClassDoc[];
   /** Opens the create dialog; resolves what was made, or null when cancelled. */
@@ -35,8 +37,12 @@ type TargetPickerProps = {
  * `Add "text"…` row (reached with Down past the last row, and the only row when nothing matches):
  * Enter or a click on it opens the create dialog, which guesses what is being added and where it
  * belongs, and lets Kevin change both. It is never decided here from the text.
+ *
+ * Opening with something already chosen types its label into the search, selected, with its own row
+ * highlighted in its own column (`targetPrefill`), so typing replaces it and Enter or Tab straight
+ * through keeps it. Choosing what is already chosen changes nothing: a change would clear the part.
  */
-export function TargetPicker({ id, value, onChange, equipment, classes, requestCreate, disabled = false }: TargetPickerProps) {
+export function TargetPicker({ id, value, onChange, onOpen, equipment, classes, requestCreate, disabled = false }: TargetPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [columnChoice, setColumnChoice] = useState<Column | null>(null);
@@ -44,7 +50,10 @@ export function TargetPicker({ id, value, onChange, equipment, classes, requestC
   const [footerChoice, setFooterChoice] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const tabbedAway = useRef(false);
+  /** The text the picker opened with, while it is still there untouched. */
+  const prefilled = useRef("");
 
   const { equipmentRows, classRows } = splitColumns({ query, equipment, classes, selected: value });
   const typed = query.trim();
@@ -77,6 +86,7 @@ export function TargetPicker({ id, value, onChange, equipment, classes, requestC
     setColumnChoice(null);
     setIndex(0);
     setFooterChoice(false);
+    prefilled.current = "";
   }
 
   function close() {
@@ -84,8 +94,25 @@ export function TargetPicker({ id, value, onChange, equipment, classes, requestC
     reset();
   }
 
+  function handleOpenChange(next: boolean) {
+    if (!next) {
+      close();
+      return;
+    }
+    setOpen(true);
+    if (!value) return;
+    onOpen?.(value);
+    const prefill = targetPrefill({ value, equipment, classes });
+    if (!prefill) return;
+    prefilled.current = prefill.query;
+    setQuery(prefill.query);
+    setColumnChoice(prefill.column);
+    setIndex(prefill.index);
+    setFooterChoice(false);
+  }
+
   function pick(next: TargetValue) {
-    onChange(next);
+    if (!isSameTarget(next, value)) onChange(next);
     close();
   }
 
@@ -142,7 +169,10 @@ export function TargetPicker({ id, value, onChange, equipment, classes, requestC
         break;
       case "Tab": {
         event.preventDefault();
-        if (typed !== "" && active) onChange({ kind: column, key: active.value });
+        if (typed !== "" && query !== prefilled.current && active) {
+          const next: TargetValue = { kind: column, key: active.value };
+          if (!isSameTarget(next, value)) onChange(next);
+        }
         tabbedAway.current = true;
         close();
         if (triggerRef.current) focusAdjacent(triggerRef.current, event.shiftKey ? -1 : 1);
@@ -186,13 +216,7 @@ export function TargetPicker({ id, value, onChange, equipment, classes, requestC
   }
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) reset();
-      }}
-    >
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <button
           ref={triggerRef}
@@ -212,6 +236,13 @@ export function TargetPicker({ id, value, onChange, equipment, classes, requestC
       <PopoverContent
         align="start"
         className="w-[36rem] max-w-[90vw] p-0"
+        onOpenAutoFocus={(event) => {
+          // The prefilled text is selected, so the first key typed replaces it.
+          if (!prefilled.current) return;
+          event.preventDefault();
+          inputRef.current?.focus();
+          inputRef.current?.select();
+        }}
         onCloseAutoFocus={(event) => {
           // After Tab, focus has already moved on; do not pull it back to the button.
           if (tabbedAway.current) event.preventDefault();
@@ -219,6 +250,7 @@ export function TargetPicker({ id, value, onChange, equipment, classes, requestC
         }}
       >
         <input
+          ref={inputRef}
           autoFocus
           value={query}
           placeholder="Type to search; Enter on something new adds it"

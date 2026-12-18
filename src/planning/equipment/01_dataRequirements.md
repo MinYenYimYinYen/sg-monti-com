@@ -66,11 +66,12 @@ src/app/
 - **"In process"** is inferred at read time (`RequestUtils.status`): acknowledged and at least one issue. Never saved. A submitted request with issues stays submitted until Kevin acknowledges it.
 
 **maintenanceIssue**
-- `MaintenanceIssueDoc`: `issueId`, `requestId`, `equipmentKey?`, `classKey?`, `partKey?`, `shopComment`, `closedOn?`, `closedBySaId?` (set with `closedOn` by `setClosed`, removed on re-open), `partWork[]`. Flat document; the request does not hold its issues.
+- `MaintenanceIssueDoc`: `issueId`, `requestId`, `equipmentKey?`, `classKey?`, `issueComment`, `closedOn?`, `closedBySaId?` (set with `closedOn` by `setClosed`, removed on re-open), `partWork[]`. Flat document; the request does not hold its issues.
 - Kevin reads a tech's note and splits it into issues. A note with two problems is two issues.
 - **Every issue names exactly one of `equipmentKey` or `classKey`** (the save refuses neither and refuses both). Equipment is a record the shop can tell apart (a shop number or a serial). Equipment with neither, such as push spreaders, gets no record: the issue names its class and the class history still works. When equipment is named the class comes from the equipment, so `classKey` is never stored beside it and cannot drift. The issue's class (`issue.class` in the graph) is the equipment's class, else `classKey`. `Equipment` stays strict: `equipmentId` is required, `serialNumber` optional, no placeholder per-class records.
-- `partKey` is an optional refinement of what is broken and is not part of class resolution. A part whose class differs from the issue's class is a UI warning only, never a save error.
-- `PartWork` (embedded in the issue): `partKey`, `equipmentKey?`, `workType: "fixed" | "replaced"`, `vendor?`, `price?`, `performedOn`. No serial-level part mounting is stored.
+- An issue has no part of its own: a part is named only on a `PartWork` line. A line's part whose class differs from the issue's class is a UI warning only, never a save error. `issueComment` is Kevin's notes on the issue (it was `shopComment`).
+- A line with no `workType` names the problem part with nothing done yet. It saves that way, counts toward the part's issues but not as work or cost, and keeps the issue from closing (`issueCloseProblem`, enforced by `setClosed`).
+- `PartWork` (embedded in the issue): `partKey`, `equipmentKey?`, `workType?` (`fixed`, `serviced`, `replaced` or `vendorRepair`; the table `PART_WORK_TYPES` says which of vendor and price each takes), `vendor?`, `price?`, `performedOn`, `partWorkComment?` (Part Notes, left out when blank). No serial-level part mounting is stored.
 - Own capability resource `maintenanceIssues` (read, write), separate from the request's, because the shop's rights differ from the techs'.
 - Keys are client-minted UUID strings (`requestId`, `issueId`), so no "next id" lookup.
 

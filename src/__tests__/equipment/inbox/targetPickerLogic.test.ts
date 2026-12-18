@@ -5,6 +5,7 @@ import {
   canCreatePart,
   chainProblem,
   findExistingEquipment,
+  isSameTarget,
   parseEquipmentText,
   parsePartPath,
   partPathNeedsCreate,
@@ -12,6 +13,7 @@ import {
   nextNumberText,
   partRowsProblem,
   splitColumns,
+  targetPrefill,
 } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
 
 const classes = [
@@ -53,6 +55,46 @@ describe("splitColumns", () => {
     const { equipmentRows, classRows } = splitColumns({ query: "truck", equipment, classes, selected: null });
     expect(equipmentRows).toHaveLength(2);
     expect(classRows.map((row) => row.label)).toEqual(["Truck", "Truck Bed"]);
+  });
+});
+
+describe("targetPrefill and isSameTarget", () => {
+  const equipment = [item("t1", "toro", 1), item("t2", "toro", 2), item("e8", "truck", 8), item("old", "truck", 3, true)];
+
+  it("types the chosen equipment's label and highlights its row in the Equipment column", () => {
+    expect(targetPrefill({ value: { kind: "equipment", key: "t2" }, equipment, classes })).toEqual({
+      query: "Toro 2",
+      column: "equipment",
+      index: 0,
+    });
+  });
+
+  it("keeps a class on the Classes column even when equipment matches the same word", () => {
+    // "Toro" also matches Toro 1 and Toro 2, so the column has to come from the choice, not the text.
+    const prefill = targetPrefill({ value: { kind: "class", key: "toro" }, equipment, classes });
+    expect(prefill).toEqual({ query: "Toro", column: "class", index: 0 });
+    const { equipmentRows } = splitColumns({ query: "Toro", equipment, classes, selected: null });
+    expect(equipmentRows.length).toBeGreaterThan(0);
+  });
+
+  it("finds a retired choice and highlights it", () => {
+    expect(targetPrefill({ value: { kind: "equipment", key: "old" }, equipment, classes })).toMatchObject({
+      query: "Truck 3",
+      index: 0,
+    });
+  });
+
+  it("is null when nothing is chosen or the choice is not loaded", () => {
+    expect(targetPrefill({ value: null, equipment, classes })).toBeNull();
+    expect(targetPrefill({ value: { kind: "equipment", key: "gone" }, equipment, classes })).toBeNull();
+    expect(targetPrefill({ value: { kind: "class", key: "gone" }, equipment, classes })).toBeNull();
+  });
+
+  it("compares targets by kind and key", () => {
+    expect(isSameTarget({ kind: "class", key: "a" }, { kind: "class", key: "a" })).toBe(true);
+    expect(isSameTarget({ kind: "class", key: "a" }, { kind: "equipment", key: "a" })).toBe(false);
+    expect(isSameTarget({ kind: "class", key: "a" }, { kind: "class", key: "b" })).toBe(false);
+    expect(isSameTarget(null, null)).toBe(false);
   });
 });
 

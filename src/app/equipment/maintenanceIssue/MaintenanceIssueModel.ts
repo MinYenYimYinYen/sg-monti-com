@@ -1,5 +1,6 @@
 import { Schema } from "mongoose";
 import { createModel } from "@/lib/mongoose/createModel";
+import { PART_WORK_TYPE_KEYS } from "@/app/equipment/maintenanceIssue/maintenanceIssueConst";
 import type { MaintenanceIssueDoc } from "@/app/equipment/maintenanceIssue/MaintenanceIssueTypes";
 
 // Types live in MaintenanceIssueTypes.ts.
@@ -10,8 +11,7 @@ const MaintenanceIssueSchema = new Schema<MaintenanceIssueDoc>(
     requestId: { type: String, required: true, index: true },
     equipmentKey: { type: String, index: true },
     classKey: { type: String, index: true },
-    partKey: { type: String, index: true },
-    shopComment: { type: String, default: "" },
+    issueComment: { type: String, default: "" },
     closedOn: { type: String },
     closedBySaId: { type: String },
     partWork: {
@@ -20,10 +20,11 @@ const MaintenanceIssueSchema = new Schema<MaintenanceIssueDoc>(
           _id: false,
           partKey: { type: String, required: true },
           equipmentKey: { type: String },
-          workType: { type: String, enum: ["fixed", "replaced"], required: true },
+          workType: { type: String, enum: [...PART_WORK_TYPE_KEYS] },
           vendor: { type: String },
           price: { type: Number },
           performedOn: { type: String, required: true },
+          partWorkComment: { type: String },
         },
       ],
       default: [],

@@ -5,6 +5,8 @@ import { AppError } from "@/lib/errors/AppError";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
+import { returnSampleData } from "@/app/equipment/_sample/returnSampleData";
+import { sampleStore, upsertSample } from "@/app/equipment/_sample/sampleStore";
 import { wouldCreateCycle } from "@/app/equipment/_lib/wouldCreateCycle";
 import { EquipmentClassModel } from "@/app/equipment/equipmentClass/EquipmentClassModel";
 import { PartModel } from "@/app/equipment/part/PartModel";
@@ -20,6 +22,7 @@ const handlers: HandlerMap<PartContract> = {
   getAll: {
     capability: can.parts.read,
     handler: async () => {
+      if (returnSampleData) return { success: true, payload: sampleStore().parts };
       await connectToMongoDB();
       const docs = await PartModel.find().sort({ name: 1 }).lean();
       return { success: true, payload: cleanMongoArray(docs) };
@@ -32,6 +35,11 @@ const handlers: HandlerMap<PartContract> = {
       const parsed = parseSaveParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
       const { partKey, classKey, parentPartKey, name, brands, retired } = parsed.params;
+
+      if (returnSampleData) {
+        const saved = upsertSample({ list: sampleStore().parts, keyField: "partKey", params: parsed.params });
+        return { success: true, payload: saved };
+      }
 
       await connectToMongoDB();
 

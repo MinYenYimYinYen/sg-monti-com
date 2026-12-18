@@ -32,6 +32,13 @@ type ComboboxProps = {
   shouldCreate?: (typed: string) => boolean
   /** When true for the typed text, Enter runs `onCreate` instead of picking the highlighted row. */
   createOnEnter?: (typed: string) => boolean
+  /** Runs each time the list opens, by click or keyboard. */
+  onOpen?: () => void
+  /**
+   * Opens with the chosen option's label typed in, highlighted and selected, so typing replaces it. For
+   * options whose label is also how they are typed (paths). Tab straight through leaves the choice alone.
+   */
+  prefillChosen?: boolean
   disabled?: boolean
   id?: string
   className?: string
@@ -54,6 +61,8 @@ export function Combobox({
   filter = filterOptions,
   shouldCreate,
   createOnEnter,
+  onOpen,
+  prefillChosen = false,
   disabled = false,
   id,
   className,
@@ -62,7 +71,10 @@ export function Combobox({
   const [query, setQuery] = React.useState("")
   const [active, setActive] = React.useState("")
   const triggerRef = React.useRef<HTMLButtonElement>(null)
+  const inputRef = React.useRef<HTMLInputElement>(null)
   const tabbedAway = React.useRef(false)
+  /** The text the list opened with, while it is still there untouched. */
+  const prefilled = React.useRef("")
 
   const visible = filter(options, query)
   const chosen = options.find((option) => option.value === value)
@@ -77,6 +89,21 @@ export function Combobox({
   function close() {
     setOpen(false)
     setQuery("")
+    prefilled.current = ""
+  }
+
+  function handleOpenChange(next: boolean) {
+    if (!next) {
+      close()
+      return
+    }
+    setOpen(true)
+    onOpen?.()
+    if (prefillChosen && chosen) {
+      prefilled.current = chosen.label
+      setQuery(chosen.label)
+      setActive(chosen.value)
+    }
   }
 
   function pick(next: string) {
@@ -99,7 +126,7 @@ export function Combobox({
     if (event.key !== "Tab") return
     event.preventDefault()
     const highlighted = visible.find((option) => option.value === active)
-    if (query.trim() !== "" && highlighted) onChange(highlighted.value)
+    if (query.trim() !== "" && query !== prefilled.current && highlighted) onChange(highlighted.value)
     tabbedAway.current = true
     close()
     if (triggerRef.current) focusAdjacent(triggerRef.current, event.shiftKey ? -1 : 1)
@@ -107,13 +134,7 @@ export function Combobox({
 
   return (
     <div className={cn("flex items-center gap-1", className)}>
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next)
-          if (!next) setQuery("")
-        }}
-      >
+      <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <button
             ref={triggerRef}
@@ -133,6 +154,13 @@ export function Combobox({
         <PopoverContent
           align="start"
           className="w-(--radix-popover-trigger-width) min-w-56 p-0"
+          onOpenAutoFocus={(event) => {
+            // The prefilled text is selected, so the first key typed replaces it.
+            if (!prefilled.current) return
+            event.preventDefault()
+            inputRef.current?.focus()
+            inputRef.current?.select()
+          }}
           onCloseAutoFocus={(event) => {
             // After Tab, focus has already moved on; do not pull it back to the button.
             if (tabbedAway.current) event.preventDefault()
@@ -140,7 +168,7 @@ export function Combobox({
           }}
         >
           <Command shouldFilter={false} value={active} onValueChange={setActive} onKeyDown={handleKeyDown}>
-            <CommandInput value={query} onValueChange={setQuery} placeholder={searchPlaceholder} />
+            <CommandInput ref={inputRef} value={query} onValueChange={setQuery} placeholder={searchPlaceholder} />
             <CommandList>
               <CommandEmpty>Nothing matches.</CommandEmpty>
               {visible.map((option) => (

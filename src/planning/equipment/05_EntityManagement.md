@@ -31,6 +31,31 @@ Ordered by suggestion. Items marked done are built.
 7. **Inline create (done as the Add New mode, built, not tried by hand).** The create form is shown inline in the bottom pane, so creating is not limited to the issue form.
 8. **Scroll to the selection (done in `SelectableList`).** When a pick changes the selection, scroll the list so the row is visible. Small; needed once lists are long.
 
+## History reports (built, not tried by hand)
+
+Built: `ManageMode` has `reports`; `ReportsPane` lists a trigger per lens for the selected row, `ReportDialog` shows the table. Details that were decided while building:
+- Default window is 6 months; the window and the nested switch are kept while the Reports mode is open (component state, not the store). The nested switch defaults on and only shows when the scope has something nested.
+- An issue counts on the day its request was filed. A work line counts on `performedOn`. An issue counts on a part through its work lines (done or not); the by-part tree counts distinct issues, so one issue with lines on a hose and its swivel is one issue on the hose reel. A line with no work type yet is not work or cost, and is left out of Raw lines. Issues with no line in view get a "No part recorded" row. Raw lines show Part notes and Notes.
+- A class covers its units (and, with the switch on, what they carry), plus class-only work. "No equipment record" is its own row in by-equipment.
+- By equipment: a class lists every unit including untouched ones (retired units only if they have activity); with the switch on, a rig's work counts toward the truck carrying it. An equipment lists itself ("itself") and what it carries. Offered for an equipment only when it carries something, and for a part always.
+- By part rolls each row up over its sub-parts; in a part scope the tree starts at that part. Issues that name no part get a last row.
+- Cost is the sum of prices; lines of a type that takes a price but has none show "n of m priced" in amber.
+- Row names lead to that record (selecting it in the panel); Back in the dialog returns. If the new scope lacks the open lens, the first lens shows.
+- Try by hand (sample data on): Spray Rig class, by equipment (Rig 3 first), by part (Hose Reel above Swivel), 6 months vs all time (3+1 vs 8 swivels); Truck 8 with the switch off and on; the Swivel part, by equipment (Rigs 3, 1, 4); Push Spreader class (no equipment record row); drill from a row and Back.
+
+Original design:
+
+The selected row sets the scope, and a few lenses cut it. Different questions need different groupings, so each lens is its own report; cost is a column in all of them (price on `replaced` and `vendorRepair` lines, shown as "n of m priced" so a total is never silently low).
+
+- **Scope:** a class (its issues, and work on its equipment or parts; class-only equipment included), an equipment (its own, with an **include nested equipment** switch in the report when it carries others: a truck alone, or the truck with its onboard rigs), or a part (every work line on it across all equipment, with an **include sub-parts** switch).
+- **Window:** 30 days, 6 months, this year, all time.
+- **Starter lenses:** over time (by month); by equipment (which trucks or rigs need the most work); by part (rolled up the part tree: how many swivels to keep on hand); raw lines (newest first). Later: by work type, by vendor, days between repeats, open and aging.
+- **Questions they answer:** how often am I working on trucks (class, over time); which trucks most (class, by equipment); how often do I replace the swivel on spray rigs, and which rig is the problem (class, by part, then by equipment).
+- **Drill-down:** report rows select that class, equipment or part in the panel and reopen the report at the new scope.
+- **UI:** a Reports mode in the bottom pane lists titled triggers worded as questions; each opens a centered dialog with one table, since the corner is too small for tables.
+- **Logic:** pure functions in `inbox/_lib/historyReports.ts` (work entries and issues in, rows out), unit tested.
+- **Data to judge them:** temporary sample set in `src/app/equipment/_sample/` behind `returnSampleData` (`90_cleanupPhase.md`): nested rigs, Rig 3's swivel replaced six times, a rig moved from a retired truck, class-only issues, every request status.
+
 ## Open points
 
 - What does the panel show for a selected item with no history yet? (Probably just its fields, empty history message.)

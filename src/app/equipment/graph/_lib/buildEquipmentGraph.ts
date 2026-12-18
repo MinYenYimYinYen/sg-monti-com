@@ -75,7 +75,7 @@ export function buildEquipmentGraph({
   );
   const requestBuilders = requestDocs.map((doc): RequestBuilder => ({ ...doc, issues: [] }));
   const issueBuilders = issueDocs.map(
-    (doc): IssueBuilder => ({ ...doc, request: null, equipment: null, part: null, class: null, work: [] }),
+    (doc): IssueBuilder => ({ ...doc, request: null, equipment: null, class: null, work: [] }),
   );
   const partByKey = new Grouper(partBuilders).toUniqueMap((part) => part.partKey);
   const equipmentByKey = new Grouper(equipmentBuilders).toUniqueMap((item) => item.equipmentKey);
@@ -111,15 +111,13 @@ export function buildEquipmentGraph({
     issue.class = issue.equipmentKey
       ? (issueEquipment?.class ?? null)
       : (classByKey.get(issue.classKey ?? "") ?? null);
-    const issuePart = issue.partKey ? partByKey.get(issue.partKey) : undefined;
-    if (issuePart) {
-      issue.part = issuePart as Part;
-      issuePart.issues.push(issue as MaintenanceIssue);
-    }
 
     for (const line of issue.partWork) {
       const part = partByKey.get(line.partKey);
       if (!part) continue;
+      // The issue is about every part it has a line for, done or not. A line's issue is pushed once:
+      // an issue's lines are visited together, so the last one pushed is enough to tell.
+      if (part.issues[part.issues.length - 1] !== (issue as MaintenanceIssue)) part.issues.push(issue as MaintenanceIssue);
       // A line with no equipment, or whose equipment is not loaded, still counts against the part.
       const item = line.equipmentKey ? equipmentByKey.get(line.equipmentKey) : undefined;
       const entryBuilder: EntryBuilder = {

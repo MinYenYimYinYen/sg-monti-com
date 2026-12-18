@@ -17,8 +17,8 @@ import type { DeletionAssessment } from "@/lib/relationalDelete/relationalDelete
 import type { IssueDraft } from "@/app/maintenance/inbox/_lib/issueDraftLogic";
 
 export type ManageTab = "equipment" | "classes" | "parts";
-/** What the bottom half of the manage panel does with the selected item. Add New makes a record of the current tab's kind; history will join. */
-export type ManageMode = "details" | "add";
+/** What the bottom half of the manage panel does with the selected item. Add New makes a record of the current tab's kind; Reports opens its history. */
+export type ManageMode = "details" | "reports" | "add";
 
 /** The tabs that are trees. */
 export type TreeTab = "equipment" | "parts";
@@ -77,7 +77,7 @@ type InboxWorkspaceState = {
 };
 
 const initialState: InboxWorkspaceState = {
-  manageTab: "equipment",
+  manageTab: "classes",
   manageMode: "details",
   expanded: { equipment: [], parts: [] },
   filter: { equipment: "", classes: "", parts: "" },

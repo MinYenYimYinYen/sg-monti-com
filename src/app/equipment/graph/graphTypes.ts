@@ -29,9 +29,9 @@ export type PartProps = {
   class: EquipmentClassDoc;
   parent: Part | null;
   children: Part[];
-  /** Issues that name this part as what is broken. */
+  /** Issues with a work line on this part, done or only naming it as the problem. Each once. */
   issues: MaintenanceIssue[];
-  /** Across all equipment. */
+  /** Across all equipment. Includes lines with no work type yet (`isWorkDone` tells them apart). */
   work: PartWorkEntry[];
 };
 export type Part = PartDoc & PartProps;
@@ -53,7 +53,6 @@ export type MaintenanceIssueProps = {
   /** Null only if the request is not loaded. */
   request: MaintenanceRequest | null;
   equipment: Equipment | null;
-  part: Part | null;
   /** The equipment's class, else the issue's own `classKey`. Null only if that class is not loaded. */
   class: EquipmentClassDoc | null;
   /** The issue's `partWork` lines, joined. */

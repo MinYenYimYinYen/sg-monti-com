@@ -43,6 +43,36 @@ export function splitColumns({
   };
 }
 
+export function isSameTarget(a: TargetValue | null, b: TargetValue | null): boolean {
+  return a !== null && b !== null && a.kind === b.kind && a.key === b.key;
+}
+
+/**
+ * How the target picker opens when something is already chosen: the choice's label typed into the
+ * search, and the highlight on its row in its own column. The column matters: with "Toro" the class
+ * typed, "Toro 1" the equipment also matches, and Enter must still pick the class. Null when nothing
+ * is chosen or the choice is not loaded.
+ */
+export function targetPrefill({
+  value,
+  equipment,
+  classes,
+}: {
+  value: TargetValue | null;
+  equipment: EquipmentLike[];
+  classes: ClassLike[];
+}): { query: string; column: TargetValue["kind"]; index: number } | null {
+  if (!value) return null;
+  const query =
+    value.kind === "equipment"
+      ? equipment.find((item) => item.equipmentKey === value.key)?.x.label
+      : classes.find((item) => item.classKey === value.key)?.label;
+  if (!query) return null;
+  const { equipmentRows, classRows } = splitColumns({ query, equipment, classes, selected: value });
+  const rows = value.kind === "equipment" ? equipmentRows : classRows;
+  return { query, column: value.kind, index: Math.max(0, rows.findIndex((row) => row.value === value.key)) };
+}
+
 /** One piece of equipment the typed text proposes. Raw, so the dialog can edit it. */
 export type ChainItem = {
   /** An existing class the name matched exactly, or "". */

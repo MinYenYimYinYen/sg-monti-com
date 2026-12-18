@@ -42,13 +42,18 @@ describe("buildEquipmentGraph: a note with two problems", () => {
       issueId: "brakesIssue",
       requestId: "req1",
       equipmentKey: "truck8",
-      partKey: "brakes",
       closedOn: "2026-03-02",
       partWork: [
         { partKey: "brakes", equipmentKey: "truck8", workType: "replaced", performedOn: "2026-03-02" },
       ],
     }),
-    issueDoc({ issueId: "impellerIssue", requestId: "req1", classKey: "pushSpreader", partKey: "impeller" }),
+    // A line with no work type: the impeller is the problem, nothing done yet.
+    issueDoc({
+      issueId: "impellerIssue",
+      requestId: "req1",
+      classKey: "pushSpreader",
+      partWork: [{ partKey: "impeller", performedOn: "2026-03-01" }],
+    }),
   ];
   const graph = buildEquipmentGraph({
     classDocs: classes,
@@ -67,11 +72,12 @@ describe("buildEquipmentGraph: a note with two problems", () => {
     expect(impellerIssue.request).toBe(request);
   });
 
-  it("keeps each issue's own equipment and part, so the pairing is not lost", () => {
+  it("keeps each issue's own equipment and the parts on its lines, so the pairing is not lost", () => {
     expect(brakesIssue.equipment?.equipmentKey).toBe("truck8");
-    expect(brakesIssue.part?.partKey).toBe("brakes");
+    expect(brakesIssue.work.map((line) => line.part.partKey)).toEqual(["brakes"]);
     expect(impellerIssue.equipment).toBeNull();
-    expect(impellerIssue.part?.partKey).toBe("impeller");
+    expect(impellerIssue.work.map((line) => line.part.partKey)).toEqual(["impeller"]);
+    expect(impellerIssue.work[0].workType).toBeUndefined();
   });
 
   it("gives every issue a class: from its equipment, or from its own classKey", () => {
@@ -88,14 +94,13 @@ describe("buildEquipmentGraph: a note with two problems", () => {
 
   it("labels the issue for Kevin's table, blank until he maps it", () => {
     expect(brakesIssue.x.equipmentLabel).toBe("Truck 8");
-    expect(brakesIssue.x.partName).toBe("Brakes");
     expect(impellerIssue.x.equipmentLabel).toBe("");
   });
 
-  it("lists the issues on the equipment and the part they name", () => {
+  it("lists the issues on the equipment, and on each part they have a line for, done or not", () => {
     expect(brakesIssue.equipment?.issues).toEqual([brakesIssue]);
-    expect(brakesIssue.part?.issues).toEqual([brakesIssue]);
-    expect(impellerIssue.part?.issues).toEqual([impellerIssue]);
+    expect(brakesIssue.work[0].part.issues).toEqual([brakesIssue]);
+    expect(impellerIssue.work[0].part.issues).toEqual([impellerIssue]);
   });
 });
 
@@ -164,7 +169,6 @@ describe("buildEquipmentGraph: work lines", () => {
       issueId: "leak",
       requestId: "req1",
       equipmentKey: "rig8",
-      partKey: "swivel",
       partWork: [
         { partKey: "swivel", equipmentKey: "rig8", workType: "replaced", performedOn: "2026-01-10" },
         { partKey: "swivel", equipmentKey: "rig8", workType: "replaced", performedOn: "2026-06-20" },
@@ -175,7 +179,6 @@ describe("buildEquipmentGraph: work lines", () => {
       issueId: "spreader",
       requestId: "req1",
       classKey: "pushSpreader",
-      partKey: "impeller",
       partWork: [{ partKey: "impeller", workType: "replaced", performedOn: "2026-06-22" }],
     }),
     issueDoc({
@@ -258,7 +261,6 @@ describe("buildEquipmentGraph: equipment-less work, by design", () => {
       issueId: "impellerBroke",
       requestId: "req1",
       classKey: "pushSpreader",
-      partKey: "impeller",
       closedOn: "2026-05-05",
       partWork: [{ partKey: "impeller", workType: "replaced", performedOn: "2026-05-05" }],
     }),
@@ -266,7 +268,6 @@ describe("buildEquipmentGraph: equipment-less work, by design", () => {
       issueId: "rigLeak",
       requestId: "req1",
       equipmentKey: "rig8",
-      partKey: "swivel",
       partWork: [
         { partKey: "swivel", equipmentKey: "rig8", workType: "replaced", performedOn: "2026-05-06" },
       ],
@@ -284,7 +285,7 @@ describe("buildEquipmentGraph: equipment-less work, by design", () => {
   it("resolves a class-only issue to its class, with no equipment or part needed", () => {
     const wontStart = issueByKey("wontStart");
     expect(wontStart.equipment).toBeNull();
-    expect(wontStart.part).toBeNull();
+    expect(wontStart.work).toEqual([]);
     expect(wontStart.class?.classKey).toBe("pushSpreader");
   });
 
@@ -357,7 +358,7 @@ describe("buildEquipmentGraph: keys that point at nothing (defensive)", () => {
   // data, not a normal state. The graph skips what it cannot find instead of throwing.
   const requests = [requestDoc({ requestId: "req1" })];
   const issues = [
-    issueDoc({ issueId: "orphan", requestId: "missingRequest", equipmentKey: "gone", partKey: "alsoGone" }),
+    issueDoc({ issueId: "orphan", requestId: "missingRequest", equipmentKey: "gone" }),
     issueDoc({ issueId: "orphanClass", requestId: "req1", classKey: "goneClass" }),
     issueDoc({
       issueId: "badLines",
@@ -377,11 +378,10 @@ describe("buildEquipmentGraph: keys that point at nothing (defensive)", () => {
     issueDocs: issues,
   });
 
-  it("builds an issue whose request, equipment and part are missing, with nulls", () => {
+  it("builds an issue whose request and equipment are missing, with nulls", () => {
     const orphan = graph.issues.find((issue) => issue.issueId === "orphan")!;
     expect(orphan.request).toBeNull();
     expect(orphan.equipment).toBeNull();
-    expect(orphan.part).toBeNull();
     expect(orphan.class).toBeNull();
   });
 
@@ -411,5 +411,46 @@ describe("buildEquipmentGraph: keys that point at nothing (defensive)", () => {
     });
     const truck8 = noClass.equipment.find((item) => item.equipmentKey === "truck8")!;
     expect(truck8.x.label).toBe("8");
+  });
+});
+
+describe("buildEquipmentGraph: an issue on a part through its lines", () => {
+  const requests = [requestDoc({ requestId: "req1" })];
+  const issues = [
+    issueDoc({
+      issueId: "twoLines",
+      requestId: "req1",
+      equipmentKey: "rig8",
+      partWork: [
+        { partKey: "swivel", equipmentKey: "rig8", workType: "replaced", performedOn: "2026-05-01" },
+        { partKey: "swivel", equipmentKey: "rig8", workType: "fixed", performedOn: "2026-05-02" },
+        { partKey: "hoseReel", equipmentKey: "rig8", performedOn: "2026-05-02" },
+      ],
+    }),
+    issueDoc({
+      issueId: "other",
+      requestId: "req1",
+      equipmentKey: "rig8",
+      partWork: [{ partKey: "swivel", equipmentKey: "rig8", workType: "fixed", performedOn: "2026-05-03" }],
+    }),
+  ];
+  const graph = buildEquipmentGraph({
+    classDocs: classes,
+    partDocs: parts,
+    equipmentDocs: equipment,
+    requestDocs: requests,
+    issueDocs: issues,
+  });
+  const partByKey = (partKey: string) => graph.parts.find((part) => part.partKey === partKey)!;
+
+  it("lists an issue once on a part, however many lines it has there", () => {
+    expect(partByKey("swivel").issues.map((issue) => issue.issueId)).toEqual(["twoLines", "other"]);
+  });
+
+  it("lists an issue on a part it only names (no work type yet), without counting it as work done", () => {
+    const hoseReel = partByKey("hoseReel");
+    expect(hoseReel.issues.map((issue) => issue.issueId)).toEqual(["twoLines"]);
+    expect(hoseReel.work).toHaveLength(1);
+    expect(hoseReel.work[0].workType).toBeUndefined();
   });
 });

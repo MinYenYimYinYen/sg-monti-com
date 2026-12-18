@@ -1,4 +1,5 @@
-import { isSameIssueContent } from "@/app/equipment/maintenanceIssue/maintenanceIssueLogic";
+import { PART_WORK_TYPES } from "@/app/equipment/maintenanceIssue/maintenanceIssueConst";
+import { isSameIssueContent, workFieldProblem } from "@/app/equipment/maintenanceIssue/maintenanceIssueLogic";
 import type {
   MaintenanceIssueDoc,
   PartWork,
@@ -20,6 +21,7 @@ export type WorkLineDraft = {
   vendor: string;
   price: string;
   performedOn: string;
+  partWorkComment: string;
 };
 
 /** An issue as Kevin is editing it. Nothing here is stored until Save. */
@@ -27,18 +29,17 @@ export type IssueDraft = {
   issueId: string;
   requestId: string;
   target: TargetValue | null;
-  partKey: string;
-  shopComment: string;
+  issueComment: string;
   partWork: WorkLineDraft[];
 };
 
 type StoredIssue = Pick<
   MaintenanceIssueDoc,
-  "issueId" | "requestId" | "equipmentKey" | "classKey" | "partKey" | "shopComment" | "partWork"
+  "issueId" | "requestId" | "equipmentKey" | "classKey" | "issueComment" | "partWork"
 >;
 
 export function newIssueDraft({ issueId, requestId }: { issueId: string; requestId: string }): IssueDraft {
-  return { issueId, requestId, target: null, partKey: "", shopComment: "", partWork: [] };
+  return { issueId, requestId, target: null, issueComment: "", partWork: [] };
 }
 
 function lineFromWork(work: PartWork, lineId: string): WorkLineDraft {
@@ -46,10 +47,11 @@ function lineFromWork(work: PartWork, lineId: string): WorkLineDraft {
     lineId,
     partKey: work.partKey,
     equipmentKey: work.equipmentKey ?? "",
-    workType: work.workType,
+    workType: work.workType ?? "",
     vendor: work.vendor ?? "",
     price: work.price === undefined ? "" : String(work.price),
     performedOn: work.performedOn,
+    partWorkComment: work.partWorkComment ?? "",
   };
 }
 
@@ -63,15 +65,14 @@ export function draftFromIssue(issue: StoredIssue): IssueDraft {
       : issue.classKey
         ? { kind: "class", key: issue.classKey }
         : null,
-    partKey: issue.partKey ?? "",
-    shopComment: issue.shopComment,
+    issueComment: issue.issueComment,
     partWork: issue.partWork.map((work, index) => lineFromWork(work, `${issue.issueId}:${index}`)),
   };
 }
 
 /**
- * A fresh line, filled in with what is already known: the issue's equipment, today, and the issue's
- * part on the first line. The work type is left for Kevin to choose.
+ * A fresh line, filled in with what is already known: the issue's equipment and today. The part and
+ * the work type are left for Kevin to choose.
  */
 export function newWorkLine({
   draft,
@@ -84,19 +85,20 @@ export function newWorkLine({
 }): WorkLineDraft {
   return {
     lineId,
-    partKey: draft.partWork.length === 0 ? draft.partKey : "",
+    partKey: "",
     equipmentKey: draft.target?.kind === "equipment" ? draft.target.key : "",
     workType: "",
     vendor: "",
     price: "",
     performedOn: today,
+    partWorkComment: "",
   };
 }
 
 /**
- * Points the draft at a new target. The part is cleared (it belonged to the old class), and a work
- * line that was on the old equipment, or on none, follows to the new equipment. A line on some other
- * (nested) equipment is left alone.
+ * Points the draft at a new target. A work line that was on the old equipment, or on none, follows to
+ * the new equipment. A line on some other (nested) equipment is left alone; a part from the old class
+ * stays and shows the different-class note.
  */
 export function retargetDraft(draft: IssueDraft, next: TargetValue | null): IssueDraft {
   const oldEquipment = draft.target?.kind === "equipment" ? draft.target.key : "";
@@ -104,7 +106,6 @@ export function retargetDraft(draft: IssueDraft, next: TargetValue | null): Issu
   return {
     ...draft,
     target: next,
-    partKey: "",
     partWork: draft.partWork.map((line) =>
       line.equipmentKey === oldEquipment ? { ...line, equipmentKey: newEquipment } : line,
     ),
@@ -114,6 +115,33 @@ export function retargetDraft(draft: IssueDraft, next: TargetValue | null): Issu
 function parsePrice(text: string): number | undefined {
   const trimmed = text.trim();
   return trimmed === "" ? undefined : Number(trimmed);
+}
+
+/** A line's vendor and price as a save would send them: only what its work type takes, and only if filled in. */
+function relevantVendorAndPrice(line: WorkLineDraft): { vendor?: string; price?: number } {
+  if (!line.workType) return {};
+  const { vendor: vendorUse, price: priceUse } = PART_WORK_TYPES[line.workType];
+  const vendor = line.vendor.trim();
+  const price = parsePrice(line.price);
+  return {
+    ...(vendorUse !== "none" && vendor ? { vendor } : {}),
+    ...(priceUse !== "none" && price !== undefined ? { price } : {}),
+  };
+}
+
+/**
+ * Switches a line's work type, or clears it with "" (no type chosen yet). The vendor and price are
+ * cleared when the new type does not take them.
+ */
+export function changeWorkType(line: WorkLineDraft, workType: PartWorkType | ""): WorkLineDraft {
+  if (!workType) return { ...line, workType: "", vendor: "", price: "" };
+  const { vendor, price } = PART_WORK_TYPES[workType];
+  return {
+    ...line,
+    workType,
+    vendor: vendor === "none" ? "" : line.vendor,
+    price: price === "none" ? "" : line.price,
+  };
 }
 
 /**
@@ -127,18 +155,16 @@ export function draftToSaveParams(draft: IssueDraft): SaveMaintenanceIssueParams
     requestId: draft.requestId,
     ...(target?.kind === "equipment" ? { equipmentKey: target.key } : {}),
     ...(target?.kind === "class" ? { classKey: target.key } : {}),
-    ...(draft.partKey ? { partKey: draft.partKey } : {}),
-    shopComment: draft.shopComment.trim(),
+    issueComment: draft.issueComment.trim(),
     partWork: draft.partWork.map((line) => {
-      const vendor = line.vendor.trim();
-      const price = parsePrice(line.price);
+      const partWorkComment = line.partWorkComment.trim();
       return {
         partKey: line.partKey,
         ...(line.equipmentKey ? { equipmentKey: line.equipmentKey } : {}),
-        workType: line.workType as PartWorkType,
-        ...(vendor ? { vendor } : {}),
-        ...(price !== undefined ? { price } : {}),
+        ...(line.workType ? { workType: line.workType } : {}),
+        ...relevantVendorAndPrice(line),
         performedOn: line.performedOn,
+        ...(partWorkComment ? { partWorkComment } : {}),
       };
     }),
   };
@@ -156,12 +182,18 @@ export function issueDraftProblem(draft: IssueDraft): string | null {
   for (const [index, line] of draft.partWork.entries()) {
     const label = `Work line ${index + 1}`;
     if (!line.partKey) return `${label} needs a part.`;
-    if (!line.workType) return `${label}: choose fixed or replaced.`;
     if (!dateStrings.isDateString(line.performedOn)) return `${label} needs a date.`;
     const price = parsePrice(line.price);
     if (price !== undefined && !(Number.isFinite(price) && price >= 0)) {
       return `${label}: the price must be a number, 0 or more.`;
     }
+    const { vendor, price: relevantPrice } = relevantVendorAndPrice(line);
+    const fieldProblem = workFieldProblem({
+      workType: line.workType || undefined,
+      hasVendor: vendor !== undefined,
+      hasPrice: relevantPrice !== undefined,
+    });
+    if (fieldProblem) return `${label}: ${fieldProblem}`;
   }
   return null;
 }

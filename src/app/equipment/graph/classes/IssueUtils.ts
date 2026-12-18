@@ -16,8 +16,4 @@ export class IssueUtils {
   get equipmentLabel(): string {
     return this.issue.equipment?.x.label ?? "";
   }
-
-  get partName(): string {
-    return this.issue.part?.name ?? "";
-  }
 }

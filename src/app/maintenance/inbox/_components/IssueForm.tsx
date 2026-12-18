@@ -8,6 +8,12 @@ import { useKioskSignInDialog } from "@/app/equipment/_components/KioskSignIn";
 import { equipmentClassSelect } from "@/app/equipment/equipmentClass/equipmentClassSelect";
 import { equipmentGraphSelect } from "@/app/equipment/graph/equipmentGraphSelect";
 import type { MaintenanceIssue, Part } from "@/app/equipment/graph/graphTypes";
+import {
+  PART_WORK_TYPE_ORDER,
+  PART_WORK_TYPES,
+  type WorkFieldUse,
+} from "@/app/equipment/maintenanceIssue/maintenanceIssueConst";
+import { issueCloseProblem } from "@/app/equipment/maintenanceIssue/maintenanceIssueLogic";
 import type {
   SaveMaintenanceIssueParams,
   SetIssueClosedParams,
@@ -17,6 +23,7 @@ import { DeleteButton } from "@/app/maintenance/inbox/_components/DeleteButton";
 import { TargetPicker } from "@/app/maintenance/inbox/_components/TargetPicker";
 import { filterPartPaths, partPathLabel, partsForClass } from "@/app/maintenance/inbox/_lib/inboxLogic";
 import {
+  changeWorkType,
   draftFromIssue,
   draftToSaveParams,
   isDraftDirty,
@@ -30,7 +37,7 @@ import {
 import { inboxWorkspaceActions } from "@/app/maintenance/inbox/inboxWorkspaceSlice";
 import { inboxWorkspaceSelect } from "@/app/maintenance/inbox/inboxWorkspaceSelect";
 import { pickEquipmentForIssue, pickPartForIssue } from "@/app/maintenance/inbox/inboxWorkspaceThunks";
-import { partPathNeedsCreate } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
+import { partPathNeedsCreate, type TargetValue } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
 import type { Created, CreateRequest } from "@/app/maintenance/inbox/_components/CreateDialog";
 import type { Creators } from "@/app/maintenance/inbox/useCreateOnTheFly";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
@@ -59,8 +66,9 @@ type IssueFormProps = {
 
 /**
  * One issue: what it is about (a piece of equipment or a whole class, chosen in one two-column
- * picker), an optional part, Kevin's comment, and the work done (any number of lines, added with
- * "Add part"). Exactly one of equipment or class is ever sent, whichever column the choice came from.
+ * picker), the parts worked on (any number of lines, added with "Add Part": a part is only ever named
+ * on a line, and a line with no work type yet is a diagnosed part not yet worked on), and Kevin's
+ * notes. Exactly one of equipment or class is ever sent, whichever column the choice came from.
  * The fields are in the same order on screen and in the page, so Tab walks them top to bottom.
  *
  * Edits live in the Redux draft (`inboxWorkspace.issueDrafts`), not in this component. A form with no
@@ -88,17 +96,25 @@ export function IssueForm({ requestId, issueId, issue, save, setClosed, creators
     [issue, issueId, requestId],
   );
   const draft = storedDraft ?? cleanDraft;
-  const { target, partKey, shopComment } = draft;
+  const { target, issueComment } = draft;
 
   const canWrite = allows(can.maintenanceIssues.write);
-  // What the delete dialog calls this issue: the start of the comment.
-  const issueLabel = issue?.shopComment.trim().slice(0, 40) || "this issue";
+  // What the delete dialog calls this issue: the start of the notes.
+  const issueLabel = issue?.issueComment.trim().slice(0, 40) || "this issue";
   const readOnly = !canWrite || isSaving;
   const isDirty = isDraftDirty(draft, issue);
   const problem = issueDraftProblem(draft);
+  // Closing acts on the stored issue: every part named on it needs what was done.
+  const closeProblem = issue ? issueCloseProblem(issue) : null;
 
   function edit(next: IssueDraft) {
     dispatch(inboxWorkspaceActions.setIssueDraft(next));
+  }
+
+  /** The manage panel follows what Kevin chooses, so tell it. Also when he reopens the picker. */
+  function syncPanel(next: TargetValue) {
+    if (next.kind === "equipment") dispatch(pickEquipmentForIssue(next.key));
+    else dispatch(inboxWorkspaceActions.pickedClass(next.key));
   }
 
   // The class the issue is about, so the part lists can narrow to it and new parts land in it.
@@ -132,7 +148,7 @@ export function IssueForm({ requestId, issueId, issue, save, setClosed, creators
     return (
       <div className="flex items-start gap-2 rounded-md border border-border bg-card px-4 py-3">
         <Check className="mt-0.5 size-4 shrink-0 text-green-600 dark:text-green-500" aria-label="Closed" />
-        <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm">{issue.shopComment || "No comment."}</p>
+        <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm">{issue.issueComment || "No notes."}</p>
         {canWrite && (
           <Button type="button" size="sm" variant="outline" disabled={isSaving} onClick={() => handleSetClosed(false)}>
             Re-open
@@ -153,30 +169,13 @@ export function IssueForm({ requestId, issueId, issue, save, setClosed, creators
           value={target}
           onChange={(next) => {
             edit(retargetDraft(draft, next));
-            // The manage panel follows what Kevin chooses, so tell it.
-            if (next?.kind === "equipment") dispatch(pickEquipmentForIssue(next.key));
-            else if (next?.kind === "class") dispatch(inboxWorkspaceActions.pickedClass(next.key));
+            if (next) syncPanel(next);
           }}
+          onOpen={syncPanel}
           equipment={equipment}
           classes={classes}
           requestCreate={requestCreate}
           disabled={readOnly}
-        />
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`part-pick-${issueId}`}>Part (optional)</Label>
-        <PartPicker
-          id={`part-pick-${issueId}`}
-          value={partKey}
-          classKey={resolvedClassKey}
-          parts={parts}
-          requestCreate={requestCreate}
-          disabled={readOnly || !resolvedClassKey}
-          onChange={(next) => {
-            edit({ ...draft, partKey: next });
-            if (next) dispatch(pickPartForIssue(next));
-          }}
         />
       </div>
 
@@ -215,11 +214,11 @@ export function IssueForm({ requestId, issueId, issue, save, setClosed, creators
       </div>
 
       <div className="flex flex-col gap-1">
-        <Label htmlFor={`comment-${issueId}`}>Shop comment</Label>
+        <Label htmlFor={`comment-${issueId}`}>Notes</Label>
         <Textarea
           id={`comment-${issueId}`}
-          value={shopComment}
-          onChange={(event) => edit({ ...draft, shopComment: event.target.value })}
+          value={issueComment}
+          onChange={(event) => edit({ ...draft, issueComment: event.target.value })}
           disabled={readOnly}
         />
       </div>
@@ -227,6 +226,7 @@ export function IssueForm({ requestId, issueId, issue, save, setClosed, creators
       {canWrite && (
         <div className="flex flex-col gap-2">
           {problem && (isDirty || !issue) && <p className="text-xs text-muted-foreground">{problem}</p>}
+          {closeProblem && !isDirty && <p className="text-xs text-muted-foreground">{closeProblem}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={!!problem || !isDirty || isSaving} onClick={handleSave}>
               Save issue
@@ -247,8 +247,8 @@ export function IssueForm({ requestId, issueId, issue, save, setClosed, creators
                 variant="primary"
                 intensity="ghost"
                 className="ml-auto"
-                disabled={isDirty || isSaving}
-                title={isDirty ? "Save or discard your changes first." : undefined}
+                disabled={isDirty || isSaving || closeProblem !== null}
+                title={isDirty ? "Save or discard your changes first." : (closeProblem ?? undefined)}
                 onClick={() => handleSetClosed(true)}
               >
                 Close issue
@@ -277,6 +277,7 @@ type PartPickerProps = {
 
 /** A part picked by its path ("Hose reel > Swivel"), or made on the fly from typed text. */
 function PartPicker({ id, value, classKey, parts, requestCreate, disabled, onChange }: PartPickerProps) {
+  const dispatch = useAppDispatch();
   const options = partsForClass(parts, classKey)
     .filter((part) => !part.retired || part.partKey === value)
     .map((part) => ({ value: part.partKey, label: partPathLabel(part) }));
@@ -292,12 +293,18 @@ function PartPicker({ id, value, classKey, parts, requestCreate, disabled, onCha
         options={options}
         value={value}
         onChange={onChange}
-        placeholder={classKey ? "Pick a part, or type Wheels > Back Left > Tire" : "Pick equipment or a class first"}
-        allowClear
+        placeholder={
+          classKey ? "Pick a part (hint: Pump > Diaphragm > Hose Clamp)" : "Pick equipment or a class first"
+        }
         onCreate={async (text) => (await requestCreate({ kind: "part", text, classKey }))?.key ?? null}
         filter={filterPartPaths}
         shouldCreate={(text) => partPathNeedsCreate(text, classKey, parts)}
         createOnEnter={(text) => text.includes(">")}
+        // Reopening brings the panel back to this part, and starts the search on its path, selected.
+        onOpen={() => {
+          if (value) dispatch(pickPartForIssue(value));
+        }}
+        prefillChosen
         disabled={disabled}
       />
       {outsideClass && (
@@ -320,13 +327,21 @@ type WorkLineRowProps = {
   onRemove: () => void;
 };
 
-/** One line of work: the part, fixed or replaced, the day, and an optional vendor and price. */
+/**
+ * One line of work, on a pale green card so each part stands apart: the part, what was done (none
+ * chosen at first: the part is only named so far; click the chosen type again to clear it), the day,
+ * the vendor and price when that kind of work takes them (`PART_WORK_TYPES`: a repair or service has
+ * neither, a replacement may, and a vendor repair must), and notes on this part's work. The remove
+ * button is the way to drop a line, so the picker has no clear button of its own.
+ */
 function WorkLineRow({ issueId, line, number, classKey, parts, requestCreate, disabled, onChange, onRemove }: WorkLineRowProps) {
   const dispatch = useAppDispatch();
   const rowId = `${issueId}-${line.lineId}`;
+  const use = line.workType ? PART_WORK_TYPES[line.workType] : null;
+  const suffix = (field: WorkFieldUse) => (field === "required" ? " (required)" : "");
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-3">
+    <div className="flex flex-col gap-2 rounded-md border border-accent/30 bg-accent/10 p-3">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <PartPicker
@@ -350,7 +365,7 @@ function WorkLineRow({ issueId, line, number, classKey, parts, requestCreate, di
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex gap-1" role="group" aria-label={`Work line ${number} type`}>
-          {(["fixed", "replaced"] as const).map((workType) => (
+          {PART_WORK_TYPE_ORDER.map((workType) => (
             <Button
               key={workType}
               type="button"
@@ -359,9 +374,9 @@ function WorkLineRow({ issueId, line, number, classKey, parts, requestCreate, di
               intensity={line.workType === workType ? "solid" : "ghost"}
               disabled={disabled}
               aria-pressed={line.workType === workType}
-              onClick={() => onChange({ ...line, workType })}
+              onClick={() => onChange(changeWorkType(line, line.workType === workType ? "" : workType))}
             >
-              {workType === "fixed" ? "Fixed" : "Replaced"}
+              {PART_WORK_TYPES[workType].label}
             </Button>
           ))}
         </div>
@@ -378,30 +393,46 @@ function WorkLineRow({ issueId, line, number, classKey, parts, requestCreate, di
             onChange={(event) => onChange({ ...line, performedOn: event.target.value })}
           />
         </div>
-        <div className="flex min-w-32 flex-1 flex-col gap-1">
-          <Label htmlFor={`line-vendor-${rowId}`} className="text-xs">
-            Vendor
-          </Label>
-          <Input
-            id={`line-vendor-${rowId}`}
-            value={line.vendor}
-            disabled={disabled}
-            onChange={(event) => onChange({ ...line, vendor: event.target.value })}
-          />
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={`line-price-${rowId}`} className="text-xs">
-            Price
-          </Label>
-          <Input
-            id={`line-price-${rowId}`}
-            className="w-28"
-            inputMode="decimal"
-            value={line.price}
-            disabled={disabled}
-            onChange={(event) => onChange({ ...line, price: event.target.value })}
-          />
-        </div>
+        {use && use.vendor !== "none" && (
+          <div className="flex min-w-32 flex-1 flex-col gap-1">
+            <Label htmlFor={`line-vendor-${rowId}`} className="text-xs">
+              Vendor{suffix(use.vendor)}
+            </Label>
+            <Input
+              id={`line-vendor-${rowId}`}
+              value={line.vendor}
+              disabled={disabled}
+              onChange={(event) => onChange({ ...line, vendor: event.target.value })}
+            />
+          </div>
+        )}
+        {use && use.price !== "none" && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`line-price-${rowId}`} className="text-xs">
+              Price{suffix(use.price)}
+            </Label>
+            <Input
+              id={`line-price-${rowId}`}
+              className="w-28"
+              inputMode="decimal"
+              value={line.price}
+              disabled={disabled}
+              onChange={(event) => onChange({ ...line, price: event.target.value })}
+            />
+          </div>
+        )}
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={`line-notes-${rowId}`} className="text-xs">
+          Part Notes
+        </Label>
+        <Textarea
+          id={`line-notes-${rowId}`}
+          rows={2}
+          value={line.partWorkComment}
+          disabled={disabled}
+          onChange={(event) => onChange({ ...line, partWorkComment: event.target.value })}
+        />
       </div>
     </div>
   );

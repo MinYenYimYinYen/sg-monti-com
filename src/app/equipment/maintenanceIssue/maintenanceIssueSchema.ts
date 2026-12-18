@@ -1,19 +1,32 @@
 import { z } from "zod";
 import { dateStrings } from "@/lib/primatives/dates/dateStrings";
+import { PART_WORK_TYPE_KEYS } from "@/app/equipment/maintenanceIssue/maintenanceIssueConst";
+import { workFieldProblem } from "@/app/equipment/maintenanceIssue/maintenanceIssueLogic";
 import type { SaveMaintenanceIssueParams, SetIssueClosedParams } from "@/app/equipment/maintenanceIssue/MaintenanceIssueTypes";
 
 // The route trusts nothing in the body.
 
 const dayString = z.string().refine((value) => dateStrings.isDateString(value), "A day is written yyyy-MM-dd.");
 
-const partWorkSchema = z.object({
-  partKey: z.uuid(),
-  equipmentKey: z.uuid().optional(),
-  workType: z.enum(["fixed", "replaced"]),
-  vendor: z.string().trim().min(1).optional(),
-  price: z.number().nonnegative().optional(),
-  performedOn: dayString,
-});
+const partWorkSchema = z
+  .object({
+    partKey: z.uuid(),
+    equipmentKey: z.uuid().optional(),
+    workType: z.enum(PART_WORK_TYPE_KEYS).optional(),
+    vendor: z.string().trim().min(1).optional(),
+    price: z.number().nonnegative().optional(),
+    performedOn: dayString,
+    partWorkComment: z.string().trim().min(1).optional(),
+  })
+  // The work type decides which of vendor and price a line takes.
+  .superRefine((work, context) => {
+    const problem = workFieldProblem({
+      workType: work.workType,
+      hasVendor: work.vendor !== undefined,
+      hasPrice: work.price !== undefined,
+    });
+    if (problem) context.addIssue({ code: "custom", message: problem });
+  });
 
 const saveParamsSchema = z
   .object({
@@ -21,8 +34,7 @@ const saveParamsSchema = z
     requestId: z.uuid(),
     equipmentKey: z.uuid().optional(),
     classKey: z.uuid().optional(),
-    partKey: z.uuid().optional(),
-    shopComment: z.string().trim(),
+    issueComment: z.string().trim(),
     partWork: z.array(partWorkSchema),
   })
   // The class comes from the equipment when there is one, so naming both could only let them disagree.

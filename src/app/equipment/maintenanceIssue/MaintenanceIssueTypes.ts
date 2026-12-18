@@ -1,7 +1,9 @@
 import { CreatedUpdated } from "@/lib/mongoose/mongooseTypes";
 import type { SubmitterCredentials } from "@/app/equipment/maintenanceRequest/MaintenanceRequestTypes";
+import type { PART_WORK_TYPE_KEYS } from "@/app/equipment/maintenanceIssue/maintenanceIssueConst";
 
-export type PartWorkType = "fixed" | "replaced";
+/** What was done to a part. `PART_WORK_TYPES` in the Const file says which fields each one takes. */
+export type PartWorkType = (typeof PART_WORK_TYPE_KEYS)[number];
 
 /**
  * One line of work Kevin did, embedded in the issue that prompted it. Stored once, here, so the
@@ -14,15 +16,19 @@ export type PartWorkType = "fixed" | "replaced";
  * A `partKey` whose class differs from the equipment's class is a warning in the work-entry UI,
  * never a save error.
  *
- * `performedOn` is a calendar day (`yyyy-MM-dd`).
+ * `workType` is left out until Kevin chooses it: a line with only a part says "this part is the
+ * problem, nothing done yet". It saves that way but blocks closing the issue (`issueCloseProblem`).
+ * Vendor and price need a type that takes them. `partWorkComment` is a note on this part's work,
+ * left out when blank. `performedOn` is a calendar day (`yyyy-MM-dd`), today when the line is added.
  */
 export type PartWork = {
   partKey: string;
   equipmentKey?: string;
-  workType: PartWorkType;
+  workType?: PartWorkType;
   vendor?: string;
   price?: number;
   performedOn: string;
+  partWorkComment?: string;
 };
 
 /**
@@ -33,10 +39,11 @@ export type PartWork = {
  * tell apart (a shop number or a serial); unnumbered equipment, such as push spreaders, is named by
  * its class instead, which still gives a history for the whole class. When equipment is named its
  * class comes from the equipment, so `classKey` is never stored beside it and cannot disagree.
- * `partKey` is an optional refinement of what is broken; a part whose class differs from the issue's
- * is a warning in the UI, never a save error. Keys point by key only, never by type.
+ * Keys point by key only, never by type.
  *
- * `partWork` says what was done. `closedOn` is a calendar day (`yyyy-MM-dd`); an issue without one
+ * `partWork` is where parts live: each line names a part, and what was done to it once that is known
+ * (a part with no type yet is the problem part, not yet worked on). There is no issue-level part.
+ * `issueComment` is Kevin's notes on the issue as a whole. `closedOn` is a calendar day (`yyyy-MM-dd`); an issue without one
  * is open. `closedBySaId` is who closed it. Both move only through `setClosed` (re-opening removes
  * both, no closure history is kept), never through `save`. The request's own status is stored on the
  * request and does not follow its issues.
@@ -46,8 +53,7 @@ export type MaintenanceIssueDoc = CreatedUpdated & {
   requestId: string;
   equipmentKey?: string;
   classKey?: string;
-  partKey?: string;
-  shopComment: string;
+  issueComment: string;
   closedOn?: string;
   closedBySaId?: string;
   partWork: PartWork[];
@@ -63,8 +69,7 @@ export type SaveMaintenanceIssueParams = {
   requestId: string;
   equipmentKey?: string;
   classKey?: string;
-  partKey?: string;
-  shopComment: string;
+  issueComment: string;
   partWork: PartWork[];
 };
 

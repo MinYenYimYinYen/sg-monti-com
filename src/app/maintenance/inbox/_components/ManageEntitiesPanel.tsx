@@ -38,8 +38,8 @@ export function ManageEntitiesPanel({ saveEquipment, saveEquipmentClass, savePar
         <div className="shrink-0 px-4 pt-4 pb-2">
           <Tabs value={tab} onValueChange={(next) => dispatch(inboxWorkspaceActions.setManageTab(next as ManageTab))}>
             <TabsList>
-              <TabsTrigger value="equipment">Equipment</TabsTrigger>
               <TabsTrigger value="classes">Equipment Classes</TabsTrigger>
+              <TabsTrigger value="equipment">Equipment</TabsTrigger>
               <TabsTrigger value="parts">Parts</TabsTrigger>
             </TabsList>
           </Tabs>
