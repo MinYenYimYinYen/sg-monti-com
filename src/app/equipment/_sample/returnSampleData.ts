@@ -5,4 +5,4 @@
  * `src/planning/equipment/90_cleanupPhase.md`) to use real data. One flag for all five routes, so they
  * can never be half real and half sample.
  */
-export const returnSampleData: boolean = true;
+export const returnSampleData: boolean = false;

@@ -23,7 +23,7 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 | 17 | Can a closed request be reopened? | No: `setStatus` refuses leaving closed. Kevin may want it after closing by mistake | When Kevin asks |
 | 18 | Should saving the first issue on a submitted request acknowledge it? | No: Acknowledge is a button only | When using 5e by hand |
 | 19 | Should Acknowledge record who (`acknowledgedBySaId`, credentials on a kiosk)? Closing a request now does: `closedBySaId`, kiosk sign-in (decided 2026-12-18) | Acknowledge is not signed; only its time is recorded | If acknowledging ever needs an author |
-| 16 | Does Enter in the part picker feel right? | With a `>` in the text Enter creates what is missing (or picks the exact part); without it Enter picks the highlighted row. Unchecked in a browser, including that cmdk lets the Enter through while a row is highlighted | When 5c is tried by hand |
+| 16 | Does Enter in the part picker feel right? | With a `>` in the text Enter creates what is missing (or picks the exact part); without it Enter picks the highlighted row. The picker has been used in the browser with no complaint; reopening it now starts with the chosen path typed and selected | Close it if the real-world test finds nothing |
 
 ## Answered
 
@@ -43,3 +43,6 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 | A14 | Is a request's status derived or stored? | Stored on the request: submitted, acknowledged, closed. "In process" is inferred (acknowledged with issues), never saved. Closing is explicit. Replaces A10's derived status | 2026-12-17, user |
 | A13 | Closing an issue: record who? | Yes. Add `closedBySaId?` to the issue; on a kiosk session the closer's credentials are required, as when filing a request | 2026-12-17, user |
 | A12 | What is the fallback for equipment with no shop number or serial (push spreaders)? Should `equipmentId` be optional, or is a spreader a part? | Neither. Every issue names exactly one of `equipmentKey` or `classKey`; equipment's class wins, so `classKey` is never stored beside it. `Equipment` stays strict, no placeholder records. Class history derives from parts and issues of the class | 2026-12-16, user |
+| A15 | Is the part recorded on the issue (what is broken) or on the work line (what was worked on)? | On the work line only. The issue-level `partKey` was removed: it was written twice and could drift from the line | 2026-12-18, user |
+| A16 | Which work types, and what does each take? | `fixed`, `serviced` (routine: lubricate, clean, adjust), `replaced`, `vendorRepair`, with the `PART_WORK_TYPES` table deciding vendor and price (a vendor repair requires both). The type is optional so a diagnosed part can be named before the work is done; closing an issue needs every line typed | 2026-12-18, user |
+| A17 | What are the comment fields? | `shopComment` became `issueComment`, labelled Notes; each work line also has `partWorkComment`, labelled Part Notes | 2026-12-18, user |

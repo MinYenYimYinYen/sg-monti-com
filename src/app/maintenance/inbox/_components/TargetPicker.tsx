@@ -40,7 +40,7 @@ type TargetPickerProps = {
  *
  * Opening with something already chosen types its label into the search, selected, with its own row
  * highlighted in its own column (`targetPrefill`), so typing replaces it and Enter or Tab straight
- * through keeps it. Choosing what is already chosen changes nothing: a change would clear the part.
+ * through keeps it. Choosing what is already chosen changes nothing, so a re-pick does not rewrite the draft.
  */
 export function TargetPicker({ id, value, onChange, onOpen, equipment, classes, requestCreate, disabled = false }: TargetPickerProps) {
   const [open, setOpen] = useState(false);

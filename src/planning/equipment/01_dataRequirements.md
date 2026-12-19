@@ -61,7 +61,7 @@ src/app/
 - A `retired` flag is preferred over deleting. `retired?` exists on equipment, parts and classes: it hides the record from pickers and lists unless it is the current choice, and duplicate checks still count it. A save that omits it clears it.
 
 **maintenanceRequest**
-- `MaintenanceRequestDoc`: `requestId`, `techComment` (plain text), `reportedBySaId`, `status?` (`submitted | acknowledged | closed`, missing reads as submitted), `acknowledgedAt?`, `closedAt?` (ISO instants set by the server). The note is filed once and never edited; a repeat save of the same key returns the stored request.
+- `MaintenanceRequestDoc`: `requestId`, `techComment` (plain text), `reportedBySaId`, `status?` (`submitted | acknowledged | closed`, missing reads as submitted), `acknowledgedAt?`, `closedAt?` (ISO instants set by the server), `closedBySaId?` (who closed it). The note is filed once and never edited; a repeat save of the same key returns the stored request.
 - Status is stored here, not derived: it is request metadata, and closing a note is Kevin's decision (he may have identified only some issues). Moves forward only (submitted, acknowledged, closed; a note may be closed straight from submitted) through `setStatus`. Closing records `closedBySaId` (on a kiosk session the closer's own login, checked for that one act and never stored; same helper as closing an issue). Acknowledging is not signed and records only `acknowledgedAt`.
 - **"In process"** is inferred at read time (`RequestUtils.status`): acknowledged and at least one issue. Never saved. A submitted request with issues stays submitted until Kevin acknowledges it.
 
@@ -88,14 +88,14 @@ src/app/
 Built like `makeCustomersSelector`: one selector wires everything with `Grouper` maps in three phases (builders, back-references, then `x` utility classes).
 
 - **Equipment:** `class`, `parent`, `equipments[]`, `partTree[]` (library parts that have work on this equipment, plus their ancestors, nested), `issues[]`, `work[]`.
-- **Part:** `class`, `parent`, `children[]`, `issues[]`, `work[]` (across all equipment).
+- **Part:** `class`, `parent`, `children[]`, `issues[]` (each issue with a line on this part, done or not, once), `work[]` (across all equipment; includes lines with no work type yet, which `isWorkDone` tells apart).
 - **PartWork:** `part`, `equipment | null`, `issue`.
-- **MaintenanceIssue:** `request`, `equipment | null`, `part | null`, `class | null` (equipment's class, else `classKey`; null only if that class is not loaded), `work[]`.
+- **MaintenanceIssue:** `request`, `equipment | null`, `class | null` (equipment's class, else `classKey`; null only if that class is not loaded), `work[]`.
 - **Class history** (for equipment without records): `workForClass` (work on parts of a class, across all equipment) and `issuesForClass` in `graph/_lib/workTree.ts`, and `workByClass` / `issuesByClass` maps in the selector. Classes stay plain `EquipmentClassDoc`.
 - **MaintenanceRequest:** `issues[]`, `x.status` (`submitted | acknowledged | in process | closed`), `x.allIssuesClosed`.
 - **`x` methods** answer questions on demand (`part.x.workSince(date)`, `part.x.workIncludingChildren()`), instead of one selector per question. One tree utility is shared by Equipment and Part nodes.
 - The graph rebuilds when any input changes. That is acceptable at hundreds of equipment and thousands of requests.
-- Kevin's inbox (requests by status) and issue table (equipment, part, `techComment` of the request) are derived from this graph, not stored.
+- Kevin's inbox (requests by status) and issue table (equipment, the parts on its lines, `techComment` of the request) are derived from this graph, not stored.
 
 ## Deletion
 
@@ -104,7 +104,7 @@ Deleting is for errant entries, not the normal workflow (retire instead). The ru
 | Event | Result |
 |---|---|
 | Equipment deleted | nested equipment cascades; an issue or work line on it or on its nested equipment blocks (prefer `retired`) |
-| Part deleted | child parts cascade; an issue or work line on it or on a child part blocks (prefer `retired`) |
+| Part deleted | child parts cascade; a work line on it or on a child part blocks, finished or not (prefer `retired`) |
 | Class deleted | its parts cascade; equipment of the class, an issue naming the class, or anything blocking a part blocks |
 | Request deleted | its issues cascade, with their embedded work lines (the explicit way to remove history) |
 | Issue deleted | nothing cascades or blocks; its work lines are embedded in it |
@@ -114,7 +114,7 @@ Each resource's `delete` capability gates its `assessRemove` and `remove` ops (s
 
 ## Access
 
-- **Capabilities:** one group, `equipment` (`src/permission/groups/equipment.ts`), with resources `equipmentClasses`, `parts`, `equipment`, `maintenanceRequests` and `maintenanceIssues`, each read/write. A new resource is held by superusers only until a bundle holds it.
+- **Capabilities:** one group, `equipment` (`src/permission/groups/equipment.ts`), with resources `equipmentClasses`, `parts`, `equipment`, `maintenanceRequests` and `maintenanceIssues`, each read/write/delete. A new resource is held by superusers only until a bundle holds it.
 - **Who holds what:** Kevin reads and writes classes, parts, equipment and issues. A tech files a request, which is a plain note, so needs only `maintenanceRequests.write` and no read access to the tree. Acknowledging and closing a request (`setStatus`) needs `maintenanceIssues.write`, so a tech cannot move a note's status (verbs are fixed at read/write/delete, so no separate triage verb). The `maintenanceRequest` and `maintenanceExecution` bundles are hard-coded last, once every feature exists (open question 8).
 - **Kiosk submission:** the shop PC is a shared kiosk user (`isKiosk`) holding `maintenanceRequests.write`. The session authorises; the author is whoever types their own credentials. The server decides from the user document (not a client flag): kiosk session means `credentials` are required on insert, verified without creating a session, the person must not be a kiosk or `mustChangePassword`, and must hold `maintenanceRequests.write`. Other sessions use the signed-in user. The stored field stays `reportedBySaId`. Credentials are never stored or logged. Closing an issue works the same way: on a kiosk session the closer's credentials are required, the closer must hold `maintenanceIssues.write`, and `closedBySaId` (authored history, kept when a user is deleted) names them.
 
