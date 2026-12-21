@@ -8,7 +8,7 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 
 | # | Question | Known so far | Settle in |
 |---|---|---|---|
-| 2 | How do duplicate Parts get cleaned up (typos from on-the-fly creation, "Swivle")? | Rename and retire now exist in the manage panel's editor (`05_EntityManagement.md`), which covers most typos. Likely a merge op that re-points issues and work lines (idea 6 in `05_EntityManagement.md`). Not needed yet | When real usage shows the need |
+| 2 | How do duplicate Parts get cleaned up (typos from on-the-fly creation, "Swivle")? | Rename and retire now exist in the manage panel's editor (`05_EntityManagement.md`), which covers most typos. Likely a merge op that re-points issues and work lines (idea 6 in `05_EntityManagement.md`, where the merge design for parts is recorded: gated on `parts.delete`, survivor keeps its name, no typed confirmation). Built 2026-12-19 for parts, not yet tried by hand; close this when it has been | When real usage shows the need |
 | 3 | Do replacement items need to be purchasable products (purchasing, inventory)? | Not decided, not needed yet. `src/app/inventory/` already uses "equipments" for the LoadoutBase product tree, a different concept: avoid the name clash | When Kevin asks for purchasing or stock |
 | 4 | Can a Part be shared across classes? | Starts per class | When Kevin finds duplicates across classes |
 | 6 | Does the relational-delete engine handle a record that is its own child (parts, equipment)? | Yes, by reading the engine (the `planned` map ends cycles) and now by test: `src/__tests__/lib/relationalDelete/relationalDelete.selfNesting.test.ts` | Answered 2026-12-18 |
@@ -19,7 +19,7 @@ Questions raised while planning, to answer at the piece that needs them. Each sa
 | 12 | Should the server refuse duplicate class labels and duplicate class + `equipmentId`? | The server checks no uniqueness; only the pickers withhold a create row for an exact duplicate (case-insensitive). Two browsers, or a typo that differs by one letter, still make duplicates | When duplicates show up in real use (with 5d and question 2) |
 | 13 | Where do requester names in the inbox come from? | `authSelect.users` is empty unless users were loaded elsewhere, so the list shows "User {saId}". Kevin may lack `users.read` | When it bothers Kevin |
 | 14 | Can a wrongly split issue be removed? | Yes: the issue form has Delete issue... (typed confirmation; nothing blocks or cascades) | Answered 2026-12-18 |
-| 15 | Do class names that contain a number ("Toro 2000") need a rule? | The create dialog splits at the number (class "Toro", number 2000); Kevin corrects it by hand | If it happens often |
+| 15 | Do class names that contain a number ("Toro 2000") need a rule? | Resolved 2026-12-21: equipment text is split on `>` and only the last word of a segment is the number, so `Toro 2000 4` is class "Toro 2000", number 4. A class name cannot contain `>` | Done |
 | 17 | Can a closed request be reopened? | No: `setStatus` refuses leaving closed. Kevin may want it after closing by mistake | When Kevin asks |
 | 18 | Should saving the first issue on a submitted request acknowledge it? | No: Acknowledge is a button only | When using 5e by hand |
 | 19 | Should Acknowledge record who (`acknowledgedBySaId`, credentials on a kiosk)? Closing a request now does: `closedBySaId`, kiosk sign-in (decided 2026-12-18) | Acknowledge is not signed; only its time is recorded | If acknowledging ever needs an author |

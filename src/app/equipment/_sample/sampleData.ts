@@ -7,7 +7,7 @@ import type {
   PartWorkType,
 } from "@/app/equipment/maintenanceIssue/MaintenanceIssueTypes";
 import type { MaintenanceRequestDoc } from "@/app/equipment/maintenanceRequest/MaintenanceRequestTypes";
-import type { PartBrand, PartDoc } from "@/app/equipment/part/PartTypes";
+import type { PartDoc } from "@/app/equipment/part/PartTypes";
 
 // TEMPORARY sample data for judging the history reports (see `returnSampleData.ts`). Dates are days
 // before `today`, so every report window (30 days, 6 months, this year) gives a different answer.
@@ -90,27 +90,22 @@ const EQUIPMENT_ROWS: EquipmentRow[] = [
   ["backpack", 4, { model: "SP Systems 4-gal" }],
 ];
 
-type PartNode = { name: string; kids?: PartNode[]; retired?: boolean; brands?: PartBrand[] };
-function part(name: string, kids?: PartNode[], extra?: Pick<PartNode, "retired" | "brands">): PartNode {
+type PartNode = { name: string; kids?: PartNode[]; retired?: boolean };
+function part(name: string, kids?: PartNode[], extra?: Pick<PartNode, "retired">): PartNode {
   return { name, ...(kids ? { kids } : {}), ...extra };
 }
 
 const PART_TREES: Record<ClassName, PartNode[]> = {
   truck: [
     part("Tires", [part("Front Left"), part("Front Right"), part("Rear Left"), part("Rear Right")]),
-    part("Battery", undefined, { brands: [{ brand: "Interstate", comments: "Group 65, 36 month warranty." }] }),
+    part("Battery"),
     part("Alternator"),
     part("Brakes", [part("Pads"), part("Rotors")]),
   ],
   rig: [
     part("Pump", [part("Diaphragm"), part("Pressure Regulator")]),
     part("Hose Reel", [
-      part("Swivel", undefined, {
-        brands: [
-          { brand: "Hannay", comments: "Lasts longer than the generic ones." },
-          { brand: "Generic brass", comments: "Leaks within three months." },
-        ],
-      }),
+      part("Swivel"),
       part("Hose"),
       part("Crank Handle"),
       part("Hose (3/8 Legacy)", undefined, { retired: true }),
@@ -436,7 +431,6 @@ function buildClassesPartsEquipment(today: string): Pick<SampleData, "classes" |
         classKey: classKeys[className],
         ...(parentPath !== null ? { parentPartKey: partKeys.get(`${className}:${parentPath}`) } : {}),
         name: node.name,
-        brands: node.brands ?? [],
         ...(node.retired ? { retired: true } : {}),
         createdAt: stamp,
         updatedAt: stamp,

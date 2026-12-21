@@ -57,6 +57,7 @@ export function classEditProblem({
 }): string | null {
   const wanted = label.trim().toLowerCase();
   if (wanted === "") return "Give the class a name.";
+  if (label.includes(">")) return "A class name cannot contain >.";
   const taken = classes.some((item) => item.classKey !== classKey && item.label.trim().toLowerCase() === wanted);
   return taken ? "Another class already has this name." : null;
 }
@@ -182,7 +183,7 @@ export function equipmentReparentParams(item: EquipmentRecord, parentEquipmentKe
   };
 }
 
-type PartRecord = PartLike & { brands: SavePartParams["brands"]; retired?: boolean };
+type PartRecord = PartLike & { retired?: boolean };
 
 /** The whole part record with a new parent (undefined for the top level). */
 export function partReparentParams(item: PartRecord, parentPartKey: string | undefined): SavePartParams {
@@ -190,7 +191,6 @@ export function partReparentParams(item: PartRecord, parentPartKey: string | und
     partKey: item.partKey,
     classKey: item.classKey,
     name: item.name,
-    brands: item.brands,
     ...(parentPartKey && { parentPartKey }),
     ...(item.retired && { retired: true }),
   };

@@ -304,7 +304,6 @@ function PartPicker({ id, value, classKey, parts, requestCreate, disabled, onCha
         onOpen={() => {
           if (value) dispatch(pickPartForIssue(value));
         }}
-        prefillChosen
         disabled={disabled}
       />
       {outsideClass && (

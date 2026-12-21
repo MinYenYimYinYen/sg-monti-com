@@ -11,12 +11,16 @@ import {
   REPORT_WINDOWS,
   reportByEquipment,
   reportByPart,
+  reportByVendor,
+  reportByWorkType,
   reportOverTime,
   reportRawLines,
+  reportRepeats,
   scopeName,
   scopedHistory,
   windowStart,
   type RawLine,
+  type RepeatReport,
   type ReportData,
   type ReportLens,
   type ReportScope,
@@ -47,7 +51,10 @@ type ReportDialogProps = {
   onBack: () => void;
 };
 
-type Built = { kind: "stats"; firstColumn: string; report: StatReport } | { kind: "lines"; lines: RawLine[] };
+type Built =
+  | { kind: "stats"; firstColumn: string; report: StatReport }
+  | { kind: "repeats"; report: RepeatReport }
+  | { kind: "lines"; lines: RawLine[] };
 
 /**
  * One report in a centered dialog: the question as its title, a window and (when the scope carries
@@ -87,6 +94,12 @@ export function ReportDialog({
         };
       case "byPart":
         return { kind: "stats", firstColumn: "Part", report: reportByPart({ scope, history }) };
+      case "byWorkType":
+        return { kind: "stats", firstColumn: "Work", report: reportByWorkType({ history }) };
+      case "byVendor":
+        return { kind: "stats", firstColumn: "Vendor", report: reportByVendor({ history }) };
+      case "repeats":
+        return { kind: "repeats", report: reportRepeats({ history, today }) };
       case "rawLines":
         return { kind: "lines", lines: reportRawLines({ history }) };
     }
@@ -139,6 +152,8 @@ export function ReportDialog({
         <div className="min-h-0 flex-1 overflow-y-auto">
           {built.kind === "stats" ? (
             <StatTable firstColumn={built.firstColumn} report={built.report} onDrill={onDrill} />
+          ) : built.kind === "repeats" ? (
+            <RepeatTable report={built.report} onDrill={onDrill} />
           ) : (
             <RawTable lines={built.lines} onDrill={onDrill} />
           )}
@@ -245,6 +260,58 @@ function StatTable({
           </TableCell>
         </TableRow>
       </TableFooter>
+    </Table>
+  );
+}
+
+const days = (value: number) => String(Math.round(value));
+
+function RepeatTable({ report, onDrill }: { report: RepeatReport; onDrill: (target: ReportTarget) => void }) {
+  if (report.rows.length === 0) {
+    return (
+      <p className="py-6 text-center text-sm text-muted-foreground">
+        No part has been fixed or replaced twice on the same unit in this window. Try a longer one.
+      </p>
+    );
+  }
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Unit: part</TableHead>
+          <TableHead className="w-20 text-right">Lines</TableHead>
+          <TableHead className="w-28 text-right">Shortest</TableHead>
+          <TableHead className="w-28 text-right">Average</TableHead>
+          <TableHead className="w-28 text-right">Longest</TableHead>
+          <TableHead className="w-32 text-right">Days since last</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {report.rows.map((row) => (
+          <TableRow key={row.key}>
+            <TableCell>
+              <Name label={row.label} target={row.target} onDrill={onDrill} />
+            </TableCell>
+            <TableCell className="text-right">{row.lines}</TableCell>
+            <TableCell className="text-right">{days(row.shortest)}</TableCell>
+            <TableCell className="text-right">{days(row.average)}</TableCell>
+            <TableCell className="text-right">{days(row.longest)}</TableCell>
+            <TableCell className="text-right">{row.sinceLast}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+      {report.totals && (
+        <TableFooter>
+          <TableRow>
+            <TableCell>All of these (every gap pooled)</TableCell>
+            <TableCell className="text-right">{report.totals.lines}</TableCell>
+            <TableCell className="text-right">{days(report.totals.shortest)}</TableCell>
+            <TableCell className="text-right">{days(report.totals.average)}</TableCell>
+            <TableCell className="text-right">{days(report.totals.longest)}</TableCell>
+            <TableCell />
+          </TableRow>
+        </TableFooter>
+      )}
     </Table>
   );
 }

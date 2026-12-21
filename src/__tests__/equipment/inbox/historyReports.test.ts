@@ -9,8 +9,11 @@ import {
   monthLabel,
   reportByEquipment,
   reportByPart,
+  reportByVendor,
+  reportByWorkType,
   reportOverTime,
   reportRawLines,
+  reportRepeats,
   scopedHistory,
   statsOf,
   windowStart,
@@ -303,6 +306,92 @@ describe("reportByPart", () => {
   });
 });
 
+describe("reportByWorkType", () => {
+  it("has one row per kind of work, with the issues counted once", () => {
+    const scope: ReportScope = { kind: "part", part: part("Spray Rig", "Swivel") };
+    const { rows, totals } = reportByWorkType({ history: history(scope) });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ label: "Replaced" });
+    expect(rows[0].stats).toMatchObject({ issues: 8, lines: 8, replaced: 8, cost: 8 * 22.5 });
+    expect(totals).toMatchObject({ issues: 8, lines: 8 });
+  });
+
+  it("lists the types in the form's order and sums to the totals", () => {
+    const scope = classScope("Spray Rig");
+    const { rows, totals } = reportByWorkType({ history: history(scope) });
+    const order = ["Fixed", "Serviced", "Replaced", "Vendor Repair"];
+    const labels = rows.map((row) => row.label);
+    expect(labels).toEqual(order.filter((label) => labels.includes(label)));
+    expect(rows.reduce((sum, row) => sum + row.stats.lines, 0)).toBe(totals.lines);
+  });
+
+  it("leaves out a line with no work type yet", () => {
+    const scope: ReportScope = { kind: "part", part: part("Aerator", "Wheel Bearings") };
+    expect(reportByWorkType({ history: history(scope) })).toEqual({ rows: [], totals: expect.objectContaining({ lines: 0 }) });
+  });
+});
+
+describe("reportByVendor", () => {
+  it("adds up what each vendor was paid", () => {
+    const scope: ReportScope = { kind: "part", part: part("Spray Rig", "Swivel") };
+    const { rows, totals } = reportByVendor({ history: history(scope) });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ label: "SiteOne", target: null });
+    expect(rows[0].stats).toMatchObject({ issues: 8, lines: 8, cost: 8 * 22.5 });
+    expect(totals).toMatchObject({ lines: 8, cost: 8 * 22.5 });
+  });
+
+  it("puts the biggest spend first, and the totals cover only lines with a vendor", () => {
+    const scope = classScope("Aerator");
+    const { rows, totals } = reportByVendor({ history: history(scope) });
+    expect(rows.map((row) => row.label)).toContain("Hydraulics Plus");
+    const costs = rows.map((row) => row.stats.cost);
+    expect(costs).toEqual([...costs].sort((a, b) => b - a));
+    expect(totals.lines).toBe(rows.reduce((sum, row) => sum + row.stats.lines, 0));
+    expect(totals.lines).toBeLessThanOrEqual(statsOf(history(scope)).lines);
+  });
+
+  it("is empty when no line has a vendor", () => {
+    const scope: ReportScope = { kind: "part", part: part("Toro", "Blades") };
+    expect(reportByVendor({ history: history(scope) }).rows).toEqual([]);
+  });
+});
+
+describe("reportRepeats", () => {
+  const scope: ReportScope = { kind: "part", part: part("Spray Rig", "Swivel") };
+
+  it("gives the days between a unit's repeats of the same part: Rig 3's swivel", () => {
+    const { rows } = reportRepeats({ history: history(scope), today: TODAY });
+    const rig3 = rows.find((row) => row.label === "Spray Rig 3: Hose Reel > Swivel");
+    // Replaced 338, 268, 208, 138, 73 and 19 days ago: gaps of 70, 60, 70, 65 and 54.
+    expect(rig3).toMatchObject({ lines: 6, shortest: 54, longest: 70, sinceLast: 19, target: { kind: "equipment" } });
+    expect(rig3?.average).toBeCloseTo(63.8);
+  });
+
+  it("shows no row for a unit that has only had the part once", () => {
+    const { rows } = reportRepeats({ history: history(scope), today: TODAY });
+    expect(rows.map((row) => row.label)).toEqual(["Spray Rig 3: Hose Reel > Swivel"]);
+  });
+
+  it("pools every gap for the class-wide figure", () => {
+    const { totals } = reportRepeats({ history: history(classScope("Spray Rig")), today: TODAY });
+    expect(totals).not.toBeNull();
+    expect(totals!.shortest).toBeLessThanOrEqual(54);
+    expect(totals!.longest).toBeGreaterThanOrEqual(70);
+  });
+
+  it("does not count servicing as a repeat", () => {
+    const base = history(scope);
+    const serviced = base.work.map((line) => ({ ...line, workType: "serviced" as const }));
+    expect(reportRepeats({ history: { ...base, work: serviced }, today: TODAY })).toEqual({ rows: [], totals: null });
+  });
+
+  it("is empty, with no totals, when nothing repeated", () => {
+    const once: ReportScope = { kind: "part", part: part("Toro", "Blades") };
+    expect(reportRepeats({ history: history(once), today: TODAY })).toEqual({ rows: [], totals: null });
+  });
+});
+
 describe("reportRawLines", () => {
   it("lists work newest first with where to go", () => {
     const scope: ReportScope = { kind: "part", part: part("Spray Rig", "Swivel") };
@@ -344,7 +433,20 @@ describe("availableLenses and hasNestedChoice", () => {
   });
 
   it("offers every lens for a class", () => {
-    expect(availableLenses(classScope("Truck"), data)).toEqual(["overTime", "byEquipment", "byPart", "rawLines"]);
+    expect(availableLenses(classScope("Truck"), data)).toEqual([
+      "overTime",
+      "byEquipment",
+      "byPart",
+      "byWorkType",
+      "byVendor",
+      "repeats",
+      "rawLines",
+    ]);
+  });
+
+  it("offers days between repeats for a class and a part, not for an equipment", () => {
+    expect(availableLenses({ kind: "part", part: part("Spray Rig", "Swivel") }, data)).toContain("repeats");
+    expect(availableLenses({ kind: "equipment", equipment: unit("Truck 8") }, data)).not.toContain("repeats");
   });
 
   it("knows when there is something nested to include", () => {

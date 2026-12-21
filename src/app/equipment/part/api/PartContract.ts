@@ -1,7 +1,13 @@
 import { ApiContract } from "@/lib/api/types/ApiContract";
 import type { EquipmentRemoveOps } from "@/app/equipment/deletion/equipmentDeletionTypes";
 import { DataResponse } from "@/lib/api/types/responses";
-import type { PartDoc, SavePartParams } from "@/app/equipment/part/PartTypes";
+import type {
+  MergePartParams,
+  PartDoc,
+  PartMergeAssessment,
+  PartMergeResult,
+  SavePartParams,
+} from "@/app/equipment/part/PartTypes";
 
 export interface PartContract extends ApiContract, EquipmentRemoveOps {
   /** Every part of every class. */
@@ -17,5 +23,19 @@ export interface PartContract extends ApiContract, EquipmentRemoveOps {
   save: {
     params: SavePartParams;
     result: DataResponse<PartDoc>;
+  };
+  /** What merging `fromKey` into `intoKey` would move, or why it cannot be done. Reads only. */
+  assessMerge: {
+    params: MergePartParams;
+    result: DataResponse<PartMergeAssessment>;
+  };
+  /**
+   * Moves every work line and sub-part of `fromKey` onto `intoKey` and removes `fromKey`. The survivor
+   * keeps its own name. Assesses again first, so a stale preview cannot let a bad merge through. Gated
+   * on `parts.delete`: it removes a record and rewrites history. Not undoable.
+   */
+  merge: {
+    params: MergePartParams;
+    result: DataResponse<PartMergeResult>;
   };
 }

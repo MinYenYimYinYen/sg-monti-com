@@ -163,7 +163,7 @@ describe("reparent params", () => {
   });
 
   it("keeps every other part field and drops the parent for the top level", () => {
-    const item = { partKey: "p", classKey: "c", name: "Tire", brands: [{ brand: "X", comments: "" }], retired: true };
+    const item = { partKey: "p", classKey: "c", name: "Tire", retired: true };
     expect(partReparentParams(item, "q")).toEqual({ ...item, parentPartKey: "q" });
     expect(partReparentParams(item, undefined)).toEqual(item);
   });

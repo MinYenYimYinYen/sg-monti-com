@@ -50,7 +50,7 @@ src/app/
 - Data, not a code union (never hard-code `"truck" | "hoseReel" | ...`).
 
 **part** (under `equipmentClass`)
-- `PartDoc`: `partKey`, `classKey`, `parentPartKey?`, `name`, `brands[] { brand, comments }`, `retired?`.
+- `PartDoc`: `partKey`, `classKey`, `parentPartKey?`, `name`, `retired?`. (Brands were dropped 2026-12-19. Old stored `brands` values are ignored.)
 - The library starts empty. Kevin creates nodes on the fly, so the parent must exist before the child. The UI allows adding a part under a chosen parent in one action. `parentPartKey` is guarded against cycles.
 
 **equipment**

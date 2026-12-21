@@ -1,6 +1,6 @@
 import type { PartDoc, SavePartParams } from "@/app/equipment/part/PartTypes";
 
-type PartContent = Pick<PartDoc, "name" | "parentPartKey" | "brands" | "retired">;
+type PartContent = Pick<PartDoc, "name" | "parentPartKey" | "retired">;
 
 /**
  * True when saving `incoming` would change nothing that is stored. The save op skips the write in
@@ -11,16 +11,11 @@ export function isSamePartContent({
   incoming,
 }: {
   stored: PartContent;
-  incoming: Pick<SavePartParams, "name" | "parentPartKey" | "brands" | "retired">;
+  incoming: Pick<SavePartParams, "name" | "parentPartKey" | "retired">;
 }): boolean {
   return (
     stored.name === incoming.name &&
     stored.parentPartKey === incoming.parentPartKey &&
-    Boolean(stored.retired) === Boolean(incoming.retired) &&
-    stored.brands.length === incoming.brands.length &&
-    stored.brands.every(
-      (brand, index) =>
-        brand.brand === incoming.brands[index].brand && brand.comments === incoming.brands[index].comments,
-    )
+    Boolean(stored.retired) === Boolean(incoming.retired)
   );
 }

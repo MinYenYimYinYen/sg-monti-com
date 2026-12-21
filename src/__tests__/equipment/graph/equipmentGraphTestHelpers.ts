@@ -16,7 +16,7 @@ export function classDoc(overrides: Pick<EquipmentClassDoc, "classKey" | "label"
 export function partDoc(
   overrides: Pick<PartDoc, "partKey" | "classKey" | "name"> & Partial<PartDoc>,
 ): PartDoc {
-  return { ...stamps, brands: [], ...overrides };
+  return { ...stamps, ...overrides };
 }
 
 export function equipmentDoc(

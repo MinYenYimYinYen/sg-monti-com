@@ -1,11 +1,5 @@
 import { CreatedUpdated } from "@/lib/mongoose/mongooseTypes";
 
-/** A make of a part Kevin has used, with a note on it. */
-export type PartBrand = {
-  brand: string;
-  comments: string;
-};
-
 /**
  * A class-level component with no identity of its own: a hose reel, or the swivel inside it. Parts nest
  * through `parentPartKey`, and a child shares its parent's class. The library starts empty and
@@ -20,9 +14,31 @@ export type PartDoc = CreatedUpdated & {
   classKey: string;
   parentPartKey?: string;
   name: string;
-  brands: PartBrand[];
   /** Hidden from pickers instead of deleted, since issues and work lines point at the part. */
   retired?: boolean;
+};
+
+/** Merge the part `fromKey` into the part `intoKey`. The survivor keeps its own name. */
+export type MergePartParams = { fromKey: string; intoKey: string };
+
+/** What a merge would do, for the dialog. `problem` is why it cannot be done, or null. */
+export type PartMergeAssessment = {
+  problem: string | null;
+  /** Issues with a work line on the part that goes. */
+  issues: number;
+  workLines: number;
+  /** Parts that sit directly under it and would move under the survivor. */
+  childParts: number;
+};
+
+/** What a merge did, so the client can update without reloading the parts. */
+export type PartMergeResult = {
+  fromKey: string;
+  intoKey: string;
+  /** The parts that moved under the survivor. */
+  childPartKeys: string[];
+  issues: number;
+  workLines: number;
 };
 
 /** What the client sends to save a part. The key is minted client-side. */
@@ -31,6 +47,5 @@ export type SavePartParams = {
   classKey: string;
   parentPartKey?: string;
   name: string;
-  brands: PartBrand[];
   retired?: boolean;
 };

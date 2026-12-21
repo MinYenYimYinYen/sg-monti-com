@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { saveMaintenanceIssue } from "@/app/equipment/maintenanceIssue/maintenanceIssueSlice";
+import { mergePart } from "@/app/equipment/part/partSlice";
 import { inboxWorkspaceActions, inboxWorkspaceReducer } from "@/app/maintenance/inbox/inboxWorkspaceSlice";
 
 const start = inboxWorkspaceReducer(undefined, { type: "init" });
@@ -88,6 +89,44 @@ describe("inboxWorkspaceSlice issue drafts", () => {
     state = inboxWorkspaceReducer(state, inboxWorkspaceActions.setIssueDraft({ ...draft, issueId: "i2" }));
     const saved = { type: saveMaintenanceIssue.fulfilled.type, payload: { issueId: "i1" } };
     expect(Object.keys(inboxWorkspaceReducer(state, saved).issueDrafts)).toEqual(["i2"]);
+  });
+});
+
+describe("inboxWorkspaceSlice merged parts", () => {
+  const line = (partKey: string) => ({
+    lineId: partKey,
+    partKey,
+    equipmentKey: "",
+    workType: "replaced" as const,
+    vendor: "",
+    price: "",
+    performedOn: "2026-12-01",
+    partWorkComment: "",
+  });
+  const merged = { type: mergePart.fulfilled.type, payload: { fromKey: "swivle", intoKey: "swivel" } };
+
+  it("carries the selection, the last pick and unsaved work lines over to the survivor", () => {
+    let state = inboxWorkspaceReducer(start, inboxWorkspaceActions.pickedPart({ partKey: "swivle", classKey: "rig" }));
+    state = inboxWorkspaceReducer(state, inboxWorkspaceActions.toggleExpanded({ tab: "parts", key: "swivle" }));
+    state = inboxWorkspaceReducer(
+      state,
+      inboxWorkspaceActions.setIssueDraft({
+        issueId: "i1",
+        requestId: "r1",
+        target: null,
+        issueComment: "",
+        partWork: [line("swivle"), line("tank")],
+      }),
+    );
+    const after = inboxWorkspaceReducer(state, merged);
+    expect(after).toMatchObject({ selectedPartKey: "swivel", lastPartKey: "swivel" });
+    expect(after.expanded.parts).toEqual([]);
+    expect(after.issueDrafts.i1.partWork.map((work) => work.partKey)).toEqual(["swivel", "tank"]);
+  });
+
+  it("leaves a selection of some other part alone", () => {
+    const state = inboxWorkspaceReducer(start, inboxWorkspaceActions.pickedPart({ partKey: "tank", classKey: "rig" }));
+    expect(inboxWorkspaceReducer(state, merged)).toMatchObject({ selectedPartKey: "tank", lastPartKey: "tank" });
   });
 });
 

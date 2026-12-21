@@ -3,7 +3,7 @@ import { PART_WORK_TYPES } from "@/app/equipment/maintenanceIssue/maintenanceIss
 import { isWorkDone } from "@/app/equipment/maintenanceIssue/maintenanceIssueLogic";
 import type { Equipment, MaintenanceIssue, Part, PartWorkEntry } from "@/app/equipment/graph/graphTypes";
 import { partPathLabel } from "@/app/maintenance/inbox/_lib/inboxLogic";
-import { dateStrings } from "@/lib/primatives/dates/dateStrings";
+import { dateRanges, dateStrings } from "@/lib/primatives/dates/dateStrings";
 
 // History reports for the manage panel. Pure: the graph's work lines and issues go in, rows come out,
 // so the dialog only has to draw them. The selected class, equipment or part is the scope; the lenses
@@ -18,7 +18,7 @@ export const REPORT_WINDOWS: { value: ReportWindow; label: string }[] = [
   { value: "all", label: "All time" },
 ];
 
-export type ReportLens = "overTime" | "byEquipment" | "byPart" | "rawLines";
+export type ReportLens = "overTime" | "byEquipment" | "byPart" | "byWorkType" | "byVendor" | "repeats" | "rawLines";
 
 /** What a report is about: the selected row of the current tab. */
 export type ReportScope =
@@ -138,11 +138,26 @@ export function availableLenses(scope: ReportScope, data: ReportData): ReportLen
   const nestedChoice = hasNestedChoice(scope, data);
   switch (scope.kind) {
     case "class":
-      return ["overTime", "byEquipment", "byPart", "rawLines"];
+      return ["overTime", "byEquipment", "byPart", "byWorkType", "byVendor", "repeats", "rawLines"];
     case "equipment":
-      return ["overTime", ...(nestedChoice ? (["byEquipment"] as const) : []), "byPart", "rawLines"];
+      return [
+        "overTime",
+        ...(nestedChoice ? (["byEquipment"] as const) : []),
+        "byPart",
+        "byWorkType",
+        "byVendor",
+        "rawLines",
+      ];
     case "part":
-      return ["overTime", "byEquipment", ...(nestedChoice ? (["byPart"] as const) : []), "rawLines"];
+      return [
+        "overTime",
+        "byEquipment",
+        ...(nestedChoice ? (["byPart"] as const) : []),
+        "byWorkType",
+        "byVendor",
+        "repeats",
+        "rawLines",
+      ];
   }
 }
 
@@ -416,6 +431,153 @@ export function reportByPart({ scope, history }: { scope: ReportScope; history: 
   return { rows, totals: statsOf(history) };
 }
 
+/**
+ * Finished lines grouped by a key, one row each. `keyOf` returns null for a line that belongs to no
+ * group (no vendor), which is left out of the rows and the totals alike so they agree. An issue counts
+ * once per row (and once in the totals) however many of its lines fall there.
+ */
+function reportByLineGroup({
+  history,
+  keyOf,
+  compare,
+}: {
+  history: ScopedHistory;
+  keyOf: (line: PartWorkEntry & { workType: NonNullable<PartWorkEntry["workType"]> }) => { key: string; label: string } | null;
+  compare: (a: StatRow, b: StatRow) => number;
+}): StatReport {
+  const groups = new Map<string, { label: string; stats: Stats; issueIds: Set<string> }>();
+  const totals = emptyStats();
+  const totalIssueIds = new Set<string>();
+  for (const line of history.work) {
+    if (!isWorkDone(line)) continue;
+    const group = keyOf(line);
+    if (!group) continue;
+    let entry = groups.get(group.key);
+    if (!entry) {
+      entry = { label: group.label, stats: emptyStats(), issueIds: new Set() };
+      groups.set(group.key, entry);
+    }
+    addLine(entry.stats, line);
+    addLine(totals, line);
+    entry.issueIds.add(line.issue.issueId);
+    totalIssueIds.add(line.issue.issueId);
+  }
+  totals.issues = totalIssueIds.size;
+  const rows = [...groups.entries()]
+    .map(([key, entry]) => ({
+      key,
+      label: entry.label,
+      depth: 0,
+      stats: { ...entry.stats, issues: entry.issueIds.size },
+      target: null,
+    }))
+    .sort(compare);
+  return { rows, totals };
+}
+
+const WORK_TYPE_ORDER = Object.keys(PART_WORK_TYPES);
+
+/** One row per kind of work done, in the order the form offers them. */
+export function reportByWorkType({ history }: { history: ScopedHistory }): StatReport {
+  return reportByLineGroup({
+    history,
+    keyOf: (line) => ({ key: line.workType, label: PART_WORK_TYPES[line.workType].label }),
+    compare: (a, b) => WORK_TYPE_ORDER.indexOf(a.key) - WORK_TYPE_ORDER.indexOf(b.key),
+  });
+}
+
+/** One row per vendor, biggest spend first. Lines with no vendor are not in it. */
+export function reportByVendor({ history }: { history: ScopedHistory }): StatReport {
+  return reportByLineGroup({
+    history,
+    keyOf: (line) => {
+      const vendor = line.vendor?.trim();
+      return vendor ? { key: vendor.toLowerCase(), label: vendor } : null;
+    },
+    compare: (a, b) => b.stats.cost - a.stats.cost || b.stats.lines - a.stats.lines || a.label.localeCompare(b.label),
+  });
+}
+
+export type RepeatStats = {
+  /** How many lines made up the gaps (one more than the gaps). */
+  lines: number;
+  shortest: number;
+  average: number;
+  longest: number;
+};
+
+export type RepeatRow = RepeatStats & {
+  key: string;
+  label: string;
+  /** Days from the last repeat to today. */
+  sinceLast: number;
+  target: ReportTarget | null;
+};
+
+export type RepeatReport = {
+  rows: RepeatRow[];
+  /** Every gap of every row pooled: the class-wide figure. Null when nothing repeated. */
+  totals: RepeatStats | null;
+};
+
+function statsOfGaps(gaps: number[], lines: number): RepeatStats {
+  return {
+    lines,
+    shortest: Math.min(...gaps),
+    average: gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length,
+    longest: Math.max(...gaps),
+  };
+}
+
+/**
+ * How long a part lasts: for each part on each unit (or on a class with no equipment record), the days
+ * between its repeat work. Routine servicing is not a repeat, since it is meant to recur; fixes,
+ * replacements and vendor repairs are. A part on a unit needs two lines to have a gap, so a first
+ * time shows no row. Shortest average first, the part that fails soonest. The window only narrows
+ * which lines are compared, so "all time" gives the truest gaps.
+ */
+export function reportRepeats({ history, today }: { history: ScopedHistory; today: string }): RepeatReport {
+  const groups = new Map<string, { label: string; target: ReportTarget; days: string[] }>();
+  for (const line of history.work) {
+    if (!isWorkDone(line) || line.workType === "serviced") continue;
+    const unit = line.equipment;
+    const key = `${line.partKey}|${unit ? unit.equipmentKey : "none"}`;
+    let group = groups.get(key);
+    if (!group) {
+      const subject = unit ? unit.x.label : `${line.part.class.label} (no record)`;
+      group = {
+        label: `${subject}: ${partPathLabel(line.part)}`,
+        target: unit
+          ? { kind: "equipment", key: unit.equipmentKey }
+          : { kind: "part", key: line.part.partKey },
+        days: [],
+      };
+      groups.set(key, group);
+    }
+    group.days.push(line.performedOn);
+  }
+
+  const rows: RepeatRow[] = [];
+  const pooled: number[] = [];
+  let pooledLines = 0;
+  for (const [key, group] of groups) {
+    if (group.days.length < 2) continue;
+    const days = [...group.days].sort();
+    const gaps = days.slice(1).map((day, index) => dateRanges.calendarDaysBetween(days[index], day));
+    pooled.push(...gaps);
+    pooledLines += days.length;
+    rows.push({
+      key,
+      label: group.label,
+      target: group.target,
+      sinceLast: dateRanges.calendarDaysBetween(days[days.length - 1], today),
+      ...statsOfGaps(gaps, days.length),
+    });
+  }
+  rows.sort((a, b) => a.average - b.average || b.lines - a.lines || a.label.localeCompare(b.label));
+  return { rows, totals: pooled.length > 0 ? statsOfGaps(pooled, pooledLines) : null };
+}
+
 /** Every finished work line, newest first. A row leads to its equipment, or to its part when it names none. */
 export function reportRawLines({ history }: { history: ScopedHistory }): RawLine[] {
   return history.work
@@ -482,6 +644,14 @@ export function lensTitle(lens: ReportLens, scope: ReportScope): string {
         : scope.kind === "equipment"
           ? `Which parts of ${name} get the most work?`
           : `Which sub-parts of ${scope.part.name} get the most work?`;
+    case "byWorkType":
+      return `What kind of work does ${name} get?`;
+    case "byVendor":
+      return `Which vendors do I use for ${name}?`;
+    case "repeats":
+      return scope.kind === "part"
+        ? `How long does ${scope.part.name} last?`
+        : `How long do ${name} parts last between repeats?`;
     case "rawLines":
       return `Every work line for ${name}`;
   }
@@ -495,6 +665,12 @@ export function lensBlurb(lens: ReportLens): string {
       return "The busiest units first, with cost.";
     case "byPart":
       return "Parts rolled up their tree: how many to keep on hand.";
+    case "byWorkType":
+      return "Fixed, serviced, replaced and vendor repairs, with cost.";
+    case "byVendor":
+      return "Spend and lines per vendor, biggest first.";
+    case "repeats":
+      return "Days between repeat fixes of the same part on the same unit.";
     case "rawLines":
       return "Newest first, with vendor and price.";
   }

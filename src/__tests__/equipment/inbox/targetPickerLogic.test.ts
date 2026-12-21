@@ -118,8 +118,8 @@ describe("parseEquipmentText", () => {
     expect(parsed).toEqual({ kind: "equipment", items: [{ classKey: "bed", newClassLabel: "", number: 3 }] });
   });
 
-  it("nests words after the last number and gives them the same number", () => {
-    expect(parseEquipmentText("Truck 8 Spray Rig", classes)).toEqual({
+  it("nests a segment after > and gives it the same number", () => {
+    expect(parseEquipmentText("Truck 8 > Spray Rig", classes)).toEqual({
       kind: "equipment",
       items: [
         { classKey: "truck", newClassLabel: "", number: 8 },
@@ -129,7 +129,7 @@ describe("parseEquipmentText", () => {
   });
 
   it("gives a second number to the item it follows", () => {
-    expect(parseEquipmentText("Truck 8 Spray Rig 3", classes)).toEqual({
+    expect(parseEquipmentText("Truck 8 > Spray Rig 3", classes)).toEqual({
       kind: "equipment",
       items: [
         { classKey: "truck", newClassLabel: "", number: 8 },
@@ -139,8 +139,22 @@ describe("parseEquipmentText", () => {
   });
 
   it("chains further unnumbered words by the same rule", () => {
-    const parsed = parseEquipmentText("Truck 8 Spray Rig 3 Pump", classes);
+    const parsed = parseEquipmentText("Truck 8 > Spray Rig 3 > Pump", classes);
     expect(parsed.kind === "equipment" && parsed.items.map((i) => i.number)).toEqual([8, 3, 3]);
+  });
+
+  it("reads only the last word as the number, so a class may hold one", () => {
+    expect(parseEquipmentText("Toro 2000 4", classes)).toEqual({
+      kind: "equipment",
+      items: [{ classKey: "", newClassLabel: "Toro 2000", number: 4 }],
+    });
+  });
+
+  it("reads nesting words without > as one class name", () => {
+    expect(parseEquipmentText("Truck 8 Spray Rig", classes)).toEqual({
+      kind: "class",
+      className: "Truck 8 Spray Rig",
+    });
   });
 
   it("reads text with no number as a class name", () => {

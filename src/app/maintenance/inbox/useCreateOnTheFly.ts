@@ -6,7 +6,7 @@ import type { SavePartParams } from "@/app/equipment/part/PartTypes";
 export type Creators = {
   createClass: (label: string) => Promise<string | null>;
   createEquipment: (params: Omit<SaveEquipmentParams, "equipmentKey">) => Promise<string | null>;
-  createPart: (params: Omit<SavePartParams, "partKey" | "brands">) => Promise<string | null>;
+  createPart: (params: Omit<SavePartParams, "partKey">) => Promise<string | null>;
 };
 
 type Saves = {
@@ -32,9 +32,9 @@ export function useCreateOnTheFly({ saveEquipmentClass, saveEquipment, savePart 
     return (await saveEquipment({ ...params, equipmentKey })) ? equipmentKey : null;
   }
 
-  async function createPart(params: Omit<SavePartParams, "partKey" | "brands">) {
+  async function createPart(params: Omit<SavePartParams, "partKey">) {
     const partKey = crypto.randomUUID();
-    return (await savePart({ ...params, partKey, brands: [] })) ? partKey : null;
+    return (await savePart({ ...params, partKey })) ? partKey : null;
   }
 
   return { createClass, createEquipment, createPart };

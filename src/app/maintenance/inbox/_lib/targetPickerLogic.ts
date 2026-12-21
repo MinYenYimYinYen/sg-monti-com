@@ -87,30 +87,31 @@ export type ParsedText =
   | { kind: "equipment"; items: ChainItem[] };
 
 /**
- * Reads typed text as a chain of equipment, each nested in the one before. A number is a word of
- * digits only ("8", not "8A"); the words before it are the class name. Words after the last number
- * are another piece of equipment that carries the same number and sits in the previous one, so
- * "Truck 8 Spray Rig" is Truck 8 with Spray Rig 8 inside it, and "Truck 8 Spray Rig 3" is Spray Rig 3
- * inside Truck 8. A class name that matches an existing class exactly (any case) is that class,
- * otherwise it is a class to make. Text with no number at all is a class name ("Sprayer").
+ * Reads typed text as a chain of equipment split on ">" (as parts are), each nested in the one before.
+ * A segment is a class name and an optional number: its last word, if digits only ("8", not "8A").
+ * A segment with no number takes the previous one's, so "Truck 8 > Spray Rig" is Truck 8 with Spray
+ * Rig 8 inside it, and "Truck 8 > Spray Rig 3" is Spray Rig 3 inside Truck 8. A class name that
+ * matches an existing class exactly (any case) is that class, otherwise it is a class to make. A
+ * single segment with no number is a class name ("Sprayer").
  *
- * A guess, never a decision: the dialog shows every item and Kevin can change them. A class name
- * that holds a number ("Toro 2000") splits at it, and is corrected there.
+ * A guess, never a decision: the dialog shows every item and Kevin can change them. Only the last
+ * word is the number, so a class named "Toro 2000" reads right as "Toro 2000 4".
  */
 export function parseEquipmentText(text: string, classes: ClassLike[]): ParsedText {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  const segments: { name: string; number: number | null }[] = [];
-  let pending: string[] = [];
-  for (const word of words) {
-    if (/^\d+$/.test(word) && Number(word) >= 1) {
-      segments.push({ name: pending.join(" "), number: Number(word) });
-      pending = [];
-    } else {
-      pending.push(word);
-    }
-  }
-  if (segments.length === 0) return { kind: "class", className: pending.join(" ") };
-  if (pending.length > 0) segments.push({ name: pending.join(" "), number: null });
+  const segments = text
+    .split(">")
+    .map((part) => part.trim().split(/\s+/).filter(Boolean))
+    .filter((words) => words.length > 0)
+    .map((words) => {
+      const last = words[words.length - 1];
+      const hasNumber = /^\d+$/.test(last) && Number(last) >= 1;
+      return {
+        name: (hasNumber ? words.slice(0, -1) : words).join(" "),
+        number: hasNumber ? Number(last) : null,
+      };
+    });
+  if (segments.length === 0) return { kind: "class", className: "" };
+  if (segments.length === 1 && segments[0].number === null) return { kind: "class", className: segments[0].name };
 
   let lastNumber = 1;
   const items = segments.map((segment): ChainItem => {
@@ -138,6 +139,7 @@ export function chainProblem(items: ChainItem[]): string | null {
   for (const item of items) {
     const className = item.classKey || item.newClassLabel.trim();
     if (!className) return "Every row needs a class.";
+    if (className.includes(">")) return "A class name cannot contain >.";
     if (!Number.isInteger(item.number) || item.number < 1) return "Every number is a whole number from 1.";
     const identity = `${item.classKey || item.newClassLabel.trim().toLowerCase()}#${item.number}`;
     if (seen.has(identity)) return "Two rows are the same equipment.";
@@ -157,7 +159,7 @@ export function canCreateEquipment(
 /** False for an empty text or for a class that already has this label. */
 export function canCreateClass(text: string, classes: ClassLike[]): boolean {
   const label = text.trim().toLowerCase();
-  return label !== "" && !classes.some((item) => item.label.trim().toLowerCase() === label);
+  return label !== "" && !label.includes(">") && !classes.some((item) => item.label.trim().toLowerCase() === label);
 }
 
 type PartLike = { classKey: string; name: string; parentPartKey?: string };

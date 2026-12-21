@@ -38,6 +38,18 @@ export const removePart = createStandardThunk<PartContract, "remove">({
   opName: "remove",
 });
 
+export const assessMergePart = createStandardThunk<PartContract, "assessMerge">({
+  typePrefix: "part/assessMerge",
+  apiPath: API_PATH,
+  opName: "assessMerge",
+});
+
+export const mergePart = createStandardThunk<PartContract, "merge">({
+  typePrefix: "part/merge",
+  apiPath: API_PATH,
+  opName: "merge",
+});
+
 const partSlice = createSlice({
   name: "part",
   initialState,
@@ -55,6 +67,15 @@ const partSlice = createSlice({
         state.docs.push(saved);
       }
     });
+    // The part that went is gone and its sub-parts now sit under the survivor.
+    builder.addCase(mergePart.fulfilled, (state, action) => {
+      const { fromKey, intoKey, childPartKeys } = action.payload;
+      state.docs = state.docs.filter((doc) => doc.partKey !== fromKey);
+      const moved = new Set(childPartKeys);
+      for (const doc of state.docs) {
+        if (moved.has(doc.partKey)) doc.parentPartKey = intoKey;
+      }
+    });
     // Any delete that removes these records, including a cascade started from another module,
     // drops them here without this slice importing that module's thunks.
     builder.addMatcher(isDeletionResultAction, (state, action) => {
@@ -69,6 +90,8 @@ export const partActions = {
   ...partSlice.actions,
   assessRemovePart,
   removePart,
+  assessMergePart,
+  mergePart,
   getAllParts,
   savePart,
 };

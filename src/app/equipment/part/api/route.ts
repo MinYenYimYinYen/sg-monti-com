@@ -6,12 +6,13 @@ import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj"
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
 import { returnSampleData } from "@/app/equipment/_sample/returnSampleData";
-import { sampleStore, upsertSample } from "@/app/equipment/_sample/sampleStore";
+import { sampleDeleteRefusal, sampleStore, upsertSample } from "@/app/equipment/_sample/sampleStore";
 import { wouldCreateCycle } from "@/app/equipment/_lib/wouldCreateCycle";
 import { EquipmentClassModel } from "@/app/equipment/equipmentClass/EquipmentClassModel";
 import { PartModel } from "@/app/equipment/part/PartModel";
 import { isSamePartContent } from "@/app/equipment/part/partLogic";
-import { parseSaveParams } from "@/app/equipment/part/partSchema";
+import { assessPartMerge, mergeParts } from "@/app/equipment/part/partMergeQueries";
+import { parseMergeParams, parseSaveParams } from "@/app/equipment/part/partSchema";
 import type { PartContract } from "@/app/equipment/part/api/PartContract";
 
 function validationError(message: string): AppError {
@@ -34,7 +35,7 @@ const handlers: HandlerMap<PartContract> = {
     handler: async (rawParams) => {
       const parsed = parseSaveParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
-      const { partKey, classKey, parentPartKey, name, brands, retired } = parsed.params;
+      const { partKey, classKey, parentPartKey, name, retired } = parsed.params;
 
       if (returnSampleData) {
         const saved = upsertSample({ list: sampleStore().parts, keyField: "partKey", params: parsed.params });
@@ -74,7 +75,6 @@ const handlers: HandlerMap<PartContract> = {
           {
             $set: {
               name,
-              brands,
               ...(parentPartKey !== undefined && { parentPartKey }),
               ...(retired !== undefined && { retired }),
             },
@@ -88,6 +88,30 @@ const handlers: HandlerMap<PartContract> = {
       const saved = await PartModel.findOne({ partKey }).lean();
       if (!saved) throw validationError("The part could not be saved. Try again.");
       return { success: true, payload: cleanMongoObject(saved) };
+    },
+  },
+
+  // Merge removes a record and rewrites the issues' work lines, so it takes the same `delete` as `remove`.
+  assessMerge: {
+    capability: can.parts.delete,
+    handler: async (rawParams) => {
+      const parsed = parseMergeParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      if (returnSampleData) throw sampleDeleteRefusal();
+      await connectToMongoDB();
+      const { childPartKeys: _childPartKeys, ...assessment } = await assessPartMerge(parsed.params);
+      return { success: true, payload: assessment };
+    },
+  },
+
+  merge: {
+    capability: can.parts.delete,
+    handler: async (rawParams) => {
+      const parsed = parseMergeParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      if (returnSampleData) throw sampleDeleteRefusal();
+      await connectToMongoDB();
+      return { success: true, payload: await mergeParts(parsed.params) };
     },
   },
 

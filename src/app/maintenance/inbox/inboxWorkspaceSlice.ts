@@ -10,7 +10,7 @@ import {
   assessRemoveMaintenanceRequest,
   removeMaintenanceRequest,
 } from "@/app/equipment/maintenanceRequest/maintenanceRequestSlice";
-import { assessRemovePart, removePart } from "@/app/equipment/part/partSlice";
+import { assessRemovePart, mergePart, removePart } from "@/app/equipment/part/partSlice";
 import type { EquipmentDeletionEntity } from "@/app/equipment/deletion/equipmentDeletionTypes";
 import { isDeletionResultAction, removedKeysFor } from "@/lib/relationalDelete/deletionResultMatcher";
 import type { DeletionAssessment } from "@/lib/relationalDelete/relationalDeleteTypes";
@@ -166,6 +166,19 @@ const inboxWorkspaceSlice = createSlice({
     // The stored doc is now what the draft said, so the form is clean again.
     builder.addCase(saveMaintenanceIssue.fulfilled, (state, action) => {
       delete state.issueDrafts[action.payload.issueId];
+    });
+    // A merged-away part is gone, but whatever pointed at it (the panel's selection, the last pick, an
+    // unsaved work line) now means the survivor, so Kevin's place and his edits carry on.
+    builder.addCase(mergePart.fulfilled, (state, action) => {
+      const { fromKey, intoKey } = action.payload;
+      if (state.lastPartKey === fromKey) state.lastPartKey = intoKey;
+      if (state.selectedPartKey === fromKey) state.selectedPartKey = intoKey;
+      state.expanded.parts = state.expanded.parts.filter((key) => key !== fromKey);
+      for (const draft of Object.values(state.issueDrafts)) {
+        for (const line of draft.partWork) {
+          if (line.partKey === fromKey) line.partKey = intoKey;
+        }
+      }
     });
     builder.addMatcher(isAnyOf(...assessThunks.map((thunk) => thunk.fulfilled)), (state, action) => {
       // Ignored if Kevin has already cancelled, or started on another record.

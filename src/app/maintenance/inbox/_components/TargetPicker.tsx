@@ -8,7 +8,7 @@ import type { Created, CreateRequest } from "@/app/maintenance/inbox/_components
 import { isSameTarget, splitColumns, targetPrefill, type TargetValue } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
 import { cn } from "@/style/utils";
 import { focusAdjacent } from "@/style/components/focusAdjacent";
-import { Popover, PopoverContent, PopoverTrigger } from "@/style/components/popover";
+import { Popover, PopoverAnchor, PopoverContent } from "@/style/components/popover";
 
 type Column = "equipment" | "class";
 
@@ -49,9 +49,10 @@ export function TargetPicker({ id, value, onChange, onOpen, equipment, classes, 
   const [index, setIndex] = useState(0);
   const [footerChoice, setFooterChoice] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const tabbedAway = useRef(false);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  /** Set when typing opened the picker, so the typed text is not selected (the next key would replace it). */
+  const skipSelect = useRef(false);
   /** The text the picker opened with, while it is still there untouched. */
   const prefilled = useRef("");
 
@@ -80,6 +81,14 @@ export function TargetPicker({ id, value, onChange, onOpen, equipment, classes, 
   useEffect(() => {
     document.querySelector('[data-target-row-active="true"]')?.scrollIntoView({ block: "nearest" });
   }, [column, activeIndex, query]);
+
+  // On open the text in the box (the chosen item, if any) is selected, so typing replaces it.
+  useEffect(() => {
+    if (!open) return;
+    inputRef.current?.focus();
+    if (!skipSelect.current) inputRef.current?.select();
+    skipSelect.current = false;
+  }, [open]);
 
   function reset() {
     setQuery("");
@@ -128,6 +137,13 @@ export function TargetPicker({ id, value, onChange, onOpen, equipment, classes, 
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     const input = event.currentTarget;
+    if (!open) {
+      if (event.key === "ArrowDown" || event.key === "Enter") {
+        event.preventDefault();
+        handleOpenChange(true);
+      }
+      return;
+    }
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
@@ -173,9 +189,8 @@ export function TargetPicker({ id, value, onChange, onOpen, equipment, classes, 
           const next: TargetValue = { kind: column, key: active.value };
           if (!isSameTarget(next, value)) onChange(next);
         }
-        tabbedAway.current = true;
         close();
-        if (triggerRef.current) focusAdjacent(triggerRef.current, event.shiftKey ? -1 : 1);
+        focusAdjacent(input, event.shiftKey ? -1 : 1);
         break;
       }
     }
@@ -217,52 +232,56 @@ export function TargetPicker({ id, value, onChange, onOpen, equipment, classes, 
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <button
-          ref={triggerRef}
-          id={id}
-          type="button"
-          role="combobox"
-          aria-expanded={open}
-          disabled={disabled}
-          className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <span className={cn("truncate", !chosenLabel && "text-muted-foreground/70")}>
-            {chosenLabel ?? "Pick equipment or a class..."}
-          </span>
-          <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
-        </button>
-      </PopoverTrigger>
+      <PopoverAnchor asChild>
+        <div ref={anchorRef} className="relative">
+          <input
+            ref={inputRef}
+            id={id}
+            role="combobox"
+            aria-expanded={open}
+            disabled={disabled}
+            autoComplete="off"
+            value={open ? query : (chosenLabel ?? "")}
+            placeholder="Pick equipment or a class..."
+            title="Type to search; Enter on something new adds it"
+            onFocus={(event) => event.currentTarget.select()}
+            onClick={() => {
+              if (!open) handleOpenChange(true);
+            }}
+            onChange={(event) => {
+              if (!open) {
+                skipSelect.current = true;
+                handleOpenChange(true);
+              }
+              setQuery(event.target.value);
+              setColumnChoice(null);
+              setIndex(0);
+              setFooterChoice(false);
+            }}
+            onKeyDown={handleKeyDown}
+            className="flex h-9 w-full rounded-md border border-input bg-card px-3 pr-8 text-sm shadow-sm placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          />
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={open ? "Close list" : "Open list"}
+            disabled={disabled}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => (open ? close() : (inputRef.current?.focus(), handleOpenChange(true)))}
+            className="absolute inset-y-0 right-0 flex items-center px-2 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <ChevronsUpDown className="size-4 opacity-50" />
+          </button>
+        </div>
+      </PopoverAnchor>
       <PopoverContent
         align="start"
         className="w-[36rem] max-w-[90vw] p-0"
-        onOpenAutoFocus={(event) => {
-          // The prefilled text is selected, so the first key typed replaces it.
-          if (!prefilled.current) return;
-          event.preventDefault();
-          inputRef.current?.focus();
-          inputRef.current?.select();
-        }}
-        onCloseAutoFocus={(event) => {
-          // After Tab, focus has already moved on; do not pull it back to the button.
-          if (tabbedAway.current) event.preventDefault();
-          tabbedAway.current = false;
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onInteractOutside={(event) => {
+          if (anchorRef.current?.contains(event.target as Node)) event.preventDefault();
         }}
       >
-        <input
-          ref={inputRef}
-          autoFocus
-          value={query}
-          placeholder="Type to search; Enter on something new adds it"
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setColumnChoice(null);
-            setIndex(0);
-            setFooterChoice(false);
-          }}
-          onKeyDown={handleKeyDown}
-          className="h-10 w-full border-b border-border bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground"
-        />
         <div className="grid grid-cols-2 divide-x divide-border">
           {renderColumn("equipment", "Equipment")}
           {renderColumn("class", "Equipment Classes")}

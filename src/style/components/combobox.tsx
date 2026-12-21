@@ -6,8 +6,9 @@ import { Check, ChevronsUpDown, X } from "lucide-react"
 import { cn } from "@/style/utils"
 import { filterOptions, type ComboboxOption } from "@/style/components/filterOptions"
 import { focusAdjacent } from "@/style/components/focusAdjacent"
-import { Popover, PopoverContent, PopoverTrigger } from "@/style/components/popover"
-import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/style/components/command"
+import { Popover, PopoverAnchor, PopoverContent } from "@/style/components/popover"
+import { Command as CommandPrimitive } from "cmdk"
+import { Command, CommandEmpty, CommandItem, CommandList } from "@/style/components/command"
 
 const CREATE_VALUE = "__create__"
 
@@ -34,21 +35,18 @@ type ComboboxProps = {
   createOnEnter?: (typed: string) => boolean
   /** Runs each time the list opens, by click or keyboard. */
   onOpen?: () => void
-  /**
-   * Opens with the chosen option's label typed in, highlighted and selected, so typing replaces it. For
-   * options whose label is also how they are typed (paths). Tab straight through leaves the choice alone.
-   */
-  prefillChosen?: boolean
   disabled?: boolean
   id?: string
   className?: string
 }
 
 /**
- * A searchable single choice: a button that opens a filtered list. Typing narrows the list (every
- * word must match, see `filterOptions`), arrows move, Enter picks, Esc closes. Tab takes the
- * highlighted option when something was typed, then moves on to the next field, so the keyboard
- * path through a form never needs the mouse.
+ * A searchable single choice: a text box that opens a filtered list. The box shows the chosen
+ * option's label, selected when the list opens, so typing replaces it (until then the whole list shows,
+ * unless a custom `filter` reads the label as a path). Typing narrows the list (every word must match,
+ * see `filterOptions`), arrows move, Enter picks, Esc closes. Tab takes the highlighted option when
+ * something was typed, then moves on to the next field, so the keyboard path through a form never
+ * needs the mouse.
  */
 export function Combobox({
   options,
@@ -62,7 +60,6 @@ export function Combobox({
   shouldCreate,
   createOnEnter,
   onOpen,
-  prefillChosen = false,
   disabled = false,
   id,
   className,
@@ -70,13 +67,16 @@ export function Combobox({
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
   const [active, setActive] = React.useState("")
-  const triggerRef = React.useRef<HTMLButtonElement>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const tabbedAway = React.useRef(false)
+  const anchorRef = React.useRef<HTMLDivElement>(null)
+  /** Set when typing opened the list, so the typed text is not selected (the next key would replace it). */
+  const skipSelect = React.useRef(false)
   /** The text the list opened with, while it is still there untouched. */
   const prefilled = React.useRef("")
 
-  const visible = filter(options, query)
+  // The untouched label of the chosen option is not a search: show every option until the text changes.
+  const untouched = prefilled.current !== "" && query === prefilled.current && filter === filterOptions
+  const visible = untouched ? options : filter(options, query)
   const chosen = options.find((option) => option.value === value)
   const typed = query.trim()
   const canCreate =
@@ -99,7 +99,7 @@ export function Combobox({
     }
     setOpen(true)
     onOpen?.()
-    if (prefillChosen && chosen) {
+    if (chosen) {
       prefilled.current = chosen.label
       setQuery(chosen.label)
       setActive(chosen.value)
@@ -116,7 +116,22 @@ export function Combobox({
     if (created) pick(created)
   }
 
+  // On open the text in the box (the chosen option, if any) is selected, so typing replaces it.
+  React.useEffect(() => {
+    if (!open) return
+    inputRef.current?.focus()
+    if (!skipSelect.current) inputRef.current?.select()
+    skipSelect.current = false
+  }, [open])
+
   function handleKeyDown(event: React.KeyboardEvent) {
+    if (!open) {
+      if (event.key === "ArrowDown" || event.key === "Enter") {
+        event.preventDefault()
+        handleOpenChange(true)
+      }
+      return
+    }
     if (event.key === "Enter" && canCreate && createOnEnter?.(typed)) {
       // Stops cmdk from picking the highlighted row: this text names something that does not exist.
       event.preventDefault()
@@ -127,48 +142,65 @@ export function Combobox({
     event.preventDefault()
     const highlighted = visible.find((option) => option.value === active)
     if (query.trim() !== "" && query !== prefilled.current && highlighted) onChange(highlighted.value)
-    tabbedAway.current = true
     close()
-    if (triggerRef.current) focusAdjacent(triggerRef.current, event.shiftKey ? -1 : 1)
+    if (inputRef.current) focusAdjacent(inputRef.current, event.shiftKey ? -1 : 1)
   }
 
   return (
     <div className={cn("flex items-center gap-1", className)}>
-      <Popover open={open} onOpenChange={handleOpenChange}>
-        <PopoverTrigger asChild>
-          <button
-            ref={triggerRef}
-            id={id}
-            type="button"
-            role="combobox"
-            aria-expanded={open}
-            disabled={disabled}
-            className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+      <Command
+        shouldFilter={false}
+        value={active}
+        onValueChange={setActive}
+        onKeyDown={handleKeyDown}
+        className="h-auto w-full flex-1 overflow-visible rounded-none bg-transparent"
+      >
+        <Popover open={open} onOpenChange={handleOpenChange}>
+          <PopoverAnchor asChild>
+            <div ref={anchorRef} className="relative">
+              <CommandPrimitive.Input
+                ref={inputRef}
+                id={id}
+                role="combobox"
+                aria-expanded={open}
+                disabled={disabled}
+                autoComplete="off"
+                value={open ? query : (chosen?.label ?? "")}
+                onValueChange={(text) => {
+                  if (!open) {
+                    skipSelect.current = true
+                    handleOpenChange(true)
+                  }
+                  setQuery(text)
+                }}
+                placeholder={open ? searchPlaceholder : placeholder}
+                onFocus={(event) => event.currentTarget.select()}
+                onClick={() => {
+                  if (!open) handleOpenChange(true)
+                }}
+                className="flex h-9 w-full rounded-md border border-input bg-card px-3 pr-8 text-sm shadow-sm placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label={open ? "Close list" : "Open list"}
+                disabled={disabled}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => (open ? close() : (inputRef.current?.focus(), handleOpenChange(true)))}
+                className="absolute inset-y-0 right-0 flex items-center px-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ChevronsUpDown className="size-4 opacity-50" />
+              </button>
+            </div>
+          </PopoverAnchor>
+          <PopoverContent
+            align="start"
+            className="w-(--radix-popover-trigger-width) min-w-56 p-0"
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onInteractOutside={(event) => {
+              if (anchorRef.current?.contains(event.target as Node)) event.preventDefault()
+            }}
           >
-            <span className={cn("truncate", !chosen && "text-muted-foreground/70")}>
-              {chosen ? chosen.label : placeholder}
-            </span>
-            <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          className="w-(--radix-popover-trigger-width) min-w-56 p-0"
-          onOpenAutoFocus={(event) => {
-            // The prefilled text is selected, so the first key typed replaces it.
-            if (!prefilled.current) return
-            event.preventDefault()
-            inputRef.current?.focus()
-            inputRef.current?.select()
-          }}
-          onCloseAutoFocus={(event) => {
-            // After Tab, focus has already moved on; do not pull it back to the button.
-            if (tabbedAway.current) event.preventDefault()
-            tabbedAway.current = false
-          }}
-        >
-          <Command shouldFilter={false} value={active} onValueChange={setActive} onKeyDown={handleKeyDown}>
-            <CommandInput ref={inputRef} value={query} onValueChange={setQuery} placeholder={searchPlaceholder} />
             <CommandList>
               <CommandEmpty>Nothing matches.</CommandEmpty>
               {visible.map((option) => (
@@ -184,9 +216,9 @@ export function Combobox({
                 </CommandItem>
               )}
             </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
+          </PopoverContent>
+        </Popover>
+      </Command>
       {allowClear && chosen && !disabled && (
         <button
           type="button"

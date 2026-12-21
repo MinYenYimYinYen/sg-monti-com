@@ -11,6 +11,7 @@ import { parentCandidates, partEditProblem } from "@/app/maintenance/inbox/_lib/
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { can } from "@/permission/can";
 import { DeleteButton } from "@/app/maintenance/inbox/_components/DeleteButton";
+import { MergePartButton } from "@/app/maintenance/inbox/_components/MergePartButton";
 import { Button } from "@/style/components/button";
 import { Combobox } from "@/style/components/combobox";
 import { Input } from "@/style/components/input";
@@ -22,8 +23,7 @@ type PartDetailProps = {
 
 /**
  * Edits a part: name, the part it sits in, and retired. The class never changes and the parent must
- * share it. Brands are kept as they are. A save sends the whole record. Render with `key` set to the
- * part key.
+ * share it. A save sends the whole record. Render with `key` set to the part key.
  */
 export function PartDetail({ item, save }: PartDetailProps) {
   const allows = useSelector(userCapabilitiesSelect.allows);
@@ -61,7 +61,6 @@ export function PartDetail({ item, save }: PartDetailProps) {
       partKey: item.partKey,
       classKey: item.classKey,
       name: name.trim(),
-      brands: item.brands,
       ...(parentKey && { parentPartKey: parentKey }),
       ...(retired && { retired: true }),
     });
@@ -95,7 +94,8 @@ export function PartDetail({ item, save }: PartDetailProps) {
           Save
         </Button>
       )}
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <MergePartButton item={item} />
         <DeleteButton entity="part" itemKey={item.partKey} label={partPathLabel(item)} />
       </div>
     </div>

@@ -5,7 +5,11 @@ import type { SaveEquipmentClassParams } from "@/app/equipment/equipmentClass/Eq
 
 const saveParamsSchema = z.object({
   classKey: z.uuid(),
-  label: z.string().trim().min(1, "Give the kind of equipment a name."),
+  label: z
+    .string()
+    .trim()
+    .min(1, "Give the kind of equipment a name.")
+    .refine((label) => !label.includes(">"), "A class name cannot contain >."),
   retired: z.boolean().optional(),
 });
 
