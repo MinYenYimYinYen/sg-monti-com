@@ -22,13 +22,10 @@ const classes = [
   { classKey: "toro", label: "Toro" },
 ];
 
-const item = (equipmentKey: string, classKey: string, equipmentId: number, retired = false) => ({
-  equipmentKey,
-  classKey,
-  equipmentId,
-  retired,
-  x: { label: `${classes.find((c) => c.classKey === classKey)?.label} ${equipmentId}` },
-});
+const item = (equipmentKey: string, classKey: string, equipmentId: number, retired = false, parentPath = "") => {
+  const label = `${classes.find((c) => c.classKey === classKey)?.label} ${equipmentId}`;
+  return { equipmentKey, classKey, equipmentId, retired, x: { label, pathLabel: parentPath ? `${parentPath} > ${label}` : label } };
+};
 
 describe("splitColumns", () => {
   const equipment = [item("e12", "truck", 12), item("e2", "truck", 2), item("e9", "truck", 9, true)];
@@ -49,6 +46,15 @@ describe("splitColumns", () => {
     expect(hidden.classRows.map((row) => row.label)).not.toContain("Old Mower");
     const kept = splitColumns({ query: "", equipment: [], classes: withRetired, selected: { kind: "class", key: "old" } });
     expect(kept.classRows.map((row) => row.label)).toContain("Old Mower");
+  });
+
+  it("finds nested equipment by its path, and lists it after what carries it", () => {
+    const nested = [item("e8", "truck", 8), item("e3", "toro", 3), item("r8", "bed", 8, false, "Truck 8")];
+    const rows = (query: string) => splitColumns({ query, equipment: nested, classes, selected: null }).equipmentRows.map((row) => row.label);
+    expect(rows("")).toEqual(["Toro 3", "Truck 8", "Truck 8 > Truck Bed 8"]);
+    expect(rows("Truck 8 > Truck B")).toEqual(["Truck 8 > Truck Bed 8"]);
+    expect(rows("bed truck")).toEqual(["Truck 8 > Truck Bed 8"]);
+    expect(rows("Truck 8")).toEqual(["Truck 8", "Truck 8 > Truck Bed 8"]);
   });
 
   it("filters both columns by the typed text", () => {

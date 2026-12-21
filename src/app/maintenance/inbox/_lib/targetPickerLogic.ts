@@ -10,7 +10,7 @@ type EquipmentLike = {
   equipmentId: number;
   retired?: boolean;
   serialNumber?: string;
-  x: { label: string };
+  x: { label: string; pathLabel: string };
 };
 
 /**
@@ -31,14 +31,15 @@ export function splitColumns({
 }): { equipmentRows: ComboboxOption[]; classRows: ComboboxOption[] } {
   const equipmentOptions = equipment
     .filter((item) => !item.retired || (selected?.kind === "equipment" && selected.key === item.equipmentKey))
-    .map((item) => ({ value: item.equipmentKey, label: item.x.label, hint: item.serialNumber }))
+    .map((item) => ({ value: item.equipmentKey, label: item.x.pathLabel, hint: item.serialNumber }))
     .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
   const classOptions = classes
     .filter((item) => !item.retired || (selected?.kind === "class" && selected.key === item.classKey))
     .map((item) => ({ value: item.classKey, label: item.label }))
     .sort((a, b) => a.label.localeCompare(b.label));
   return {
-    equipmentRows: filterOptions(equipmentOptions, query),
+    // ">" reads as a space: "Truck 8 > Spr" finds Spray Rig 8 carried by Truck 8, by its path.
+    equipmentRows: filterOptions(equipmentOptions, query.replace(/>/g, " ")),
     classRows: filterOptions(classOptions, query),
   };
 }

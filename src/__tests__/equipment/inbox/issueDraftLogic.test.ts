@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   changeWorkType,
+  closeBlockers,
   draftFromIssue,
   draftToSaveParams,
   isDraftDirty,
@@ -224,5 +225,29 @@ describe("retargetDraft", () => {
     expect(next.target).toEqual({ kind: "class", key: "toro" });
     expect(next.partWork[0].equipmentKey).toBe("");
     expect(next.partWork[1].equipmentKey).toBe("rig8");
+  });
+});
+
+describe("closeBlockers", () => {
+  const partLabel = (key: string) => (key === "swivel" ? "Hose Reel > Swivel" : key);
+  const typed = draftFromIssue(issue);
+  const untyped = (partKey: string) => ({ ...typed.partWork[0], partKey, workType: "" as const });
+
+  it("is empty for a clean draft where every line has a type", () => {
+    expect(closeBlockers({ draft: typed, isDirty: false, partLabel })).toEqual([]);
+  });
+
+  it("asks to save or discard first when dirty", () => {
+    expect(closeBlockers({ draft: typed, isDirty: true, partLabel })).toEqual(["Save or discard your changes first."]);
+  });
+
+  it("names each part that still needs what was done, and a line with no part", () => {
+    const draft = { ...typed, partWork: [untyped("swivel"), untyped("gasket"), untyped("")] };
+    expect(closeBlockers({ draft, isDirty: true, partLabel })).toEqual([
+      "Save or discard your changes first.",
+      "Choose what was done for Hose Reel > Swivel.",
+      "Choose what was done for gasket.",
+      "Work line 3 needs a part.",
+    ]);
   });
 });

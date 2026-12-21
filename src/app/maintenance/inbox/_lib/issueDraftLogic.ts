@@ -197,3 +197,27 @@ export function issueDraftProblem(draft: IssueDraft): string | null {
   }
   return null;
 }
+
+/**
+ * Why Close issue is blocked, one plain sentence each (empty when it can close). Read from the draft, so
+ * choosing a type on a line removes its reason before saving. `partLabel` names a part for Kevin.
+ */
+export function closeBlockers({
+  draft,
+  isDirty,
+  partLabel,
+}: {
+  draft: IssueDraft;
+  isDirty: boolean;
+  partLabel: (partKey: string) => string;
+}): string[] {
+  const blockers: string[] = [];
+  if (isDirty) blockers.push("Save or discard your changes first.");
+  for (const [index, line] of draft.partWork.entries()) {
+    if (line.workType) continue;
+    blockers.push(
+      line.partKey ? `Choose what was done for ${partLabel(line.partKey)}.` : `Work line ${index + 1} needs a part.`,
+    );
+  }
+  return blockers;
+}

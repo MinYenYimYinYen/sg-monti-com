@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
-import { Check, Plus, X } from "lucide-react";
+import { Check, Plus, TriangleAlert, X } from "lucide-react";
 import { authSelect } from "@/app/auth/authSelect";
 import { useKioskSignInDialog } from "@/app/equipment/_components/KioskSignIn";
 import { equipmentClassSelect } from "@/app/equipment/equipmentClass/equipmentClassSelect";
@@ -13,7 +13,6 @@ import {
   PART_WORK_TYPES,
   type WorkFieldUse,
 } from "@/app/equipment/maintenanceIssue/maintenanceIssueConst";
-import { issueCloseProblem } from "@/app/equipment/maintenanceIssue/maintenanceIssueLogic";
 import type {
   SaveMaintenanceIssueParams,
   SetIssueClosedParams,
@@ -21,9 +20,10 @@ import type {
 import { useCreateDialog } from "@/app/maintenance/inbox/_components/CreateDialog";
 import { DeleteButton } from "@/app/maintenance/inbox/_components/DeleteButton";
 import { TargetPicker } from "@/app/maintenance/inbox/_components/TargetPicker";
-import { filterPartPaths, partPathLabel, partsForClass } from "@/app/maintenance/inbox/_lib/inboxLogic";
+import { filterPartPaths, partPathLabel, partsForClass, workLineSummary } from "@/app/maintenance/inbox/_lib/inboxLogic";
 import {
   changeWorkType,
+  closeBlockers,
   draftFromIssue,
   draftToSaveParams,
   isDraftDirty,
@@ -47,6 +47,7 @@ import { Button } from "@/style/components/button";
 import { Combobox } from "@/style/components/combobox";
 import { Input } from "@/style/components/input";
 import { Label } from "@/style/components/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/style/components/popover";
 import { Textarea } from "@/style/components/textarea";
 
 type IssueFormProps = {
@@ -100,12 +101,21 @@ export function IssueForm({ requestId, issueId, issue, save, setClosed, creators
 
   const canWrite = allows(can.maintenanceIssues.write);
   // What the delete dialog calls this issue: the start of the notes.
-  const issueLabel = issue?.issueComment.trim().slice(0, 40) || "this issue";
+  const targetTitle = issue?.equipment?.x.pathLabel ?? issue?.class?.label ?? "";
+  const issueLabel = issue?.issueComment.trim().slice(0, 40) || targetTitle || "this issue";
   const readOnly = !canWrite || isSaving;
   const isDirty = isDraftDirty(draft, issue);
   const problem = issueDraftProblem(draft);
-  // Closing acts on the stored issue: every part named on it needs what was done.
-  const closeProblem = issue ? issueCloseProblem(issue) : null;
+  // Closing acts on the stored issue, so a draft that differs from it blocks too.
+  const partsByKey = new Map(parts.map((part) => [part.partKey, part]));
+  const blockers = closeBlockers({
+    draft,
+    isDirty,
+    partLabel: (partKey) => {
+      const part = partsByKey.get(partKey);
+      return part ? partPathLabel(part) : "a part";
+    },
+  });
 
   function edit(next: IssueDraft) {
     dispatch(inboxWorkspaceActions.setIssueDraft(next));
@@ -148,7 +158,24 @@ export function IssueForm({ requestId, issueId, issue, save, setClosed, creators
     return (
       <div className="flex items-start gap-2 rounded-md border border-border bg-card px-4 py-3">
         <Check className="mt-0.5 size-4 shrink-0 text-green-600 dark:text-green-500" aria-label="Closed" />
-        <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm">{issue.issueComment || "No notes."}</p>
+        <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+          {targetTitle && <p className="font-medium">{targetTitle}</p>}
+          {issue.work.map((line, index) => {
+            const { headline, note } = workLineSummary(line);
+            return (
+              <div key={`${line.partKey}-${index}`}>
+                <p>{headline}</p>
+                {note && <p className="whitespace-pre-wrap text-muted-foreground">{note}</p>}
+              </div>
+            );
+          })}
+          {issue.issueComment && (
+            <p className="whitespace-pre-wrap">
+              <span className="text-muted-foreground">Notes: </span>
+              {issue.issueComment}
+            </p>
+          )}
+        </div>
         {canWrite && (
           <Button type="button" size="sm" variant="outline" disabled={isSaving} onClick={() => handleSetClosed(false)}>
             Re-open
@@ -226,7 +253,6 @@ export function IssueForm({ requestId, issueId, issue, save, setClosed, creators
       {canWrite && (
         <div className="flex flex-col gap-2">
           {problem && (isDirty || !issue) && <p className="text-xs text-muted-foreground">{problem}</p>}
-          {closeProblem && !isDirty && <p className="text-xs text-muted-foreground">{closeProblem}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={!!problem || !isDirty || isSaving} onClick={handleSave}>
               Save issue
@@ -242,17 +268,7 @@ export function IssueForm({ requestId, issueId, issue, save, setClosed, creators
               </Button>
             )}
             {issue && (
-              <Button
-                type="button"
-                variant="primary"
-                intensity="ghost"
-                className="ml-auto"
-                disabled={isDirty || isSaving || closeProblem !== null}
-                title={isDirty ? "Save or discard your changes first." : (closeProblem ?? undefined)}
-                onClick={() => handleSetClosed(true)}
-              >
-                Close issue
-              </Button>
+              <CloseIssueButton blockers={blockers} isSaving={isSaving} onClose={() => handleSetClosed(true)} />
             )}
             {issue && <DeleteButton entity="maintenanceIssue" itemKey={issueId} label={issueLabel}>Delete issue...</DeleteButton>}
           </div>
@@ -434,5 +450,60 @@ function WorkLineRow({ issueId, line, number, classKey, parts, requestCreate, di
         />
       </div>
     </div>
+  );
+}
+
+/**
+ * Close issue. While something blocks it the button stays clickable (a disabled button shows nothing on
+ * hover) but does not close: it carries a warning triangle and a popover listing what is missing.
+ */
+function CloseIssueButton({
+  blockers,
+  isSaving,
+  onClose,
+}: {
+  blockers: string[];
+  isSaving: boolean;
+  onClose: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const blocked = blockers.length > 0;
+  const button = (
+    <Button
+      type="button"
+      variant="primary"
+      intensity="ghost"
+      className={blocked ? "opacity-70" : "ml-auto"}
+      aria-disabled={blocked || undefined}
+      disabled={isSaving}
+      onClick={blocked ? undefined : onClose}
+    >
+      {blocked && <TriangleAlert className="size-4 text-destructive" aria-hidden />}
+      Close issue
+    </Button>
+  );
+  if (!blocked) return button;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <span
+          className="ml-auto"
+          onMouseEnter={() => setOpen(true)}
+          onMouseLeave={() => setOpen(false)}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+        >
+          {button}
+        </span>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 text-sm" onOpenAutoFocus={(event) => event.preventDefault()}>
+        <p className="mb-1 font-medium">Before you can close this issue</p>
+        <ul className="list-disc pl-5">
+          {blockers.map((reason, index) => (
+            <li key={`${index}-${reason}`}>{reason}</li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }

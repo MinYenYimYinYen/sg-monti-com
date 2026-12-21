@@ -9,6 +9,12 @@ export class EquipmentUtils {
     return equipmentLabel({ classLabel: this.equipment.class.label, equipmentId: this.equipment.equipmentId });
   }
 
+  /** "Truck 8 > Spray Rig 8": what carries it, then it. Just the label for top-level equipment. */
+  get pathLabel(): string {
+    const parent = this.equipment.parent;
+    return parent ? `${parent.x.pathLabel} > ${this.label}` : this.label;
+  }
+
   workSince(date: string): PartWorkEntry[] {
     return workSince({ work: this.equipment.work, date });
   }

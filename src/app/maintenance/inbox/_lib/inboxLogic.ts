@@ -1,4 +1,7 @@
 import type { RequestDisplayStatus } from "@/app/equipment/graph/classes/RequestUtils";
+import { format, parseISO } from "date-fns";
+import { PART_WORK_TYPES } from "@/app/equipment/maintenanceIssue/maintenanceIssueConst";
+import type { PartWorkType } from "@/app/equipment/maintenanceIssue/MaintenanceIssueTypes";
 import { filterOptions, type ComboboxOption } from "@/style/components/filterOptions";
 
 export type InboxFilter = "new" | "acknowledged" | "inProcess" | "allOpen" | "closed";
@@ -28,6 +31,27 @@ export function usageHint({ issues, work }: { issues: number; work: number }): s
   if (issues > 0) pieces.push(`${issues} ${issues === 1 ? "issue" : "issues"}`);
   if (work > 0) pieces.push(`${work} work ${work === 1 ? "line" : "lines"}`);
   return pieces.join(", ");
+}
+
+type SummaryLine = {
+  part: PathPart;
+  workType?: PartWorkType;
+  performedOn: string;
+  vendor?: string;
+  price?: number;
+  partWorkComment?: string;
+};
+
+/** A work line for the closed issue card: "Replaced · Hose reel > Swivel · 12/21/2026 · Acme · $12.50", and its note. */
+export function workLineSummary(line: SummaryLine): { headline: string; note: string } {
+  const pieces = [
+    line.workType ? PART_WORK_TYPES[line.workType].label : "Not worked on",
+    partPathLabel(line.part),
+    format(parseISO(line.performedOn), "M/d/yyyy"),
+  ];
+  if (line.vendor) pieces.push(line.vendor);
+  if (line.price !== undefined) pieces.push(`$${line.price.toFixed(2)}`);
+  return { headline: pieces.join(" · "), note: line.partWorkComment?.trim() ?? "" };
 }
 
 type PathPart = { name: string; parent: PathPart | null };

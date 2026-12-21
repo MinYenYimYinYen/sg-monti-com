@@ -243,6 +243,8 @@ describe("buildEquipmentGraph: work lines", () => {
     expect(rig8.parent).toBe(truck8);
     expect(truck8.equipments).toEqual([rig8]);
     expect(rig8.x.label).toBe("Spray Rig 8");
+    expect(rig8.x.pathLabel).toBe("Truck 8 > Spray Rig 8");
+    expect(truck8.x.pathLabel).toBe("Truck 8");
   });
 });
 

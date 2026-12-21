@@ -5,6 +5,7 @@ import {
   partsForClass,
   requestsByFilter,
   usageHint,
+  workLineSummary,
   type InboxFilter,
 } from "@/app/maintenance/inbox/_lib/inboxLogic";
 import type { RequestDisplayStatus } from "@/app/equipment/graph/classes/RequestUtils";
@@ -46,6 +47,24 @@ describe("requestsByFilter", () => {
 
   it("returns an empty list when nothing matches", () => {
     expect(requestsByFilter([make("closed", "2026-12-02")], "new")).toEqual([]);
+  });
+});
+
+describe("workLineSummary", () => {
+  const reel = { name: "Hose Reel", parent: null };
+  const swivel = { name: "Swivel", parent: reel };
+
+  it("reads a fixed line with no vendor or price", () => {
+    expect(workLineSummary({ part: swivel, workType: "fixed", performedOn: "2026-12-21", partWorkComment: " Tightened swivel " })).toEqual({
+      headline: "Fixed · Hose Reel > Swivel · 12/21/2026",
+      note: "Tightened swivel",
+    });
+  });
+
+  it("adds the vendor and price when present", () => {
+    expect(
+      workLineSummary({ part: reel, workType: "vendorRepair", performedOn: "2026-01-05", vendor: "Acme", price: 12.5 }),
+    ).toEqual({ headline: "Vendor Repair · Hose Reel · 1/5/2026 · Acme · $12.50", note: "" });
   });
 });
 
