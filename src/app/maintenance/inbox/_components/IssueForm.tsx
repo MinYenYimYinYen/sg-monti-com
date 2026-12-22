@@ -37,7 +37,7 @@ import {
 import { inboxWorkspaceActions } from "@/app/maintenance/inbox/inboxWorkspaceSlice";
 import { inboxWorkspaceSelect } from "@/app/maintenance/inbox/inboxWorkspaceSelect";
 import { pickEquipmentForIssue, pickPartForIssue } from "@/app/maintenance/inbox/inboxWorkspaceThunks";
-import { partPathNeedsCreate, type TargetValue } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
+import { creationText, easyAddEntities, partPathNeedsCreate, type TargetValue } from "@/app/maintenance/inbox/_lib/targetPickerLogic";
 import type { Created, CreateRequest } from "@/app/maintenance/inbox/_components/CreateDialog";
 import type { Creators } from "@/app/maintenance/inbox/useCreateOnTheFly";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
@@ -314,8 +314,8 @@ function PartPicker({ id, value, classKey, parts, requestCreate, disabled, onCha
         }
         onCreate={async (text) => (await requestCreate({ kind: "part", text, classKey }))?.key ?? null}
         filter={filterPartPaths}
-        shouldCreate={(text) => partPathNeedsCreate(text, classKey, parts)}
-        createOnEnter={(text) => text.includes(">")}
+        shouldCreate={(text) => partPathNeedsCreate(creationText(text), classKey, parts)}
+        createOnEnter={(text) => easyAddEntities && text.includes(">")}
         // Reopening brings the panel back to this part, and starts the search on its path, selected.
         onOpen={() => {
           if (value) dispatch(pickPartForIssue(value));

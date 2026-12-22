@@ -1,5 +1,17 @@
 import { filterOptions, type ComboboxOption } from "@/style/components/filterOptions";
 
+/**
+ * Whether typing `>` creates things ("Truck 8 > Spray Rig", "Pump > Diaphragm"). Off, `>` is silently
+ * read as a space when text is turned into a create guess, and Enter on a `>` path no longer jumps
+ * to the create dialog. The path search for parts is unaffected.
+ */
+export const easyAddEntities = false;
+
+/** Typed text as the create dialog should read it: `>` is only meaningful while `easyAddEntities` is on. */
+export function creationText(text: string): string {
+  return easyAddEntities ? text : text.replaceAll(">", " ").replace(/\s+/g, " ").trim();
+}
+
 /** What an issue is about: a piece of equipment, or a whole class. Exactly one is ever stored. */
 export type TargetValue = { kind: "equipment" | "class"; key: string };
 

@@ -9,6 +9,7 @@ import { partPathLabel, partsForClass } from "@/app/maintenance/inbox/_lib/inbox
 import {
   canCreateClass,
   chainProblem,
+  creationText,
   findExistingEquipment,
   nextNumberText,
   parseEquipmentText,
@@ -121,21 +122,22 @@ export function CreateForm({ request, creators, onDone, fixedKind, inline = fals
   const equipment = useSelector(equipmentGraphSelect.equipment);
   const parts = useSelector(equipmentGraphSelect.parts);
 
-  const parsed = request.kind === "part" || fixedKind ? null : parseEquipmentText(request.text, classes);
+  const text = creationText(request.text);
+  const parsed = request.kind === "part" || fixedKind ? null : parseEquipmentText(text, classes);
   const [kind, setKind] = useState<"equipment" | "class" | "part">(
     request.kind === "part" ? "part" : (fixedKind ?? parsed?.kind ?? "class"),
   );
   const [rows, setRows] = useState<Row[]>(() => {
     if (parsed?.kind === "equipment") return parsed.items.map((item, index) => toRow(item, index > 0));
-    const name = request.text.trim();
+    const name = text;
     const existing = classes.find((item) => item.label.trim().toLowerCase() === name.toLowerCase());
     return [
       toRow({ classKey: existing?.classKey ?? "", newClassLabel: existing ? "" : name, number: NaN }),
     ];
   });
   const [topParentKey, setTopParentKey] = useState("");
-  const [name, setName] = useState(request.text.trim());
-  const partNames = request.kind === "part" ? parsePartPath(request.text) : [];
+  const [name, setName] = useState(text);
+  const partNames = request.kind === "part" ? parsePartPath(text) : [];
   const partPath =
     request.kind === "part"
       ? resolvePartPath({ names: partNames, classKey: request.classKey, parts })

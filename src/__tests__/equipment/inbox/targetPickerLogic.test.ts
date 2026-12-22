@@ -4,6 +4,8 @@ import {
   canCreateEquipment,
   canCreatePart,
   chainProblem,
+  creationText,
+  easyAddEntities,
   findExistingEquipment,
   isSameTarget,
   parseEquipmentText,
@@ -333,5 +335,12 @@ describe("partRowsProblem", () => {
   it("uses an existing part a row was told to go in", () => {
     expect(check([row("a", "Swivel", false, "reel")])).not.toBeNull();
     expect(check([row("a", "Gasket", false, "reel")])).toBeNull();
+  });
+});
+
+describe("creationText", () => {
+  it("reads > as a space while easyAddEntities is off, and leaves the text alone when on", () => {
+    expect(creationText("  Truck 8 > Spray Rig ")).toBe(easyAddEntities ? "  Truck 8 > Spray Rig " : "Truck 8 Spray Rig");
+    expect(creationText("Pump>Diaphragm")).toBe(easyAddEntities ? "Pump>Diaphragm" : "Pump Diaphragm");
   });
 });

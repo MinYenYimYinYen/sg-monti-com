@@ -74,7 +74,7 @@ describe("hard-coded bundles", () => {
     expect([...capabilities]).toEqual(["maintenanceRequests.write"]);
   });
 
-  it("gives maintenance read and write on all five resources, plus users.read to name requesters, never delete", () => {
+  it("gives maintenance read, write and delete on all five resources, plus users.read to name requesters", () => {
     const capabilities = resolveEffective({
       bundleKeys: ["maintenanceExecution"],
       directCapabilities: [],
@@ -83,7 +83,7 @@ describe("hard-coded bundles", () => {
     });
     const resources = ["maintenanceRequests", "maintenanceIssues", "equipment", "parts", "equipmentClasses"];
     expect([...capabilities].sort()).toEqual(
-      [...resources.flatMap((resource) => [`${resource}.read`, `${resource}.write`]), "users.read"].sort(),
+      [...resources.flatMap((resource) => [`${resource}.read`, `${resource}.write`, `${resource}.delete`]), "users.read"].sort(),
     );
   });
 });

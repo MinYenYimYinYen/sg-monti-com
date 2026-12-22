@@ -44,20 +44,25 @@ const cardholderCapabilities: Capability[] = [
 const maintenanceRequestCapabilities: Capability[] = [can.maintenanceRequests.write];
 
 // Kevin: the inbox reads the whole equipment graph, so it needs read on all five resources, and
-// `users.read` to show who filed each request (it also lets him see user emails). Delete (and merging,
-// which is `delete` on the resource) is left out on purpose: it is for errant entries, superusers only.
+// `users.read` to show who filed each request (it also lets him see user emails). He also holds
+// `delete` on all five, which covers removing records and merging (merge is `delete` on the resource).
 const maintenanceExecutionCapabilities: Capability[] = [
   can.users.read,
   can.maintenanceRequests.read,
   can.maintenanceRequests.write,
+  can.maintenanceRequests.delete,
   can.maintenanceIssues.read,
   can.maintenanceIssues.write,
+  can.maintenanceIssues.delete,
   can.equipment.read,
   can.equipment.write,
+  can.equipment.delete,
   can.parts.read,
   can.parts.write,
+  can.parts.delete,
   can.equipmentClasses.read,
   can.equipmentClasses.write,
+  can.equipmentClasses.delete,
 ];
 
 export const HARD_CODED_BUNDLES: readonly CapabilityBundleDoc[] = [
