@@ -1,6 +1,10 @@
 import { createSlice, isAnyOf, type PayloadAction } from "@reduxjs/toolkit";
-import { assessRemoveEquipment, removeEquipment } from "@/app/equipment/equipment/equipmentSlice";
-import { assessRemoveEquipmentClass, removeEquipmentClass } from "@/app/equipment/equipmentClass/equipmentClassSlice";
+import { assessRemoveEquipment, mergeEquipment, removeEquipment } from "@/app/equipment/equipment/equipmentSlice";
+import {
+  assessRemoveEquipmentClass,
+  mergeEquipmentClass,
+  removeEquipmentClass,
+} from "@/app/equipment/equipmentClass/equipmentClassSlice";
 import {
   assessRemoveMaintenanceIssue,
   removeMaintenanceIssue,
@@ -178,6 +182,29 @@ const inboxWorkspaceSlice = createSlice({
         for (const line of draft.partWork) {
           if (line.partKey === fromKey) line.partKey = intoKey;
         }
+      }
+    });
+    // Same for merged equipment: the draft's target and work lines now mean the survivor.
+    builder.addCase(mergeEquipment.fulfilled, (state, action) => {
+      const { fromKey, intoKey } = action.payload;
+      if (state.lastEquipmentKey === fromKey) state.lastEquipmentKey = intoKey;
+      if (state.selectedEquipmentKey === fromKey) state.selectedEquipmentKey = intoKey;
+      state.expanded.equipment = state.expanded.equipment.filter((key) => key !== fromKey);
+      for (const draft of Object.values(state.issueDrafts)) {
+        if (draft.target?.kind === "equipment" && draft.target.key === fromKey) draft.target.key = intoKey;
+        for (const line of draft.partWork) {
+          if (line.equipmentKey === fromKey) line.equipmentKey = intoKey;
+        }
+      }
+    });
+    // And merged classes: the panel, the last pick and any draft aimed at the class follow the survivor.
+    builder.addCase(mergeEquipmentClass.fulfilled, (state, action) => {
+      const { fromKey, intoKey } = action.payload;
+      if (state.lastClassKey === fromKey) state.lastClassKey = intoKey;
+      if (state.selectedClassKey === fromKey) state.selectedClassKey = intoKey;
+      state.expanded.parts = state.expanded.parts.filter((key) => key !== fromKey);
+      for (const draft of Object.values(state.issueDrafts)) {
+        if (draft.target?.kind === "class" && draft.target.key === fromKey) draft.target.key = intoKey;
       }
     });
     builder.addMatcher(isAnyOf(...assessThunks.map((thunk) => thunk.fulfilled)), (state, action) => {

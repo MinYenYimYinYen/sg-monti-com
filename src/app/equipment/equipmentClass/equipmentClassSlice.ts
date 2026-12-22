@@ -38,6 +38,12 @@ export const removeEquipmentClass = createStandardThunk<EquipmentClassContract, 
   opName: "remove",
 });
 
+export const mergeEquipmentClass = createStandardThunk<EquipmentClassContract, "merge">({
+  typePrefix: "equipmentClass/merge",
+  apiPath: API_PATH,
+  opName: "merge",
+});
+
 const equipmentClassSlice = createSlice({
   name: "equipmentClass",
   initialState,
@@ -55,6 +61,11 @@ const equipmentClassSlice = createSlice({
         state.docs.push(saved);
       }
     });
+    // The class that went is gone. Its equipment, parts and issues now name the survivor; the caller
+    // reloads those lists.
+    builder.addCase(mergeEquipmentClass.fulfilled, (state, action) => {
+      state.docs = state.docs.filter((doc) => doc.classKey !== action.payload.fromKey);
+    });
     // Any delete that removes these records, including a cascade started from another module,
     // drops them here without this slice importing that module's thunks.
     builder.addMatcher(isDeletionResultAction, (state, action) => {
@@ -69,6 +80,7 @@ export const equipmentClassActions = {
   ...equipmentClassSlice.actions,
   assessRemoveEquipmentClass,
   removeEquipmentClass,
+  mergeEquipmentClass,
   getAllEquipmentClasses,
   saveEquipmentClass,
 };

@@ -29,6 +29,7 @@ Task-specific procedures live in `.claude/skills/` and load on demand. Use the m
 | Read live data from MongoDB (inspect, count, report on actual documents; read-only, bounded) | `mongo-read` | `.claude/skills/mongo-read/SKILL.md` |
 | Price Increase module (settings, season plans, results pipeline, flag write-back) | — | `src/app/priceIncrease/priceIncrease.readme.md` (read only the Required Reading for the relevant section) |
 | Credit card import, review and posting to QBO, merchant mappings, skip rules, cardholder entry page (`importCCTxn`, `ccTxnEntry`) | — | `src/app/qbo/ccTxn.readme.md` |
+| Equipment maintenance (anything in `src/app/equipment/`, the `/maintenance/report` and `/maintenance/inbox` screens, the equipment, part, request and issue modules) | — | `src/app/equipment/maintenanceRequest.readme.md` first; training script for Kevin is `src/app/equipment/maintenanceRequestTraining.md` |
 | RealGreen mirror sync (delta sync, sync locks, chunked full sync, `/syncUtils` page, edge finding, adding a synced entity) | — | `src/app/vercelCron/mirrorSync/mirrorSync.readme.md`, then `src/app/vercelCron/expandedSyncPlan.md` |
 
 ## Styling
@@ -56,7 +57,7 @@ Task-specific procedures live in `.claude/skills/` and load on demand. Use the m
 
 - Reference: `src/lib/mongoose/mongo.readme.md`.
 - **Type-driven**: every model implements a separate TypeScript type, kept in a different file from the model.
-- **No IDs**: use natural keys (e.g. `userName`) instead of `_id` in app logic.
+- **Never use Mongoose's `_id`** in app logic. Identify a record by its own field instead (e.g. `userName`, `requestId`), and never name a property a bare `id` or `key`: name it for the thing (`requestId`). Use the `Key` suffix only where a real-world id and the storage identity must be told apart (`equipmentId` is the shop's number, `equipmentKey` is the stored identity).
 - **String dates**: all dates are strings (ISO 8601).
 - **Types over interfaces**, except where an interface provides necessary functionality that types cannot.
 - **Always create models with `createModel(name, schema)`** from `@/lib/mongoose/createModel`, never `mongoose.model()` directly, to avoid `OverwriteModelError` on hot reload.

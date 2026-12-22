@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSampleData, sampleUuid } from "@/app/equipment/_sample/sampleData";
+import { buildSampleData, sampleUuid } from "@/__tests__/equipment/inbox/historyFixture";
 import { buildEquipmentGraph } from "@/app/equipment/graph/_lib/buildEquipmentGraph";
 import type { Equipment, Part } from "@/app/equipment/graph/graphTypes";
 import {

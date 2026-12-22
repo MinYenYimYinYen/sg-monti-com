@@ -48,10 +48,11 @@ export type SaveMaintenanceRequestParams = {
 };
 
 /**
- * Moves a request forward: submitted to acknowledged, or either to closed. Closing a note with no
- * issues is allowed (a duplicate, or not a problem). A closed request stays closed. Closing records
- * who did it; on a kiosk session `credentials` are required for that and name the author (one act,
- * checked once, never stored). Acknowledging needs none and records no author.
+ * Moves a request: submitted to acknowledged, or either to closed. Closing a note with no issues is
+ * allowed (a duplicate, or not a problem). `acknowledged` on a closed request re-opens it: the close
+ * stamps (`closedAt`, `closedBySaId`) are removed, like re-opening an issue. Closing and re-opening
+ * are signed: on a kiosk session `credentials` are required and name the author (one act, checked
+ * once, never stored); closing records who. Acknowledging a new request needs none and records no author.
  */
 export type SetRequestStatusParams = {
   credentials?: SubmitterCredentials;

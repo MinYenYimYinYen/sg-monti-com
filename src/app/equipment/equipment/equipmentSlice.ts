@@ -38,6 +38,12 @@ export const removeEquipment = createStandardThunk<EquipmentContract, "remove">(
   opName: "remove",
 });
 
+export const mergeEquipment = createStandardThunk<EquipmentContract, "merge">({
+  typePrefix: "equipment/merge",
+  apiPath: API_PATH,
+  opName: "merge",
+});
+
 const equipmentSlice = createSlice({
   name: "equipment",
   initialState,
@@ -55,6 +61,15 @@ const equipmentSlice = createSlice({
         state.docs.push(saved);
       }
     });
+    // The piece that went is gone and whatever it carried is now carried by the survivor.
+    builder.addCase(mergeEquipment.fulfilled, (state, action) => {
+      const { fromKey, intoKey, childEquipmentKeys } = action.payload;
+      state.docs = state.docs.filter((doc) => doc.equipmentKey !== fromKey);
+      const moved = new Set(childEquipmentKeys);
+      for (const doc of state.docs) {
+        if (moved.has(doc.equipmentKey)) doc.parentEquipmentKey = intoKey;
+      }
+    });
     // Any delete that removes these records, including a cascade started from another module,
     // drops them here without this slice importing that module's thunks.
     builder.addMatcher(isDeletionResultAction, (state, action) => {
@@ -69,6 +84,7 @@ export const equipmentActions = {
   ...equipmentSlice.actions,
   assessRemoveEquipment,
   removeEquipment,
+  mergeEquipment,
   getAllEquipment,
   saveEquipment,
 };

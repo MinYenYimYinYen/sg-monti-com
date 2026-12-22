@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statusMoveProblem } from "@/app/equipment/maintenanceRequest/maintenanceRequestLogic";
+import { isReopening, statusMoveProblem } from "@/app/equipment/maintenanceRequest/maintenanceRequestLogic";
 import { parseSetStatusParams } from "@/app/equipment/maintenanceRequest/maintenanceRequestSchema";
 
 describe("statusMoveProblem", () => {
@@ -15,9 +15,23 @@ describe("statusMoveProblem", () => {
     expect(statusMoveProblem("closed", "closed")).toBeNull();
   });
 
-  it("refuses leaving closed and going back", () => {
-    expect(statusMoveProblem("closed", "acknowledged")).not.toBeNull();
+  it("allows re-opening a closed request", () => {
+    expect(statusMoveProblem("closed", "acknowledged")).toBeNull();
+  });
+
+  it("refuses going back to submitted", () => {
     expect(statusMoveProblem("acknowledged", "submitted")).not.toBeNull();
+    expect(statusMoveProblem("closed", "submitted")).not.toBeNull();
+  });
+});
+
+describe("isReopening", () => {
+  it("is true only for closed to acknowledged", () => {
+    expect(isReopening("closed", "acknowledged")).toBe(true);
+    expect(isReopening("acknowledged", "acknowledged")).toBe(false);
+    expect(isReopening("submitted", "acknowledged")).toBe(false);
+    expect(isReopening(undefined, "acknowledged")).toBe(false);
+    expect(isReopening("closed", "closed")).toBe(false);
   });
 });
 

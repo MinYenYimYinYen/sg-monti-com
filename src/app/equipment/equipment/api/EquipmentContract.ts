@@ -1,7 +1,12 @@
 import { ApiContract } from "@/lib/api/types/ApiContract";
 import type { EquipmentRemoveOps } from "@/app/equipment/deletion/equipmentDeletionTypes";
 import { DataResponse } from "@/lib/api/types/responses";
-import type { EquipmentDoc, SaveEquipmentParams } from "@/app/equipment/equipment/EquipmentTypes";
+import type {
+  EquipmentDoc,
+  EquipmentMergeResult,
+  MergeEquipmentParams,
+  SaveEquipmentParams,
+} from "@/app/equipment/equipment/EquipmentTypes";
 
 export interface EquipmentContract extends ApiContract, EquipmentRemoveOps {
   /** Every piece of equipment, retired ones included. */
@@ -17,5 +22,15 @@ export interface EquipmentContract extends ApiContract, EquipmentRemoveOps {
   save: {
     params: SaveEquipmentParams;
     result: DataResponse<EquipmentDoc>;
+  };
+  /**
+   * Moves every issue, work line and nested piece of `fromKey` onto `intoKey` (same class) and removes
+   * `fromKey`. The survivor keeps its own number and details. Checks again first (`equipmentMergeCheck`),
+   * so a stale screen cannot let a bad merge through. Gated on `equipment.delete`: it removes a record
+   * and rewrites history. Not undoable.
+   */
+  merge: {
+    params: MergeEquipmentParams;
+    result: DataResponse<EquipmentMergeResult>;
   };
 }

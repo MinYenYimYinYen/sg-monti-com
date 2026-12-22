@@ -72,11 +72,17 @@ export function InboxWorkspace() {
     return user ? `${user.firstName} ${user.lastName}` : `User ${saId}`;
   }
 
-  /** Closing is signed: on a kiosk the person types their own login for this one act. */
+  /** Closing and re-opening are signed: on a kiosk the person types their own login for this one act. */
   async function closeRequest(requestId: string) {
     const signIn = isKiosk ? await askSignIn("Sign in to close this request") : null;
     if (isKiosk && !signIn) return;
     setRequestStatus({ requestId, status: "closed", ...(signIn ? { credentials: signIn } : {}) });
+  }
+
+  async function reopenRequest(requestId: string) {
+    const signIn = isKiosk ? await askSignIn("Sign in to re-open this request") : null;
+    if (isKiosk && !signIn) return;
+    setRequestStatus({ requestId, status: "acknowledged", ...(signIn ? { credentials: signIn } : {}) });
   }
 
   function select(requestId: string) {
@@ -137,6 +143,19 @@ export function InboxWorkspace() {
                 <StatusBadge status={selected.x.status} />
                 {reporter(selected.reportedBySaId)} · {selected.createdAt.slice(0, 10)}
               </div>
+              {canTriage && selected.x.status === "closed" && (
+                <div className="mt-3">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    intensity="ghost"
+                    onClick={() => reopenRequest(selected.requestId)}
+                  >
+                    Re-open request
+                  </Button>
+                </div>
+              )}
               {canTriage && selected.x.status !== "closed" && (
                 <div className="mt-3 flex items-center gap-2">
                   {selected.x.status === "submitted" && (

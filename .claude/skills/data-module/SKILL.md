@@ -29,7 +29,7 @@ Read these (they are the source of truth; this skill only orders the steps):
 
 ## Steps
 
-1. **Types** - `export type XDoc = CreatedUpdated & { ... }` (`CreatedUpdated` from `@/lib/mongoose/mongooseTypes`). Use a natural key (e.g. `seasonIncreasesId`), never `_id`. All dates are ISO 8601 strings. Prefer `type` over `interface`.
+1. **Types** - `export type XDoc = CreatedUpdated & { ... }` (`CreatedUpdated` from `@/lib/mongoose/mongooseTypes`). Identify it by a field named for the thing (e.g. `seasonIncreasesId`), never `_id` and never a bare `id` or `key`; use a `Key` suffix only where a real-world id and the storage identity must be told apart (`equipmentId` vs `equipmentKey`). All dates are ISO 8601 strings. Prefer `type` over `interface`.
    - Suffixes: `Doc` = keys + metadata only; `Props` = hydration additions; no suffix = `Doc & Props`, the only shape UI consumes. Never pass a `Doc` to UI.
    - If the entity records who made it or who it belongs to, decide which kind of person-reference it is (`src/lib/mongoose/mongo.readme.md` section 4) and note it in the Types file.
 2. **Model** - `new Schema<XDoc>({...}, { timestamps: true })`, unique index on the natural key, then `export const XModel = createModel<XDoc>("X", XSchema)` from `@/lib/mongoose/createModel`. Never call `mongoose.model()` directly. Keep the type in the Types file, not the Model file.

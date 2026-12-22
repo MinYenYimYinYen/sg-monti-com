@@ -7,7 +7,7 @@ This project follows strict conventions for data modeling to ensure type safety,
 *   **Separation**: Never define the DTO (Data Transfer Object) type in the same file as the Mongoose Model. This prevents circular dependencies between Client (which needs the Type) and Server (which needs the Model).
 
 ## 2. No Mongoose IDs (`_id`) in Application Logic
-*   **Natural Keys**: Application logic, API Contracts, and Frontend components should rely on **Natural Keys** (e.g., `userName`, `saId`, `invoiceNumber`) rather than Mongoose's auto-generated `_id`.
+*   **Own identifying field**: Application logic, API Contracts, and Frontend components identify a record by a field of its own (e.g., `userName`, `saId`, `invoiceNumber`, `requestId`) rather than Mongoose's auto-generated `_id`. Never name a property a bare `id` or `key`: name it for the thing (`requestId`). Use a `Key` suffix only where a real-world id and the storage identity must be told apart (`equipmentId` is the shop's number, `equipmentKey` is the stored identity).
 *   **Sanitization**: API routes must strip `_id` and `__v` before returning objects to the client. Use `cleanMongoObject` or `cleanMongoArray`.
 *   **Indexing**: If performance is a concern, create indexes on the Natural Keys.
 

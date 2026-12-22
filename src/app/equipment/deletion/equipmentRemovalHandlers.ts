@@ -3,8 +3,6 @@ import { AppError } from "@/lib/errors/AppError";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { describeBlockers } from "@/lib/relationalDelete/relationalDelete";
 import type { CapabilityRequirement } from "@/permission/PermissionTypes";
-import { returnSampleData } from "@/app/equipment/_sample/returnSampleData";
-import { sampleDeleteRefusal } from "@/app/equipment/_sample/sampleStore";
 import { assessEquipmentDeletion, executeEquipmentDeletion } from "@/app/equipment/deletion/equipmentDeletionRegistry";
 import type { EquipmentDeletionEntity, EquipmentRemoveOps } from "@/app/equipment/deletion/equipmentDeletionTypes";
 import type { HandlerMap } from "@/lib/api/types/rpcUtils";
@@ -40,7 +38,6 @@ export function equipmentRemovalHandlers({
       capability,
       handler: async (rawParams) => {
         const key = parseKey(rawParams);
-        if (returnSampleData) throw sampleDeleteRefusal();
         await connectToMongoDB();
         return { success: true, payload: await assessEquipmentDeletion({ entity, keys: [key] }) };
       },
@@ -49,7 +46,6 @@ export function equipmentRemovalHandlers({
       capability,
       handler: async (rawParams) => {
         const key = parseKey(rawParams);
-        if (returnSampleData) throw sampleDeleteRefusal();
         await connectToMongoDB();
         const result = await executeEquipmentDeletion({ entity, keys: [key] });
         if (!result.ok) {

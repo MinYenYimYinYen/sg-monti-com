@@ -14,6 +14,7 @@ import {
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { can } from "@/permission/can";
 import { DeleteButton } from "@/app/maintenance/inbox/_components/DeleteButton";
+import { MergeEquipmentButton } from "@/app/maintenance/inbox/_components/MergeEquipmentButton";
 import { Button } from "@/style/components/button";
 import { Combobox } from "@/style/components/combobox";
 import { Input } from "@/style/components/input";
@@ -121,7 +122,8 @@ export function EquipmentDetail({ item, save }: EquipmentDetailProps) {
           Save
         </Button>
       )}
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <MergeEquipmentButton item={item} />
         <DeleteButton entity="equipment" itemKey={item.equipmentKey} label={item.x.label} />
       </div>
     </div>

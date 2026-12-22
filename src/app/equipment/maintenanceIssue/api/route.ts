@@ -5,9 +5,6 @@ import { AppError } from "@/lib/errors/AppError";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
-import { returnSampleData } from "@/app/equipment/_sample/returnSampleData";
-import { SAMPLE_KEVIN_SA_ID } from "@/app/equipment/_sample/sampleData";
-import { sampleStore, upsertSample } from "@/app/equipment/_sample/sampleStore";
 import { EquipmentClassModel } from "@/app/equipment/equipmentClass/EquipmentClassModel";
 import { EquipmentModel } from "@/app/equipment/equipment/EquipmentModel";
 import { PartModel } from "@/app/equipment/part/PartModel";
@@ -27,7 +24,6 @@ const handlers: HandlerMap<MaintenanceIssueContract> = {
   getAll: {
     capability: can.maintenanceIssues.read,
     handler: async () => {
-      if (returnSampleData) return { success: true, payload: sampleStore().issues };
       await connectToMongoDB();
       const docs = await MaintenanceIssueModel.find().sort({ createdAt: 1 }).lean();
       return { success: true, payload: cleanMongoArray(docs) };
@@ -41,15 +37,6 @@ const handlers: HandlerMap<MaintenanceIssueContract> = {
       if (!parsed.ok) throw validationError(parsed.message);
       const { issueId, requestId, equipmentKey, classKey, issueComment, partWork } =
         parsed.params;
-
-      if (returnSampleData) {
-        const { issues } = sampleStore();
-        const existing = issues.find((issue) => issue.issueId === issueId);
-        if (existing?.closedOn !== undefined) throw validationError("Re-open this issue before changing it.");
-        if (existing && existing.requestId !== requestId) throw validationError("An issue cannot move to another request.");
-        const saved = upsertSample({ list: issues, keyField: "issueId", params: parsed.params });
-        return { success: true, payload: saved };
-      }
 
       await connectToMongoDB();
 
@@ -107,22 +94,6 @@ const handlers: HandlerMap<MaintenanceIssueContract> = {
       const parsed = parseSetClosedParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
       const { issueId, closed, credentials } = parsed.params;
-
-      if (returnSampleData) {
-        const { issues } = sampleStore();
-        const stored = issues.find((issue) => issue.issueId === issueId);
-        if (!stored) throw validationError("That issue no longer exists.");
-        if ((stored.closedOn !== undefined) === closed) return { success: true, payload: stored };
-        const closeProblem = closed ? issueCloseProblem(stored) : null;
-        if (closeProblem) throw validationError(closeProblem);
-        const { closedOn: _closedOn, closedBySaId: _closedBySaId, ...open } = stored;
-        const moved = upsertSample({
-          list: issues,
-          keyField: "issueId",
-          params: closed ? { ...open, closedOn: dateStrings.today(), closedBySaId: SAMPLE_KEVIN_SA_ID } : open,
-        });
-        return { success: true, payload: moved };
-      }
 
       await connectToMongoDB();
 

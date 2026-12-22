@@ -9,6 +9,7 @@ import { classEditProblem } from "@/app/maintenance/inbox/_lib/manageEditLogic";
 import { userCapabilitiesSelect } from "@/app/permission/userCapabilities/userCapabilitiesSelect";
 import { can } from "@/permission/can";
 import { DeleteButton } from "@/app/maintenance/inbox/_components/DeleteButton";
+import { MergeClassButton } from "@/app/maintenance/inbox/_components/MergeClassButton";
 import { Button } from "@/style/components/button";
 import { Input } from "@/style/components/input";
 
@@ -50,7 +51,8 @@ export function ClassDetail({ item, save }: ClassDetailProps) {
           Save
         </Button>
       )}
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <MergeClassButton item={item} />
         <DeleteButton entity="equipmentClass" itemKey={item.classKey} label={item.label} />
       </div>
     </div>

@@ -5,12 +5,9 @@ import { AppError } from "@/lib/errors/AppError";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
-import { returnSampleData } from "@/app/equipment/_sample/returnSampleData";
-import { SAMPLE_KEVIN_SA_ID } from "@/app/equipment/_sample/sampleData";
-import { sampleStore, upsertSample } from "@/app/equipment/_sample/sampleStore";
 import { resolveAuthorSaId, resolveReportedBySaId } from "@/app/equipment/maintenanceRequest/maintenanceRequestAuthor";
 import { MaintenanceRequestModel } from "@/app/equipment/maintenanceRequest/MaintenanceRequestModel";
-import { statusMoveProblem } from "@/app/equipment/maintenanceRequest/maintenanceRequestLogic";
+import { isReopening, statusMoveProblem } from "@/app/equipment/maintenanceRequest/maintenanceRequestLogic";
 import { parseSaveParams, parseSetStatusParams } from "@/app/equipment/maintenanceRequest/maintenanceRequestSchema";
 import type { MaintenanceRequestContract } from "@/app/equipment/maintenanceRequest/api/MaintenanceRequestContract";
 
@@ -22,7 +19,6 @@ const handlers: HandlerMap<MaintenanceRequestContract> = {
   getAll: {
     capability: can.maintenanceRequests.read,
     handler: async () => {
-      if (returnSampleData) return { success: true, payload: sampleStore().requests };
       await connectToMongoDB();
       const docs = await MaintenanceRequestModel.find().sort({ createdAt: 1 }).lean();
       return { success: true, payload: cleanMongoArray(docs) };
@@ -35,19 +31,6 @@ const handlers: HandlerMap<MaintenanceRequestContract> = {
       const parsed = parseSaveParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
       const { requestId, techComment, credentials } = parsed.params;
-
-      if (returnSampleData) {
-        const { requests } = sampleStore();
-        const existing = requests.find((request) => request.requestId === requestId);
-        if (existing) return { success: true, payload: existing };
-        // No sign-in is checked in sample mode; the note is filed by the sample shop user.
-        const filed = upsertSample({
-          list: requests,
-          keyField: "requestId",
-          params: { requestId, techComment, reportedBySaId: SAMPLE_KEVIN_SA_ID, status: "submitted" },
-        });
-        return { success: true, payload: filed };
-      }
 
       await connectToMongoDB();
 
@@ -77,25 +60,6 @@ const handlers: HandlerMap<MaintenanceRequestContract> = {
       if (!parsed.ok) throw validationError(parsed.message);
       const { requestId, status, credentials } = parsed.params;
 
-      if (returnSampleData) {
-        const stored = sampleStore().requests.find((request) => request.requestId === requestId);
-        if (!stored) throw validationError("That request no longer exists.");
-        const problem = statusMoveProblem(stored.status, status);
-        if (problem) throw validationError(problem);
-        if ((stored.status ?? "submitted") === status) return { success: true, payload: stored };
-        const now = new Date().toISOString();
-        const moved = upsertSample({
-          list: sampleStore().requests,
-          keyField: "requestId",
-          params: {
-            ...stored,
-            status,
-            ...(status === "acknowledged" ? { acknowledgedAt: now } : { closedAt: now, closedBySaId: SAMPLE_KEVIN_SA_ID }),
-          },
-        });
-        return { success: true, payload: moved };
-      }
-
       await connectToMongoDB();
 
       const stored = await MaintenanceRequestModel.findOne({ requestId }).lean();
@@ -104,22 +68,28 @@ const handlers: HandlerMap<MaintenanceRequestContract> = {
       if (problem) throw validationError(problem);
       if ((stored.status ?? "submitted") === status) return { success: true, payload: cleanMongoObject(stored) };
 
-      const stamp = status === "acknowledged" ? "acknowledgedAt" : "closedAt";
-      // Closing is signed: on a kiosk the closer typed their own login. Acknowledging records no author.
-      const closedBy =
-        status === "closed"
-          ? {
-              closedBySaId: await resolveAuthorSaId({
-                credentials,
-                required: can.maintenanceIssues.write,
-                verb: "close requests",
-              }),
-            }
-          : {};
-      await MaintenanceRequestModel.updateOne(
-        { requestId },
-        { $set: { status, [stamp]: new Date().toISOString(), ...closedBy } },
-      );
+      const now = new Date().toISOString();
+      if (isReopening(stored.status, status)) {
+        // Signed like closing, but nobody is recorded: re-opening removes the close, as for an issue.
+        await resolveAuthorSaId({ credentials, required: can.maintenanceIssues.write, verb: "re-open requests" });
+        await MaintenanceRequestModel.updateOne(
+          { requestId },
+          {
+            $set: { status, acknowledgedAt: stored.acknowledgedAt ?? now },
+            $unset: { closedAt: "", closedBySaId: "" },
+          },
+        );
+      } else if (status === "closed") {
+        // Closing is signed: on a kiosk the closer typed their own login.
+        const closedBySaId = await resolveAuthorSaId({
+          credentials,
+          required: can.maintenanceIssues.write,
+          verb: "close requests",
+        });
+        await MaintenanceRequestModel.updateOne({ requestId }, { $set: { status, closedAt: now, closedBySaId } });
+      } else {
+        await MaintenanceRequestModel.updateOne({ requestId }, { $set: { status, acknowledgedAt: now } });
+      }
 
       const saved = await MaintenanceRequestModel.findOne({ requestId }).lean();
       if (!saved) throw validationError("The request could not be updated. Try again.");

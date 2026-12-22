@@ -57,6 +57,9 @@ const UserSchema = new mongoose.Schema(
     // No defaults: absent means false, and the app never writes isSuperUser.
     isSuperUser: { type: Boolean },
     isKiosk: { type: Boolean },
+    // Login throttling, no defaults: absent means no failures.
+    failedLoginCount: { type: Number },
+    lastFailedLoginAt: { type: Date },
   },
   {
     timestamps: true,

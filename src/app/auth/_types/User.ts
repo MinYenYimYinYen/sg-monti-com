@@ -13,4 +13,7 @@ export interface User {
 
 export interface UserWithPW extends User {
   password: string;
+  /** Password failures in a row since the last success. Absent means 0. Server only, never sent to the client. */
+  failedLoginCount?: number;
+  lastFailedLoginAt?: Date;
 }

@@ -40,6 +40,26 @@ const cardholderCapabilities: Capability[] = [
   can.ccTransactionEntries.delete,
 ];
 
+// A tech files a plain note and nothing else. Filing on a kiosk also asks for the author's own login.
+const maintenanceRequestCapabilities: Capability[] = [can.maintenanceRequests.write];
+
+// Kevin: the inbox reads the whole equipment graph, so it needs read on all five resources, and
+// `users.read` to show who filed each request (it also lets him see user emails). Delete (and merging,
+// which is `delete` on the resource) is left out on purpose: it is for errant entries, superusers only.
+const maintenanceExecutionCapabilities: Capability[] = [
+  can.users.read,
+  can.maintenanceRequests.read,
+  can.maintenanceRequests.write,
+  can.maintenanceIssues.read,
+  can.maintenanceIssues.write,
+  can.equipment.read,
+  can.equipment.write,
+  can.parts.read,
+  can.parts.write,
+  can.equipmentClasses.read,
+  can.equipmentClasses.write,
+];
+
 export const HARD_CODED_BUNDLES: readonly CapabilityBundleDoc[] = [
   {
     bundleKey: "accountant",
@@ -54,6 +74,22 @@ export const HARD_CODED_BUNDLES: readonly CapabilityBundleDoc[] = [
     name: "Cardholder",
     description: "Categorize your own credit card transactions",
     capabilities: cardholderCapabilities,
+    createdAt: BUILT_IN_TIMESTAMP,
+    updatedAt: BUILT_IN_TIMESTAMP,
+  },
+  {
+    bundleKey: "maintenanceRequest",
+    name: "Maintenance Reporter",
+    description: "File a note about equipment that needs attention",
+    capabilities: maintenanceRequestCapabilities,
+    createdAt: BUILT_IN_TIMESTAMP,
+    updatedAt: BUILT_IN_TIMESTAMP,
+  },
+  {
+    bundleKey: "maintenanceExecution",
+    name: "Maintenance",
+    description: "Triage notes, record the work done, and look after equipment, classes and parts",
+    capabilities: maintenanceExecutionCapabilities,
     createdAt: BUILT_IN_TIMESTAMP,
     updatedAt: BUILT_IN_TIMESTAMP,
   },

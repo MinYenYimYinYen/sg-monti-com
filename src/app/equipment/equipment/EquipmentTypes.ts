@@ -33,3 +33,16 @@ export type SaveEquipmentParams = {
   parentEquipmentKey?: string;
   retired?: boolean;
 };
+
+/** Merge the equipment `fromKey` into `intoKey` (same class). The survivor keeps its own number and details. */
+export type MergeEquipmentParams = { fromKey: string; intoKey: string };
+
+/** What a merge did, so the client can update without reloading the equipment. */
+export type EquipmentMergeResult = {
+  fromKey: string;
+  intoKey: string;
+  /** The equipment that was carried by the piece that went and is now carried by the survivor. */
+  childEquipmentKeys: string[];
+  issues: number;
+  workLines: number;
+};

@@ -5,8 +5,6 @@ import { AppError } from "@/lib/errors/AppError";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
-import { returnSampleData } from "@/app/equipment/_sample/returnSampleData";
-import { sampleDeleteRefusal, sampleStore, upsertSample } from "@/app/equipment/_sample/sampleStore";
 import { wouldCreateCycle } from "@/app/equipment/_lib/wouldCreateCycle";
 import { EquipmentClassModel } from "@/app/equipment/equipmentClass/EquipmentClassModel";
 import { PartModel } from "@/app/equipment/part/PartModel";
@@ -23,7 +21,6 @@ const handlers: HandlerMap<PartContract> = {
   getAll: {
     capability: can.parts.read,
     handler: async () => {
-      if (returnSampleData) return { success: true, payload: sampleStore().parts };
       await connectToMongoDB();
       const docs = await PartModel.find().sort({ name: 1 }).lean();
       return { success: true, payload: cleanMongoArray(docs) };
@@ -36,11 +33,6 @@ const handlers: HandlerMap<PartContract> = {
       const parsed = parseSaveParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
       const { partKey, classKey, parentPartKey, name, retired } = parsed.params;
-
-      if (returnSampleData) {
-        const saved = upsertSample({ list: sampleStore().parts, keyField: "partKey", params: parsed.params });
-        return { success: true, payload: saved };
-      }
 
       await connectToMongoDB();
 
@@ -97,7 +89,6 @@ const handlers: HandlerMap<PartContract> = {
     handler: async (rawParams) => {
       const parsed = parseMergeParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
-      if (returnSampleData) throw sampleDeleteRefusal();
       await connectToMongoDB();
       const { childPartKeys: _childPartKeys, ...assessment } = await assessPartMerge(parsed.params);
       return { success: true, payload: assessment };
@@ -109,7 +100,6 @@ const handlers: HandlerMap<PartContract> = {
     handler: async (rawParams) => {
       const parsed = parseMergeParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
-      if (returnSampleData) throw sampleDeleteRefusal();
       await connectToMongoDB();
       return { success: true, payload: await mergeParts(parsed.params) };
     },

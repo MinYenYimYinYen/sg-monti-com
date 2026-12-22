@@ -5,13 +5,12 @@ import { AppError } from "@/lib/errors/AppError";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
-import { returnSampleData } from "@/app/equipment/_sample/returnSampleData";
-import { sampleStore, upsertSample } from "@/app/equipment/_sample/sampleStore";
 import { wouldCreateCycle } from "@/app/equipment/_lib/wouldCreateCycle";
 import { EquipmentClassModel } from "@/app/equipment/equipmentClass/EquipmentClassModel";
 import { EquipmentModel } from "@/app/equipment/equipment/EquipmentModel";
 import { isSameEquipmentContent } from "@/app/equipment/equipment/equipmentLogic";
-import { parseSaveParams } from "@/app/equipment/equipment/equipmentSchema";
+import { mergeEquipment } from "@/app/equipment/equipment/equipmentMergeQueries";
+import { parseMergeParams, parseSaveParams } from "@/app/equipment/equipment/equipmentSchema";
 import type { EquipmentContract } from "@/app/equipment/equipment/api/EquipmentContract";
 
 function validationError(message: string): AppError {
@@ -22,7 +21,6 @@ const handlers: HandlerMap<EquipmentContract> = {
   getAll: {
     capability: can.equipment.read,
     handler: async () => {
-      if (returnSampleData) return { success: true, payload: sampleStore().equipment };
       await connectToMongoDB();
       const docs = await EquipmentModel.find().sort({ classKey: 1, equipmentId: 1 }).lean();
       return { success: true, payload: cleanMongoArray(docs) };
@@ -36,11 +34,6 @@ const handlers: HandlerMap<EquipmentContract> = {
       if (!parsed.ok) throw validationError(parsed.message);
       const { equipmentKey, classKey, equipmentId, modelNumber, serialNumber, parentEquipmentKey, retired } =
         parsed.params;
-
-      if (returnSampleData) {
-        const saved = upsertSample({ list: sampleStore().equipment, keyField: "equipmentKey", params: parsed.params });
-        return { success: true, payload: saved };
-      }
 
       await connectToMongoDB();
 
@@ -83,6 +76,17 @@ const handlers: HandlerMap<EquipmentContract> = {
       const saved = await EquipmentModel.findOne({ equipmentKey }).lean();
       if (!saved) throw validationError("The equipment could not be saved. Try again.");
       return { success: true, payload: cleanMongoObject(saved) };
+    },
+  },
+
+  // Merge removes a record and rewrites the issues that name it, so it takes the same `delete` as `remove`.
+  merge: {
+    capability: can.equipment.delete,
+    handler: async (rawParams) => {
+      const parsed = parseMergeParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      await connectToMongoDB();
+      return { success: true, payload: await mergeEquipment(parsed.params) };
     },
   },
 

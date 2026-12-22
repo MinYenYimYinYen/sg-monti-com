@@ -70,6 +70,16 @@ The system follows a **"Defense in Depth"** strategy:
 
 **Logout page** (`/auth/logout`): runs the same `useAuth.logout` on load, then hard-redirects to `/auth/login`. It is registered with Intuit as the QuickBooks Disconnect URL. It is listed in `AUTH_CONST.OPEN_PATHS` (checked in `proxy.ts` before the auth gates) because, being under the public `/auth` prefix, a signed-in user would otherwise be redirected home before it could run.
 
+### Login throttling
+Every password check (`login` and the kiosk sign-in, which both call `verifyUserCredentials`) is limited two ways. The numbers are `LOGIN_THROTTLE` in `_lib/authConst.ts`; the arithmetic is `_lib/loginThrottleLogic.ts`.
+*   **Per account (backoff)**: `failedLoginCount` and `lastFailedLoginAt` on the user. After the nth failure in a row the account must wait `min(2^(n-1), 30)` seconds; from 10 failures it is locked for 15 minutes. A success clears both. While waiting, the password is not checked and the refusal reads the same as a wrong password, plus "Try again in N seconds." An unknown user name counts against the IP only, so the response never says which names exist.
+*   **Per IP**: each failure writes a `LoginAttempt` (`_models/LoginAttemptModel.ts`), which Mongo deletes after 15 minutes. An IP with 30 or more in that window is refused. It is generous because the whole shop shares one address.
+*   **Cookies are untouched.** They are set only in the `login` and `refresh` handlers, after the check passes.
+
+**Client IP** (`_lib/getClientIp.ts`): `x-real-ip`, else the first entry of `x-forwarded-for`, else the shared key `"unknown"` (local dev). This is safe only because Vercel is the one thing in front of the app and overwrites both headers, so a caller cannot spoof them.
+
+**If a proxy or CDN (Cloudflare or another) is ever put in front of Vercel**, look at this first. `x-real-ip` and the head of `x-forwarded-for` would then be the proxy's address, so every user would share one IP bucket and 30 failures from anyone would lock everyone out. Change `getClientIp` to read the proxy's own header (Cloudflare: `cf-connecting-ip`) and trust it only for requests that really came through the proxy, otherwise a caller can set it themselves. Then re-check `IP_MAX_FAILURES`. The per-account backoff does not depend on the IP and needs no change.
+
 ## 4. Usage Guide
 
 ### Protecting a Client Page

@@ -7,6 +7,18 @@ const REFRESH_TOKEN_DAYS = 7;
 /** How long a loaded list of every user counts as fresh. People are added or removed rarely. */
 export const USERS_LIST_STALE_MS = 15 * 60 * 1000;
 
+/** Password-guessing limits, see "Login throttling" in auth.readme.md. */
+export const LOGIN_THROTTLE = {
+  /** The wait after the nth failure in a row is 2^(n-1) seconds, up to this many. */
+  MAX_BACKOFF_SECONDS: 30,
+  /** From this many failures in a row the account is locked, whatever the backoff says. */
+  LOCK_AFTER_FAILURES: 10,
+  LOCK_MINUTES: 15,
+  /** Failures from one IP inside the window before that IP is refused. Generous: the shop shares one address. */
+  IP_MAX_FAILURES: 30,
+  IP_WINDOW_MINUTES: 15,
+} as const;
+
 export const AUTH_CONST = {
   COOKIE: {
     ACCESS_TOKEN: "sg_access_token",

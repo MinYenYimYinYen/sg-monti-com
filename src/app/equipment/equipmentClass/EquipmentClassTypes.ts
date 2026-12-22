@@ -17,3 +17,17 @@ export type SaveEquipmentClassParams = {
   label: string;
   retired?: boolean;
 };
+
+/** Merge the class `fromKey` into `intoKey`. The survivor keeps its own label. */
+export type MergeEquipmentClassParams = { fromKey: string; intoKey: string };
+
+/** What a merge did, so the client can update without reloading. */
+export type EquipmentClassMergeResult = {
+  fromKey: string;
+  intoKey: string;
+  /** Equipment and parts that moved into the survivor. */
+  equipmentKeys: string[];
+  partKeys: string[];
+  /** Class-only issues that moved. */
+  issues: number;
+};

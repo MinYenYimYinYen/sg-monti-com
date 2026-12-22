@@ -9,7 +9,7 @@ import type {
 import type { MaintenanceRequestDoc } from "@/app/equipment/maintenanceRequest/MaintenanceRequestTypes";
 import type { PartDoc } from "@/app/equipment/part/PartTypes";
 
-// TEMPORARY sample data for judging the history reports (see `returnSampleData.ts`). Dates are days
+// Test fixture for the history reports (`historyReports.test.ts`); no route serves it. Dates are days
 // before `today`, so every report window (30 days, 6 months, this year) gives a different answer.
 // The set is hand-written to include the awkward cases: nested equipment, a unit that keeps failing,
 // class-only issues, work recorded against a truck for its onboard rig, and every request status.

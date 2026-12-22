@@ -5,10 +5,9 @@ import { AppError } from "@/lib/errors/AppError";
 import { cleanMongoArray, cleanMongoObject } from "@/lib/mongoose/cleanMongoObj";
 import connectToMongoDB from "@/lib/mongoose/connectToMongoDB";
 import { can } from "@/permission/can";
-import { returnSampleData } from "@/app/equipment/_sample/returnSampleData";
-import { sampleStore, upsertSample } from "@/app/equipment/_sample/sampleStore";
 import { EquipmentClassModel } from "@/app/equipment/equipmentClass/EquipmentClassModel";
-import { parseSaveParams } from "@/app/equipment/equipmentClass/equipmentClassSchema";
+import { mergeEquipmentClasses } from "@/app/equipment/equipmentClass/equipmentClassMergeQueries";
+import { parseMergeParams, parseSaveParams } from "@/app/equipment/equipmentClass/equipmentClassSchema";
 import type { EquipmentClassContract } from "@/app/equipment/equipmentClass/api/EquipmentClassContract";
 
 function validationError(message: string): AppError {
@@ -19,7 +18,6 @@ const handlers: HandlerMap<EquipmentClassContract> = {
   getAll: {
     capability: can.equipmentClasses.read,
     handler: async () => {
-      if (returnSampleData) return { success: true, payload: sampleStore().classes };
       await connectToMongoDB();
       const docs = await EquipmentClassModel.find().sort({ label: 1 }).lean();
       return { success: true, payload: cleanMongoArray(docs) };
@@ -32,11 +30,6 @@ const handlers: HandlerMap<EquipmentClassContract> = {
       const parsed = parseSaveParams(rawParams);
       if (!parsed.ok) throw validationError(parsed.message);
       const { classKey, label, retired } = parsed.params;
-
-      if (returnSampleData) {
-        const saved = upsertSample({ list: sampleStore().classes, keyField: "classKey", params: parsed.params });
-        return { success: true, payload: saved };
-      }
 
       await connectToMongoDB();
 
@@ -56,6 +49,17 @@ const handlers: HandlerMap<EquipmentClassContract> = {
       const saved = await EquipmentClassModel.findOne({ classKey }).lean();
       if (!saved) throw validationError("The equipment class could not be saved. Try again.");
       return { success: true, payload: cleanMongoObject(saved) };
+    },
+  },
+
+  // Merge removes a record and rewrites what points at it, so it takes the same `delete` as `remove`.
+  merge: {
+    capability: can.equipmentClasses.delete,
+    handler: async (rawParams) => {
+      const parsed = parseMergeParams(rawParams);
+      if (!parsed.ok) throw validationError(parsed.message);
+      await connectToMongoDB();
+      return { success: true, payload: await mergeEquipmentClasses(parsed.params) };
     },
   },
 
