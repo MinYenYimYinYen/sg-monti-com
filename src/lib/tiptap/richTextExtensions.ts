@@ -7,6 +7,7 @@ import { TableHeader } from "@tiptap/extension-table-header";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Color } from "@tiptap/extension-color";
 import { Highlight } from "@tiptap/extension-highlight";
+import { IndentKeymap } from "./indentKeymap";
 
 /**
  * The rich text nodes and marks every editor in the app shares. An editor adds its own extensions
@@ -24,5 +25,6 @@ export function buildRichTextExtensions(): Extensions {
     TextStyle,
     Color,
     Highlight.configure({ multicolor: true }),
+    IndentKeymap,
   ];
 }
