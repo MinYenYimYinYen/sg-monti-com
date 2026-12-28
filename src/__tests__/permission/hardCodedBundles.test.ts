@@ -25,6 +25,8 @@ describe("hard-coded bundles", () => {
       "cardholder",
       "maintenanceRequest",
       "maintenanceExecution",
+      "flashCardLearner",
+      "flashCardAdmin",
       "office",
     ]);
   });
@@ -41,6 +43,8 @@ describe("hard-coded bundles", () => {
     expect(isHardCodedBundleKey("cardholder")).toBe(true);
     expect(isHardCodedBundleKey("maintenanceRequest")).toBe(true);
     expect(isHardCodedBundleKey("maintenanceExecution")).toBe(true);
+    expect(isHardCodedBundleKey("flashCardLearner")).toBe(true);
+    expect(isHardCodedBundleKey("flashCardAdmin")).toBe(true);
     expect(isHardCodedBundleKey("office")).toBe(false);
   });
 
@@ -84,6 +88,37 @@ describe("hard-coded bundles", () => {
     const resources = ["maintenanceRequests", "maintenanceIssues", "equipment", "parts", "equipmentClasses"];
     expect([...capabilities].sort()).toEqual(
       [...resources.flatMap((resource) => [`${resource}.read`, `${resource}.write`, `${resource}.delete`]), "users.read"].sort(),
+    );
+  });
+
+  it("gives a flash card learner the study screen and card pictures only", () => {
+    const capabilities = resolveEffective({
+      bundleKeys: ["flashCardLearner"],
+      directCapabilities: [],
+      bundles: hardCodedBundlesForKeys(["flashCardLearner"]),
+      registry: capabilityRegistry,
+    });
+    expect([...capabilities].sort()).toEqual(["storedImage.read", "studySession.read", "studySession.write"]);
+  });
+
+  it("gives a flash card admin full deck management plus the learner set", () => {
+    const capabilities = resolveEffective({
+      bundleKeys: ["flashCardAdmin"],
+      directCapabilities: [],
+      bundles: hardCodedBundlesForKeys(["flashCardAdmin"]),
+      registry: capabilityRegistry,
+    });
+    const crud = (resource: string) => [`${resource}.read`, `${resource}.write`, `${resource}.delete`];
+    expect([...capabilities].sort()).toEqual(
+      [
+        ...["studyDecks", "studyCards", "deckAssignments", "storedImage", "storedPdf"].flatMap(crud),
+        "studyProgress.read",
+        "users.read",
+        "employees.read",
+        "claudeRequests.write",
+        "studySession.read",
+        "studySession.write",
+      ].sort(),
     );
   });
 });

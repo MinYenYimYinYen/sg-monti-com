@@ -1,4 +1,5 @@
 import type { CapabilityBundleDoc } from "@/app/permission/capabilityBundle/CapabilityBundleTypes";
+import { STUDY_LEARNER_CAPABILITIES } from "@/app/studyDecks/deckAssignments/deckAssignmentConst";
 import { can } from "@/permission/can";
 import type { Capability } from "@/permission/PermissionTypes";
 
@@ -65,6 +66,37 @@ const maintenanceExecutionCapabilities: Capability[] = [
   can.equipmentClasses.delete,
 ];
 
+// A learner studies the decks assigned to them. This is the same set `deckAssignments.save` grants.
+const flashCardLearnerCapabilities: Capability[] = [...STUDY_LEARNER_CAPABILITIES];
+
+// The admin screens read users and employees (assignments, progress), and `users.read` also lets
+// them see user emails. `studyProgress.read` exposes named people's study records. The deletes are
+// administrator-level because they also remove learner progress. The learner set is included
+// because a manager must hold what they grant when assigning a deck. `claudeRequests.write` is for
+// writing cards with Claude.
+const flashCardAdminCapabilities: Capability[] = [
+  can.users.read,
+  can.employees.read,
+  can.studyDecks.read,
+  can.studyDecks.write,
+  can.studyDecks.delete,
+  can.studyCards.read,
+  can.studyCards.write,
+  can.studyCards.delete,
+  can.deckAssignments.read,
+  can.deckAssignments.write,
+  can.deckAssignments.delete,
+  can.studyProgress.read,
+  can.storedImage.read,
+  can.storedImage.write,
+  can.storedImage.delete,
+  can.storedPdf.read,
+  can.storedPdf.write,
+  can.storedPdf.delete,
+  can.claudeRequests.write,
+  ...flashCardLearnerCapabilities,
+];
+
 export const HARD_CODED_BUNDLES: readonly CapabilityBundleDoc[] = [
   {
     bundleKey: "accountant",
@@ -95,6 +127,22 @@ export const HARD_CODED_BUNDLES: readonly CapabilityBundleDoc[] = [
     name: "Maintenance",
     description: "Triage notes, record the work done, and look after equipment, classes and parts",
     capabilities: maintenanceExecutionCapabilities,
+    createdAt: BUILT_IN_TIMESTAMP,
+    updatedAt: BUILT_IN_TIMESTAMP,
+  },
+  {
+    bundleKey: "flashCardLearner",
+    name: "Flash Card Learner",
+    description: "Study the decks assigned to you",
+    capabilities: flashCardLearnerCapabilities,
+    createdAt: BUILT_IN_TIMESTAMP,
+    updatedAt: BUILT_IN_TIMESTAMP,
+  },
+  {
+    bundleKey: "flashCardAdmin",
+    name: "Flash Card Admin",
+    description: "Build decks and cards, assign decks and review progress",
+    capabilities: flashCardAdminCapabilities,
     createdAt: BUILT_IN_TIMESTAMP,
     updatedAt: BUILT_IN_TIMESTAMP,
   },
