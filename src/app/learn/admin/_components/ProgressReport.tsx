@@ -9,12 +9,19 @@ import { studyProgressSelect } from "@/app/studyDecks/studyProgress/studyProgres
 import { useStudyProgress } from "@/app/studyDecks/studyProgress/useStudyProgress";
 import { learnerSelect } from "@/app/learn/admin/learnerSelect";
 import { describeGoalDate, describeLearnerName } from "@/app/learn/admin/_lib/assignmentScreenLogic";
-import { describeCardsSeen, describeLastAnswered, knewPercent } from "@/app/learn/admin/_lib/progressScreenLogic";
+import {
+  describeCardsSeen,
+  describeLastAnswered,
+  describeNeededPerDay,
+  knewPercent,
+  neededPerDay,
+} from "@/app/learn/admin/_lib/progressScreenLogic";
+import { STUDY_CONFIG } from "@/app/studyDecks/studyConfigConst";
 
 /**
  * The report for one deck: a row per learner, people who have not studied first. Mount it with a
- * `key` per deck so the load fires again for each. It shows counts and no verdict: whether someone
- * is on track needs the scheduler, which is not built.
+ * `key` per deck so the load fires again for each. It shows counts and the daily pace each learner
+ * needs for their goal date, and no verdict on whether they are on track.
  */
 export function ProgressReport({ deckKey }: { deckKey: string }) {
   const { refresh } = useStudyProgress({ deckKey });
@@ -52,6 +59,7 @@ export function ProgressReport({ deckKey }: { deckKey: string }) {
               <TableHead>Cards seen</TableHead>
               <TableHead>Knew it</TableHead>
               <TableHead>Finish by</TableHead>
+              <TableHead>Needed per day</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -69,6 +77,17 @@ export function ProgressReport({ deckKey }: { deckKey: string }) {
                     {row.goalDate === null
                       ? ""
                       : `${row.goalDate} (${describeGoalDate({ goalDate: row.goalDate, today })})`}
+                  </TableCell>
+                  <TableCell>
+                    {describeNeededPerDay(
+                      neededPerDay({
+                        cardCount: report.cardCount,
+                        cardsSeen: row.cardsSeen,
+                        goalDate: row.goalDate,
+                        today,
+                        goalBufferDays: STUDY_CONFIG.scheduling.goalBufferDays,
+                      }),
+                    )}
                   </TableCell>
                 </TableRow>
               );
